@@ -9,11 +9,14 @@ real external drive.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from typing import Annotated
 
 from fastapi import Depends, Request
+from sqlalchemy.orm import Session, sessionmaker
 
 from mythlab.config import Settings
+from mythlab.database import session_scope
 
 
 def settings_dep(request: Request) -> Settings:
@@ -22,3 +25,13 @@ def settings_dep(request: Request) -> Settings:
 
 
 SettingsDep = Annotated[Settings, Depends(settings_dep)]
+
+
+def session_dep(request: Request) -> Iterator[Session]:
+    """One database session per request: committed on success, rolled back on error."""
+    factory: sessionmaker[Session] = request.app.state.session_factory
+    with session_scope(factory) as session:
+        yield session
+
+
+SessionDep = Annotated[Session, Depends(session_dep)]

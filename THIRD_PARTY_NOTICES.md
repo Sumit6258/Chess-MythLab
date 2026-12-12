@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-Chess MythLab is copyright © 2026 Sumit Suman. It uses the third-party components listed below. None of them is stored in this repository; they are installed from PyPI and npm, and the frontend build bundles the runtime frontend packages and fonts into `frontend/dist`. Versions are those verified for release 0.1.0; licence identifiers were taken from each package's published metadata.
+Chess MythLab is copyright © 2026 Sumit Suman. It uses the third-party components listed below. None of them is stored in this repository; they are installed from PyPI and npm, and the frontend build bundles the runtime frontend packages and fonts into `frontend/dist`. Versions are those verified for release 0.2.0; licence identifiers were taken from each package's published metadata.
 
 ## Backend runtime (Python)
 
@@ -16,6 +16,8 @@ Chess MythLab is copyright © 2026 Sumit Suman. It uses the third-party componen
 | SQLAlchemy | 2.1.10 | MIT |
 | Alembic | 1.20.1 | MIT |
 | Mako | 1.4.3 | MIT |
+| Polars, polars-runtime-32 | 2.2.0 | MIT, copyright (c) 2025 Ritchie Vink; some portions copyright (c) 2024 NVIDIA Corporation and affiliates |
+| zstandard (python-zstandard) | 0.26.0 | BSD-3-Clause; includes the Zstandard C library, BSD-3-Clause |
 | psutil | 7.2.2 | BSD-3-Clause |
 | python-dotenv | 1.2.4 | BSD-3-Clause |
 | click | 8.5.1 | BSD-3-Clause |

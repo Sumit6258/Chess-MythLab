@@ -1,6 +1,6 @@
 # Experiment Methodology
 
-Status: Methodology specification. This document defines what Chess MythLab means by "testing a chess principle". The feature definitions in section 4 are implemented in `backend/mythlab/chess/features.py` (feature version 1), except the quiet-position test, which arrives with the Position Foundry. The designs, statistics and decision rule are not implemented yet; when they are, any disagreement between the code and this document is treated as a bug.
+Status: Methodology specification. This document defines what Chess MythLab means by "testing a chess principle". The feature definitions in section 4 are implemented in `backend/mythlab/chess/features.py` (feature version 1); the quiet-position test is implemented in `backend/mythlab/position_foundry/quality.py` (quiet test version 2). The designs, statistics and decision rule are not implemented yet; when they are, any disagreement between the code and this document is treated as a bug.
 
 ---
 
@@ -61,7 +61,7 @@ Every feature used in a filter has one versioned definition in code and in this 
 
 | Term | Definition (version 1, provisional) |
 |---|---|
-| Quiet position | Side to move not in check, and no capture with a positive static exchange evaluation available to the side to move |
+| Quiet position | Version 2: side to move not in check, no capture with a positive static exchange evaluation available to the side to move, and no pawn promotion available. Static exchange evaluation uses the values P 100, N 320, B 330, R 500, Q 900, includes x-ray attackers revealed behind earlier captures, and counts a promotion during the exchange as a gain |
 | Phase | `(non-pawn material of both sides) / (non-pawn material at the start)`, with N = B = 3, R = 5, Q = 9; 1 is the opening, 0 is a pawn endgame |
 | Locked pawn pair | A White pawn and a Black pawn on the same file, directly blocking each other |
 | Open file | A file with no pawns; half-open for a side if only the opponent has a pawn on it |
@@ -69,7 +69,7 @@ Every feature used in a filter has one versioned definition in code and in this 
 | Open / semi-open / closed | O at least 0.60 / 0.35 to 0.60 / below 0.35 |
 | Bishop pair | A side has bishops on both a light and a dark square |
 
-The openness formula and its thresholds are a starting point, not a truth. In Phase 2 their distribution is inspected on game-derived positions and calibrated against positions that a strong player would call open or closed. Every experiment that filters on openness runs a **sensitivity analysis** with thresholds shifted by plus and minus 0.1 and reports whether the classification changes.
+The openness formula and its thresholds are a starting point, not a truth. Since version 0.2.0 their distribution can be inspected on any dataset through the Position Foundry statistics. Calibration against positions that a strong player would call open or closed has not been done yet and must be completed on game-derived positions before an experiment filters on openness. Every experiment that filters on openness runs a **sensitivity analysis** with thresholds shifted by plus and minus 0.1 and reports whether the classification changes.
 
 ## 5. Metric
 

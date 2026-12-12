@@ -21,7 +21,16 @@ from typing import Any
 import mythlab
 from mythlab.provenance.ownership import ownership_block
 
-_TRACKED_PACKAGES = ("chess", "fastapi", "pydantic", "sqlalchemy", "alembic", "psutil")
+_TRACKED_PACKAGES = (
+    "chess",
+    "fastapi",
+    "pydantic",
+    "sqlalchemy",
+    "alembic",
+    "psutil",
+    "polars",
+    "zstandard",
+)
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 
 

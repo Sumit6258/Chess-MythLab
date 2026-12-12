@@ -2,6 +2,32 @@
 
 All notable changes to Chess MythLab are documented in this file. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [semantic versioning](https://semver.org/).
 
+## [0.2.0] - 2026-12-12
+
+Position Foundry release (Phase 2).
+
+### Added
+
+- Position Foundry: builds datasets of positions from PGN files (`.pgn` or zstandard-compressed `.pgn.zst`), from random legal play, from FEN lists, and by transforming an existing dataset (colour swap).
+- Deterministic sampling: each game gets its own random stream derived from the dataset seed and the game index, so the same inputs and seed always produce the same dataset, in the same order.
+- Static exchange evaluation with x-rays and promotion bonuses, used by quiet-position test version 2 (not in check, no winning capture, no promotion available) and position quality score version 2 with named penalty flags.
+- Dataset storage in Parquet parts with an explicit, flat schema, a dataset-wide `row_id`, deduplication by position key, atomic part writes and a `manifest.json` with full provenance (source file SHA-256, parameters, seed, software fingerprint, counts).
+- Constructed positions are always labelled: transformed rows carry `origin=constructed`, the transform name, the parent position ID and the parent's game group, so they can never be mistaken for positions from real games.
+- Background jobs: a SQLite job queue, a single-worker lock, progress reporting in the most meaningful unit (bytes read for PGN files), cancellation, a per-job memory ceiling, stale-job detection, and graceful SIGINT, SIGTERM and SIGHUP handling.
+- Resumable generation: progress is checkpointed after every part is written, and a resumed job produces exactly the dataset an uninterrupted job would have produced.
+- Dataset statistics: overview figures, normalised material-signature entropy, top signatures, positions per game, quality flag counts, origins and histograms for phase, openness, quality and material balance.
+- Filtering by origin, side to move, phase, openness, material balance, exact material signature, quiet positions, check, bishop pair, passed pawns and quality; keyset pagination; streaming FEN and CSV export.
+- Dataset removal moves the dataset folder into `trash/` inside the data directory; nothing is deleted automatically.
+- Command line: `worker`, `foundry pgn|random|fen|transform`, `jobs list|show|cancel|resume`, `datasets list|show|export|remove`, and `serve --worker`.
+- API: `/api/datasets` (list, create, detail, statistics, positions, single position, export, remove) and `/api/jobs` (list with worker status, detail, cancel, resume).
+- Web interface: Position Foundry page with a job strip, dataset list, dataset creation form, diversity statistics with interactive histograms and table views, filter presets and a full filter editor, a position browser with a read-only board, export links, removal with typed-name confirmation, and an "Open in Explorer" link. The Explorer accepts `#/explorer?fen=...` links.
+- New dependencies: Polars (MIT) for columnar storage and queries, and zstandard (BSD-3-Clause) for compressed PGN input.
+
+### Fixed
+
+- `mythlab serve --worker` stopped with SIGTERM no longer leaves the worker process running. A worker started by `serve` also stops gracefully if the server process disappears without cleanup.
+- Database migrations are serialised across processes. Before this, the API and the worker could both migrate a fresh database at the same moment and one of them would fail.
+
 ## [0.1.0] - 2026-12-12
 
 Foundation release.
@@ -20,4 +46,5 @@ Foundation release.
 - Test suites: pytest with Hypothesis property tests and a simulated crash test; Vitest component and unit tests.
 - Continuous integration workflow, community health files and third-party notices.
 
+[0.2.0]: https://github.com/Sumit6258/chess-mythlab/releases/tag/v0.2.0
 [0.1.0]: https://github.com/Sumit6258/chess-mythlab/releases/tag/v0.1.0

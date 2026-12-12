@@ -66,6 +66,9 @@ class Settings(BaseSettings):
     engine_threads: int = Field(default=1, ge=1, le=64)
     engine_hash_mb: int = Field(default=128, ge=16, le=4096)
 
+    # Worker
+    worker_memory_ceiling_mb: int = Field(default=1500, ge=256, le=16384)
+
     # Optional resources
     syzygy_path: OptionalPath = None
 

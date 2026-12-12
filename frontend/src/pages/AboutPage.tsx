@@ -42,9 +42,10 @@ export function AboutPage() {
           are optional external programs used as measuring instruments; they are not part of Chess MythLab.
         </p>
         <p>
-          Current release: version {about?.version ?? "0.1.0"}. Implemented so far: the position explorer with
-          full chess rules, FEN and PGN import and export, position features, storage safety checks and system
-          diagnostics. Experiment, simulation and machine-learning features are in development.
+          Current release: version {about?.version ?? "0.2.0"}. Implemented so far: the position explorer with
+          full chess rules, FEN and PGN import and export, position features, the Position Foundry for building,
+          auditing, filtering and exporting position datasets with resumable background jobs, storage safety
+          checks and system diagnostics. Experiment, simulation and machine-learning features are in development.
         </p>
         <p className="muted">Copyright © 2026 Sumit Suman. All rights reserved.</p>
       </div>

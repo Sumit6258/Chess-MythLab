@@ -26,6 +26,8 @@ _THIRD_PARTY = [
     ("sqlalchemy", "SQLAlchemy", "MIT"),
     ("alembic", "Alembic", "MIT"),
     ("psutil", "psutil", "BSD-3-Clause"),
+    ("polars", "Polars", "MIT"),
+    ("zstandard", "zstandard", "BSD-3-Clause"),
 ]
 
 

@@ -1,0 +1,446 @@
+// Chess MythLab
+// Copyright © 2026 Sumit Suman. All rights reserved.
+// Position Foundry: build datasets of positions, inspect their diversity,
+// filter and browse them, and export selections. Generation runs in the
+// background worker; this page only queues jobs and reports their progress.
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+import { SpecimenBoard } from "../chessboard/SpecimenBoard";
+import { CreateDatasetForm } from "../foundry/CreateDatasetForm";
+import { FilterPanel } from "../foundry/FilterPanel";
+import { JobStrip } from "../foundry/JobStrip";
+import { StatsPanel } from "../foundry/StatsPanel";
+import { formatBytes, isActive } from "../foundry/logic";
+import { api } from "../services/api";
+import type { Dataset, DatasetStats, JobsResponse, PositionFilters, PositionRow } from "../types/api";
+
+const ACTIVE_POLL_MS = 2000;
+const IDLE_POLL_MS = 10000;
+const EXPORT_LIMIT = 100000;
+
+/** Identifies the set of jobs and their states; any change means datasets may have changed too. */
+export function jobsSignature(res: JobsResponse): string {
+  return res.jobs.map((j) => `${j.id}:${j.status}`).join(",");
+}
+
+function DatasetList({
+  datasets,
+  selected,
+  onSelect,
+}: {
+  datasets: Dataset[];
+  selected: string | null;
+  onSelect: (id: string) => void;
+}) {
+  if (datasets.length === 0) return <p className="muted small">No datasets yet. Create one below.</p>;
+  return (
+    <ul className="datasets">
+      {datasets.map((d) => (
+        <li key={d.id}>
+          <button
+            type="button"
+            className={`dataset${selected === d.id ? " dataset--active" : ""}`}
+            aria-pressed={selected === d.id}
+            onClick={() => onSelect(d.id)}
+          >
+            <span className="dataset__name">{d.name}</span>
+            <span className="dataset__meta mono">
+              <span className={`badge badge--${d.status}`}>{d.status}</span> {d.kind} · {d.row_count.toLocaleString()}{" "}
+              positions
+              {d.size_bytes ? ` · ${formatBytes(d.size_bytes)}` : ""}
+            </span>
+            {!d.available && d.unavailable_reason ? (
+              <span className="dataset__warn small">{d.unavailable_reason}</span>
+            ) : null}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function RemoveDataset({ dataset, onRemoved }: { dataset: Dataset; onRemoved: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  if (!open) {
+    return (
+      <button type="button" className="button button--quiet" onClick={() => setOpen(true)}>
+        Remove…
+      </button>
+    );
+  }
+  return (
+    <div className="remove">
+      <p className="small">
+        The dataset folder moves to <span className="mono">trash/</span> inside the data directory. Nothing is deleted;
+        empty the trash folder manually to reclaim space. Type <strong className="mono">{dataset.name}</strong> to
+        confirm.
+      </p>
+      <div className="field-row">
+        <label className="sr-only" htmlFor="confirm-remove">
+          Dataset name
+        </label>
+        <input id="confirm-remove" className="input mono" value={typed} onChange={(e) => setTyped(e.target.value)} />
+        <button
+          type="button"
+          className="button"
+          disabled={typed !== dataset.name}
+          onClick={() => {
+            api
+              .removeDataset(dataset.id, typed)
+              .then(onRemoved)
+              .catch((err: unknown) => setError((err as Error).message));
+          }}
+        >
+          Move to trash
+        </button>
+        <button type="button" className="button button--quiet" onClick={() => setOpen(false)}>
+          Keep
+        </button>
+      </div>
+      {error ? (
+        <p className="error-text" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function PositionBrowser({ dataset }: { dataset: Dataset }) {
+  const [filters, setFilters] = useState<PositionFilters>({});
+  const [rows, setRows] = useState<PositionRow[]>([]);
+  const [next, setNext] = useState<number | null>(null);
+  const [matching, setMatching] = useState<number | null>(null);
+  const [chosen, setChosen] = useState<PositionRow | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setError(null);
+    api
+      .positions(dataset.id, filters, 0, 50, controller.signal)
+      .then((page) => {
+        setRows(page.rows);
+        setNext(page.next_after);
+        setMatching(page.matching);
+        setChosen(page.rows[0] ?? null);
+      })
+      .catch((err: unknown) => {
+        if ((err as Error).name !== "AbortError") setError((err as Error).message);
+      })
+      .finally(() => setLoading(false));
+    return () => controller.abort();
+  }, [dataset.id, dataset.row_count, filters]);
+
+  const loadMore = () => {
+    if (next === null) return;
+    setLoading(true);
+    api
+      .positions(dataset.id, filters, next, 50)
+      .then((page) => {
+        setRows((r) => [...r, ...page.rows]);
+        setNext(page.next_after);
+      })
+      .catch((err: unknown) => setError((err as Error).message))
+      .finally(() => setLoading(false));
+  };
+
+  const exportLimit = Math.min(EXPORT_LIMIT, matching ?? 0);
+  return (
+    <div className="card">
+      <div className="card__head">
+        <h2 className="card__title">Positions</h2>
+        <span className="small muted mono">{matching === null ? "" : `${matching.toLocaleString()} match`}</span>
+      </div>
+      <FilterPanel onApply={setFilters} />
+      {error ? (
+        <div className="notice notice--error">
+          <p>{error}</p>
+        </div>
+      ) : null}
+      <div className="browser">
+        <div className="browser__list">
+          <div className="table-scroll">
+            <table className="table table--compact table--select">
+              <thead>
+                <tr>
+                  <th scope="col">Row</th>
+                  <th scope="col">Material</th>
+                  <th scope="col">Bal.</th>
+                  <th scope="col">Phase</th>
+                  <th scope="col">Open</th>
+                  <th scope="col">Q</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <tr
+                    key={row.row_id}
+                    className={chosen?.row_id === row.row_id ? "is-selected" : undefined}
+                    onClick={() => setChosen(row)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") setChosen(row);
+                    }}
+                    tabIndex={0}
+                    aria-selected={chosen?.row_id === row.row_id}
+                  >
+                    <td className="mono">{row.row_id}</td>
+                    <td className="mono sig">{row.material_signature}</td>
+                    <td className="mono">{(row.material_balance_cp / 100).toFixed(1)}</td>
+                    <td className="mono">{row.phase.toFixed(2)}</td>
+                    <td className="mono">{row.openness_index.toFixed(2)}</td>
+                    <td className="mono">
+                      {row.quality_score.toFixed(2)}
+                      {row.is_quiet ? "" : " ·"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {rows.length === 0 && !loading ? <p className="muted small">No positions match these filters.</p> : null}
+          <div className="toolbar">
+            {next !== null ? (
+              <button type="button" className="button" disabled={loading} onClick={loadMore}>
+                {loading ? "Loading…" : "Load more"}
+              </button>
+            ) : null}
+            <span className="toolbar__spacer" />
+            {matching ? (
+              <>
+                <a className="button" href={api.exportUrl(dataset.id, filters, "fen", exportLimit)} download>
+                  Export FEN
+                </a>
+                <a className="button" href={api.exportUrl(dataset.id, filters, "csv", exportLimit)} download>
+                  Export CSV
+                </a>
+              </>
+            ) : null}
+          </div>
+          <p className="muted small">
+            A dot after the quality score marks a position that is not quiet. Exports contain up to{" "}
+            {EXPORT_LIMIT.toLocaleString()} matching positions in row order.
+          </p>
+        </div>
+        <div className="browser__detail">
+          {chosen ? (
+            <>
+              <SpecimenBoard
+                fen={chosen.fen}
+                turn={chosen.side_to_move === "w" ? "white" : "black"}
+                legalMoves={[]}
+                lastMove={null}
+                checkSquare={null}
+                orientation="white"
+                disabled
+                onMove={() => undefined}
+              />
+              <p className="mono small fen-line">{chosen.fen}</p>
+              <dl className="facts">
+                <dt>Origin</dt>
+                <dd>
+                  {chosen.origin}
+                  {chosen.transform ? ` (${chosen.transform})` : ""}
+                </dd>
+                {chosen.source_game_id ? (
+                  <>
+                    <dt>Source</dt>
+                    <dd className="mono">
+                      {chosen.source_game_id}
+                      {chosen.source_ply !== null ? `, ply ${chosen.source_ply}` : ""}
+                    </dd>
+                  </>
+                ) : null}
+                <dt>To move</dt>
+                <dd>{chosen.side_to_move === "w" ? "White" : "Black"}</dd>
+                <dt>Quiet</dt>
+                <dd>{chosen.is_quiet ? "yes" : "no"}</dd>
+                <dt>Bishop pair</dt>
+                <dd>
+                  {[chosen.bishop_pair_w ? "White" : null, chosen.bishop_pair_b ? "Black" : null]
+                    .filter(Boolean)
+                    .join(", ") || "neither"}
+                </dd>
+                <dt>Passed pawns</dt>
+                <dd className="mono">
+                  {chosen.passed_pawns_w} / {chosen.passed_pawns_b}
+                </dd>
+                <dt>Flags</dt>
+                <dd className="mono">{chosen.quality_flags.length ? chosen.quality_flags.join(", ") : "none"}</dd>
+              </dl>
+              <a className="button" href={`#/explorer?fen=${encodeURIComponent(chosen.fen)}`}>
+                Open in Explorer
+              </a>
+            </>
+          ) : (
+            <p className="muted small">Select a position to see it on the board.</p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function FoundryPage() {
+  const [datasets, setDatasets] = useState<Dataset[]>([]);
+  const [jobs, setJobs] = useState<JobsResponse | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [stats, setStats] = useState<DatasetStats | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const jobSignature = useRef("");
+
+  const refreshDatasets = useCallback(() => {
+    api
+      .datasets()
+      .then((list) => {
+        setDatasets(list);
+        setError(null);
+      })
+      .catch((err: unknown) => setError((err as Error).message));
+  }, []);
+
+  // Poll jobs quickly while any is active, slowly otherwise. Refresh datasets
+  // whenever any job changes status: a short job can go from queued to
+  // completed between two polls, so counting active jobs would miss it.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let stopped = false;
+    const tick = () => {
+      api
+        .jobs()
+        .then((res) => {
+          if (stopped) return;
+          setJobs(res);
+          const active = res.jobs.filter(isActive).length;
+          const signature = jobsSignature(res);
+          if (signature !== jobSignature.current) refreshDatasets();
+          jobSignature.current = signature;
+          timer = setTimeout(tick, active ? ACTIVE_POLL_MS : IDLE_POLL_MS);
+        })
+        .catch(() => {
+          if (!stopped) timer = setTimeout(tick, IDLE_POLL_MS);
+        });
+    };
+    refreshDatasets();
+    tick();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [refreshDatasets]);
+
+  const selected = useMemo(() => datasets.find((d) => d.id === selectedId) ?? null, [datasets, selectedId]);
+  const browsable = selected !== null && selected.available && selected.row_count > 0;
+
+  useEffect(() => {
+    if (!browsable || !selected) {
+      setStats(null);
+      return;
+    }
+    const controller = new AbortController();
+    setStats(null);
+    api
+      .datasetStats(selected.id, controller.signal)
+      .then(setStats)
+      .catch((err: unknown) => {
+        if ((err as Error).name !== "AbortError") setError((err as Error).message);
+      });
+    return () => controller.abort();
+  }, [browsable, selected?.id, selected?.row_count]);
+
+  const names = useMemo(() => Object.fromEntries(datasets.map((d) => [d.id, d.name])), [datasets]);
+
+  const runJobAction = (action: (id: string) => Promise<unknown>) => (id: string) => {
+    action(id)
+      .then(() => api.jobs())
+      .then((res) => {
+        setJobs(res);
+        refreshDatasets();
+      })
+      .catch((err: unknown) => setError((err as Error).message));
+  };
+
+  return (
+    <div className="page page--wide">
+      <header className="page__header">
+        <h1 className="page__title">Position Foundry</h1>
+      </header>
+      <p className="lede">Sample, filter and audit the positions that experiments will be run on.</p>
+      {error ? (
+        <div className="notice notice--error" role="alert">
+          <p>{error}</p>
+        </div>
+      ) : null}
+      <JobStrip
+        data={jobs}
+        datasetNames={names}
+        onCancel={runJobAction(api.cancelJob)}
+        onResume={runJobAction(api.resumeJob)}
+      />
+      <div className="foundry">
+        <div className="foundry__side">
+          <div className="card">
+            <h2 className="card__title">Datasets</h2>
+            <DatasetList datasets={datasets} selected={selectedId} onSelect={setSelectedId} />
+          </div>
+          <CreateDatasetForm
+            datasets={datasets}
+            onSubmit={async (name, params) => {
+              const res = await api.createDataset(name, params);
+              setSelectedId(res.dataset.id);
+              refreshDatasets();
+              setJobs(await api.jobs());
+            }}
+          />
+        </div>
+        <div className="foundry__main">
+          {selected ? (
+            <>
+              <div className="card">
+                <div className="card__head">
+                  <h2 className="card__title">{selected.name}</h2>
+                  <RemoveDataset
+                    dataset={selected}
+                    onRemoved={() => {
+                      setSelectedId(null);
+                      refreshDatasets();
+                    }}
+                  />
+                </div>
+                <p className="muted small mono">
+                  {selected.id} · {selected.kind} · seed {selected.seed}
+                  {selected.parent_dataset_id
+                    ? ` · derived from ${names[selected.parent_dataset_id] ?? selected.parent_dataset_id}`
+                    : ""}
+                </p>
+                {!selected.available ? (
+                  <div className="notice">
+                    <p>{selected.unavailable_reason ?? "This dataset is not available."}</p>
+                  </div>
+                ) : selected.row_count === 0 ? (
+                  <p className="muted small">
+                    {selected.status === "building"
+                      ? "No positions written yet. Statistics and browsing appear as each part of the dataset is saved."
+                      : "This dataset has no positions."}
+                  </p>
+                ) : (
+                  <StatsPanel stats={stats} />
+                )}
+              </div>
+              {browsable ? <PositionBrowser dataset={selected} /> : null}
+            </>
+          ) : (
+            <div className="card">
+              <p className="muted">Select a dataset to see its statistics and browse its positions.</p>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

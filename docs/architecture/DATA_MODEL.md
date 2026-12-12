@@ -1,6 +1,6 @@
 # Data Model
 
-Status: The position identifier scheme (section 1) and the `data_dirs` table are implemented in version 0.1.0. The remaining tables, the Parquet schemas and the experiment specification are the design for later phases; every schema change goes through an Alembic migration and this document.
+Status: The position identifier scheme (section 1), the position dataset schema (section 2) and the `data_dirs`, `datasets` and `jobs` tables are implemented in version 0.2.0. The remaining tables, the evaluation shards and the experiment specification are the design for later phases; every schema change goes through an Alembic migration and this document.
 
 Chess MythLab stores data in two places:
 
@@ -27,42 +27,59 @@ Python's built-in `hash()` is never used for identifiers because it is randomise
 
 ---
 
-## 2. Parquet: position dataset schema
+## 2. Parquet: position dataset schema (implemented, schema version 1)
 
-One dataset = one folder `datasets/<dataset_id>/` containing `manifest.json` and `part-0000.parquet`, `part-0001.parquet` ...
+One dataset = one folder `datasets/<dataset_id>/` on the external drive containing `manifest.json` and `part-00000.parquet`, `part-00001.parquet` and so on, compressed with zstd. Part files are written to a temporary name and renamed only when complete, so a reader never sees half a part. Removing a dataset moves the whole folder to `trash/<dataset_id>-<timestamp>/` in the data directory; nothing is deleted by the application.
+
+The schema is flat and declared explicitly, so every part has identical column types even when a column is entirely null in one part.
 
 | Column | Type | Description |
 |---|---|---|
-| `position_id` | string | Deterministic ID (section 1) |
+| `row_id` | int64 | Dataset-wide sequence number starting at 1, in generation order; the keyset pagination cursor |
+| `position_id` | string | Deterministic ID (section 1); unique within a dataset |
 | `fen` | string | Full FEN including move counters as found |
 | `side_to_move` | string | `w` or `b` |
-| `origin` | string | `game_derived`, `constructed`, `random_legal`, `imported_fen` |
-| `source` | string | `pgn:<file sha256 short>`, `lichess:<file name>`, `generator:<name>` |
-| `source_game_id` | string, nullable | Stable ID of the game the position came from |
-| `source_ply` | int, nullable | Ply index within that game |
-| `group_id` | string | Leakage group: the game ID for game-derived positions, the parent position's group for constructed ones |
+| `origin` | string | `game_derived`, `constructed`, `random_legal` or `imported_fen` |
+| `source` | string | `pgn:<first 12 hex of file SHA-256>`, `generator:random_play_v1`, `fen_list:line<n>` or `dataset:<parent dataset ID>` |
+| `source_game_id` | string, nullable | Stable ID of the game: `<file short ID>:<game index>` for PGN input, `rnd:<seed>:<index>` for random play |
+| `source_ply` | int32, nullable | Ply index within that game |
+| `group_id` | string | Leakage group: the game ID for game-derived positions; constructed positions inherit their parent's group |
 | `parent_position_id` | string, nullable | For constructed positions: the original position |
-| `transform` | string, nullable | For constructed positions, for example `replace:B@c4->N` |
-| `generation_method` | string | Name and version of the generator or filter pipeline |
-| `seed` | int64 | Seed used by the generator for this dataset |
+| `transform` | string, nullable | For constructed positions: the transform name, for example `colour_swap` |
+| `generation_method` | string | Name and version of the generator |
+| `seed` | int64 | Dataset seed |
 | `material_signature` | string | Canonical form such as `KQRRBBNPPPPPPP-KQRRBNNPPPPPPP` |
-| `material_balance_cp` | int16 | Simple material count difference from White's view, using a fixed documented table |
+| `material_balance_cp` | int32 | Material difference from White's view, using the fixed table P 100, N 300, B 300, R 500, Q 900 |
 | `phase` | float32 | 0 (endgame) to 1 (opening) from non-pawn material |
-| `piece_counts` | struct | Per side counts of P, N, B, R, Q |
-| `bishop_pair_w`, `bishop_pair_b` | bool | Bishops on both square colours |
-| `pawn_features` | struct | Per side: isolated, doubled, passed, backward counts; pawn islands |
 | `openness_index` | float32 | Documented formula (methodology section 4) |
-| `locked_pawn_pairs` | int8 | Pawns blocked head on by an enemy pawn |
-| `open_files`, `half_open_files_w`, `half_open_files_b` | int8 | |
-| `mobility_w`, `mobility_b` | int16 | Pseudo-legal move counts, both sides computed with a null-move flip |
-| `king_ring_attacks_w`, `king_ring_attacks_b` | int8 | Enemy attacks on squares around each king |
-| `in_check` | bool | |
-| `is_quiet` | bool | No legal captures with positive static exchange and side to move not in check (definition versioned) |
-| `quality_score` | float32 | 0 to 1, from the versioned quality rules |
-| `quality_flags` | list of string | Reasons a position was penalised, for transparency |
-| `bitboards` | fixed binary (96 bytes) | 12 packed 64-bit piece bitboards for fast ML loading |
+| `open_files`, `half_open_files_one_side`, `locked_pawn_pairs` | int8 | Pawn structure counts |
+| `isolated_pawns_w/b`, `doubled_pawns_w/b`, `passed_pawns_w/b` | int8 | Per-side pawn features |
+| `king_ring_attacked_w/b` | int8 | Squares around each king attacked by the opponent |
+| `bishop_pair_w`, `bishop_pair_b` | bool | Bishops on both square colours |
+| `mobility_w`, `mobility_b` | int16 | Pseudo-legal move counts; the side not to move is counted with the turn flipped on a copy |
+| `in_check` | bool | Side to move is in check |
+| `is_quiet` | bool | Quiet test version 2: not in check, no capture that wins material by static exchange, no promotion available |
+| `quality_score` | float32 | 0 to 1: 1 minus the penalties of all flags, floored at 0 |
+| `quality_flags` | list of string | Every reason for a penalty (table below) |
+| `feature_version`, `quality_version` | int16 | Versions of the feature extractor and the quality rules |
+| `bitboards` | binary (96 bytes) | 12 packed little-endian 64-bit piece bitboards, White P N B R Q K then Black, for fast ML loading |
 
-`manifest.json` contains: dataset ID, name, creation time, generator name and version, all parameters, seed, input files with SHA-256, row counts per part, file SHA-256 per part, code version, `datadir_id`, and the ownership block from `mythlab.provenance`.
+Quality flags and penalties (quality version 2):
+
+| Flag | Penalty | Condition |
+|---|---|---|
+| `in_check` | 0.3 | Side to move is in check |
+| `winning_capture` | 0.3 | A capture wins material by static exchange |
+| `promotion_available` | 0.2 | A pawn can promote |
+| `random_play` | 0.4 | Origin is `random_legal` |
+| `constructed` | 0.1 | Origin is `constructed` |
+| `lopsided_material` | 0.2 | Material balance of at least 900 centipawns either way |
+| `tablebase_region` | 0.1 | Five pieces or fewer, including kings |
+| `game_over` | 0.5 | Checkmate, stalemate or another automatic game end |
+
+Scores never remove positions; filters decide what an experiment uses.
+
+`manifest.json` contains: dataset ID, name, kind, parent dataset ID, creation and completion times, all parameters, seed, units processed, rows written, duplicates skipped, every part file with its size and SHA-256, statistics including the input file name, size and SHA-256, schema, feature, quality and quiet-test versions, the run fingerprint (code and library versions, platform) and the ownership block from `mythlab.provenance`.
 
 ## 3. Parquet: engine evaluation shards
 
@@ -92,9 +109,9 @@ Types are SQLite affinities as SQLAlchemy will declare them. JSON columns are st
 
 **`data_dirs`**: `id` (datadir_id from marker), `path_last_seen`, `created_at`, `last_seen_at`, `layout_version`
 
-**`datasets`**: `id`, `name`, `kind` (`positions`, `games`, `training`, `evals`), `generation_method`, `params_json`, `seed`, `row_count`, `size_bytes`, `manifest_relpath`, `manifest_sha256`, `data_dir_id` (FK), `status` (`building`, `available`, `unavailable`, `archived`, `failed`), `created_at`, `code_version`
+**`datasets`** (implemented): `id`, `name`, `kind` (`pgn`, `random`, `fen_list`, `transform`), `status` (`building`, `available`, `interrupted`, `cancelled`, `failed`, `removed`; indexed), `data_dir_id` (FK), `relpath`, `params_json`, `seed`, `parent_dataset_id`, `row_count`, `size_bytes`, `job_id`, `created_at`, `updated_at`
 
-**`dataset_parts`**: `id`, `dataset_id` (FK), `relpath`, `rows`, `bytes`, `sha256`
+Part files, their sizes and hashes are recorded in the dataset's `manifest.json` rather than in a separate table, so the dataset folder is self-describing when copied or inspected without the database. A dataset whose data directory is not connected, or is a different drive, is reported as unavailable instead of failing.
 
 ### Engines
 
@@ -123,7 +140,9 @@ Unique index on (`run_id`, `item_key`). The worker inserts with "insert or ignor
 
 ### Jobs
 
-**`jobs`**: `id`, `type`, `payload_json`, `status` (`queued`, `running`, `cancelling`, `cancelled`, `interrupted`, `completed`, `failed`), `progress_done`, `progress_total`, `cancel_requested`, `attempt`, `heartbeat_at`, `peak_rss_mb`, `error_text`, `created_at`, `started_at`, `finished_at`
+**`jobs`** (implemented): `id`, `type`, `payload_json`, `status` (`queued`, `running`, `completed`, `failed`, `cancelled`, `interrupted`; indexed), `progress_done`, `progress_total`, `progress_unit`, `progress_note`, `cancel_requested`, `attempt`, `checkpoint_json`, `result_json`, `status_reason`, `peak_rss_mb`, `created_at`, `started_at`, `heartbeat_at`, `finished_at`
+
+`checkpoint_json` holds the job handler's resume state; for dataset generation it is the number of fully written units. `status_reason` explains every non-successful end in plain words, for example which signal stopped the worker or that the memory ceiling was reached. Interrupted, cancelled and failed jobs can be resumed.
 
 ### Models
 

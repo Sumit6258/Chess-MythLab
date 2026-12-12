@@ -1,6 +1,6 @@
 # Roadmap
 
-Status: Phases 0 and 1 are complete (version 0.1.0). Later phases are planned work; their scope may narrow as results come in. No release dates are committed.
+Status: Phases 0 to 2 are complete (version 0.2.0). Later phases are planned work; their scope may narrow as results come in. No release dates are committed.
 
 ## Minimum viable product: one complete experiment
 
@@ -23,7 +23,7 @@ Outside the MVP: MythNet, engine-versus-engine matches, natural-language compila
 |---|---|---|---|---|
 | 0 | Research and architecture | Architecture, data model, methodology, design system | none | Complete |
 | 1 | Foundation and visual chessboard | Diagnostics, storage contract, chess core, metadata database, board API, explorer UI | none | Complete (0.1.0) |
-| 2 | Position Foundry | Streaming PGN import, filters, deduplication, Parquet datasets, job worker, position browser | data directory initialised on the external drive | Planned |
+| 2 | Position Foundry | Streaming PGN import, filters, deduplication, Parquet datasets, job worker, position browser | data directory initialised on the external drive | Complete (0.2.0) |
 | 3 | Local engine infrastructure | UCI adapter, immutable engine profiles, benchmark, determinism check, analysis | a locally installed UCI engine | Planned |
 | 4 | Experiment builder and Myth Compiler | Templates, specification validation, locking and versioning, history | none | Planned |
 | 5 | Simulation Arena | Paired evaluation runs with resume and cancel; colour-swapped game pairs | none | Planned |
@@ -49,18 +49,28 @@ Delivered in 0.1.0:
 
 Verification: backend unit, property-based and API tests (pytest, Hypothesis), Ruff, mypy in strict mode; frontend unit and component tests (Vitest), TypeScript strict type checking; a production build exercised in a browser. See [setup/DEVELOPMENT.md](setup/DEVELOPMENT.md).
 
-## Phase 2: Position Foundry
+## Phase 2: Position Foundry (complete)
 
-1. Streaming reader for `.pgn` and `.pgn.zst` with bounded buffers
-2. Sampling policy: plies per game, opening-region skip, cap per game
-3. Quiet-position test and quality scoring with recorded reasons
-4. Deduplication by position ID across parts
-5. Parquet writer (zstd, row groups) with manifests; DuckDB read layer with keyset pagination
-6. Random-play generator, labelled `random_legal`; FEN list import
-7. Job system: SQLite job table, single-slot worker process, heartbeats, cancel and resume
-8. Interface: dataset list, generation form, position browser with filters
+Delivered in 0.2.0:
 
-Exit criteria: a dataset of at least 100,000 positions generated from a PGN source with peak memory recorded and within budget; interruption and resume without duplicates; tests for deduplication, seed reproducibility and feature correctness.
+- `mythlab.position_foundry`: streaming reader for `.pgn` and `.pgn.zst`, deterministic per-game sampling (opening skip, cap per game, minimum ply gap, seed), static exchange evaluation, quiet-position test version 2, quality score version 2 with named flags, colour-swap transform with lineage, FEN list import, random-play generator labelled `random_legal`
+- Parquet parts (zstd) with an explicit schema, a dataset-wide `row_id`, deduplication by position key, atomic part writes and a provenance manifest
+- Polars read layer: filters, keyset pagination, diversity statistics and streaming FEN or CSV export
+- `mythlab.jobs`: SQLite job table, single-worker lock, heartbeats and stale detection, progress, cancel, resume from checkpoints, memory ceiling, graceful SIGINT, SIGTERM and SIGHUP handling
+- Command line (`worker`, `foundry`, `jobs`, `datasets`, `serve --worker`), API routes under `/api/datasets` and `/api/jobs`, and the Position Foundry page
+
+DuckDB was replaced by Polars for the read layer: Polars covers both writing and reading, so one columnar library is installed instead of two.
+
+Exit criteria, as measured during development (Linux, 2 CPU cores; a synthetic PGN of 30,000 random-play games, 4.8 MB compressed):
+
+| Criterion | Result |
+|---|---|
+| At least 100,000 positions from a PGN source | 119,764 positions in 3 parts, 8.6 MB on disk, 84 s |
+| Peak memory recorded and within budget | 264 MB peak resident memory, against a 1,500 MB default ceiling |
+| Interruption and resume without duplicates | Stopped with SIGINT at 31%, resumed: identical rows, order and bitboards to the uninterrupted run |
+| Tests for deduplication, seed reproducibility, feature correctness | Covered by the backend suite, including crash-between-flush-and-checkpoint and memory-ceiling interruptions |
+
+Query timings on the same dataset: first page 28 ms, deep page 8 ms, a three-condition filter 17 ms, full statistics 47 ms, export of 16,844 quiet positions as FEN 27 ms. These figures come from synthetic games on a different machine from the reference Mac; real-game throughput on the reference hardware has not been measured yet.
 
 ## Phase 3: Local engine infrastructure
 

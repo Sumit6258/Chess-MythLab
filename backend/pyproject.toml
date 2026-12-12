@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "chess-mythlab"
-version = "0.1.0"
+version = "0.2.0"
 description = "Chess MythLab: an experimental research laboratory for testing chess principles."
 readme = { text = "Chess MythLab backend. See the repository README.", content-type = "text/plain" }
 requires-python = ">=3.12"
@@ -29,6 +29,8 @@ dependencies = [
     "sqlalchemy>=2.1,<2.2",
     "alembic>=1.20,<2",
     "psutil>=7.2,<8",
+    "polars>=2.2,<3",              # Parquet datasets and lazy queries
+    "zstandard>=0.26,<1",          # streaming .pgn.zst input
 ]
 
 [project.optional-dependencies]
@@ -66,7 +68,7 @@ ignore = [
 max-line-length = 120
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S", "PLR", "N802"]
+"tests/**" = ["S", "PLR", "N802", "PLC0415"]
 "migrations/**" = ["N999", "E501"]
 
 # ---------------------------------------------------------------- mypy

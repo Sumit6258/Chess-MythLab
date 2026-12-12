@@ -10,23 +10,31 @@ It is not a playing site, a trainer or an engine wrapper. Chess engines are opti
 
 ## Project status
 
-**Version 0.1.0: foundation release.** The chess core, storage layer, diagnostics and an interactive position explorer are implemented and tested. The experiment pipeline (Position Foundry, Simulation Arena, Evidence Engine, MythNet) is designed and documented but not yet implemented, and no experimental findings exist yet.
+**Version 0.2.0: Position Foundry release.** The chess core, storage layer, diagnostics, an interactive position explorer and the Position Foundry, which builds and audits reproducible position datasets, are implemented and tested. The rest of the experiment pipeline (Simulation Arena, Evidence Engine, Myth Compiler, MythNet) is designed and documented but not yet implemented, and no experimental findings exist yet.
 
-| Available in 0.1.0 | In development |
+| Available in 0.2.0 | In development |
 |---|---|
-| Interactive board with complete chess rules | Position Foundry: reproducible position datasets |
-| FEN and PGN import and export | Local UCI engine integration |
-| Position identity and feature extraction | Experiment builder and Myth Compiler |
-| Hardware and storage diagnostics | Simulation Arena and Evidence Engine |
-| External-drive storage contract with crash-safe writes | MythNet, a locally trained evaluation model |
+| Interactive board with complete chess rules | Local UCI engine integration |
+| FEN and PGN import and export | Experiment builder and Myth Compiler |
+| Position identity and feature extraction | Simulation Arena and Evidence Engine |
+| Position Foundry: reproducible, resumable position datasets | MythNet, a locally trained evaluation model |
+| Hardware and storage diagnostics, external-drive storage with crash-safe writes | |
 
-## Features in 0.1.0
+## Features
 
 **Position explorer**
 - Board with drag-and-drop and click-to-move, legal-destination hints, last-move and check highlighting, and a promotion picker that offers all four pieces
 - Castling, en passant, promotion, checkmate, stalemate, insufficient material, the 75-move rule and fivefold repetition, plus claimable threefold repetition and fifty-move draws
 - SAN move list with keyboard and click navigation; playing from an earlier position replaces the later moves
 - FEN loading with specific error messages for impossible positions; PGN import (main line, with reported errors) and standard PGN export
+
+**Position Foundry** (`backend/mythlab/position_foundry`)
+- Datasets from PGN files (plain or `.pgn.zst`), random legal play, FEN lists, or a colour-swap transform of an existing dataset
+- Deterministic sampling: the same input, parameters and seed always give the same dataset in the same order
+- Quiet-position test based on static exchange evaluation, and a quality score with named penalty flags, so experiment inputs can be screened before use
+- Parquet storage on the external drive with deduplication, a manifest recording the source file hash, parameters, seed and software versions, and explicit labels on every constructed position
+- Generation runs in a background worker with progress, cancellation, a memory ceiling and graceful shutdown; interrupted jobs resume from the last saved part and finish with exactly the same result as an uninterrupted run
+- Diversity statistics and histograms, filtering on position features, a position browser, and streaming FEN or CSV export
 
 **Chess core** (`backend/mythlab/chess`)
 - python-chess as the single rules authority; the browser holds no chess rules
@@ -44,7 +52,7 @@ It is not a playing site, a trainer or an engine wrapper. Chess engines are opti
 
 | Layer | Technology |
 |---|---|
-| Core library | Python 3.12+ (developed on 3.14), python-chess, Pydantic |
+| Core library | Python 3.12+ (developed on 3.14), python-chess, Pydantic, Polars, zstandard |
 | API | FastAPI, Uvicorn, SQLAlchemy 2, Alembic, SQLite in WAL mode |
 | Interface | React 19, TypeScript, Vite, react-chessboard, self-hosted IBM Plex and Source Serif 4 |
 | Quality | pytest, Hypothesis, Ruff, mypy (strict), Vitest, Testing Library |
@@ -67,7 +75,15 @@ python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 mythlab diagnose
 mythlab storage init
-mythlab serve                           # http://127.0.0.1:8000
+mythlab serve --worker                  # http://127.0.0.1:8000, with the background job worker
+```
+
+A first dataset can then be built from the Position Foundry page or from the command line:
+
+```bash
+mythlab foundry random --name "Random baseline" --games 1000 --seed 1
+mythlab foundry pgn /path/to/games.pgn.zst --name "Club games" --seed 1
+mythlab datasets list
 ```
 
 Full instructions, including macOS notes and troubleshooting: [docs/setup/INSTALLATION.md](docs/setup/INSTALLATION.md).
@@ -79,7 +95,7 @@ cd backend && python -m pytest && ruff check . && python -m mypy
 cd frontend && npm run typecheck && npm test
 ```
 
-The backend suite includes rules tests for edge cases, Hypothesis property tests on randomly generated legal positions, a simulated hard crash during a file write, and a check that database models match their migrations. See [docs/setup/DEVELOPMENT.md](docs/setup/DEVELOPMENT.md).
+The backend suite includes rules tests for edge cases, Hypothesis property tests on randomly generated legal positions, a simulated hard crash during a file write, a check that database models match their migrations, and interruption tests showing that cancelled, crashed and resumed dataset jobs reproduce an uninterrupted run exactly. See [docs/setup/DEVELOPMENT.md](docs/setup/DEVELOPMENT.md).
 
 ## Design principles
 

@@ -1,6 +1,6 @@
 # Initial UI Wireframes
 
-Status: Low-fidelity layouts. The application shell and the Explorer are implemented in version 0.1.0 (see the README screenshot); the Dashboard, Myth Compiler, Position Foundry and Evidence Explorer layouts describe planned sections. Values shown as `<...>` are placeholders; the application displays only stored data.
+Status: Low-fidelity layouts. The application shell and the Explorer are implemented since version 0.1.0 (see the README screenshot) and the Position Foundry since version 0.2.0; the Dashboard, Myth Compiler and Evidence Explorer layouts describe planned sections. Values shown as `<...>` are placeholders; the application displays only stored data.
 
 ## 1. App shell (desktop, 1280 px and wider)
 
@@ -77,6 +77,8 @@ changed squares outlined in teal                                │ 2  PROPOSED 
 Locking shows a final summary and the spec hash. After locking, fields become read-only and an "Edit as new version" action appears.
 
 ## 4. Position Foundry: dataset browser
+
+Implemented in 0.2.0 with the same parts (filters, a position table and the selected position on a board with its features), plus a job strip, dataset list, creation form and diversity statistics. Differences from this sketch: the board sits to the right of the table, the table uses "Load more" instead of page links, and the overlay toggles are not implemented yet.
 
 ```
 SPECIMEN: selected row                       │ DATASET ds_01J...   origin: game_derived   <n> positions

@@ -46,7 +46,7 @@ function statusLine(state: BoardState): string {
   return `${side} to move${extras.length ? `, ${extras.join(", ")}` : ""}`;
 }
 
-export function ExplorerPage() {
+export function ExplorerPage({ initialFen = null }: { initialFen?: string | null }) {
   const [game, dispatch] = useReducer(gameReducer, initialGame);
   const [view, setView] = useState<{ key: string; state: BoardState } | null>(null);
   const [features, setFeatures] = useState<FeaturesResponse | null>(null);
@@ -106,6 +106,22 @@ export function ExplorerPage() {
     },
     [game.startFen, prefix],
   );
+
+  // A link such as #/explorer?fen=... opens that position once, validated by the server.
+  useEffect(() => {
+    if (!initialFen) return;
+    const controller = new AbortController();
+    api
+      .boardState(initialFen, [], controller.signal)
+      .then((res) => {
+        dispatch({ type: "load", startFen: res.start_fen, moves: [] });
+        setView({ key: positionKey(res.start_fen, []), state: res.state });
+      })
+      .catch((error: unknown) => {
+        if ((error as Error).name !== "AbortError") setNotice(describeError(error));
+      });
+    return () => controller.abort();
+  }, [initialFen]);
 
   // Arrow keys step through the game when focus is not in a text field.
   useEffect(() => {

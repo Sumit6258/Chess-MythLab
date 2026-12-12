@@ -2,11 +2,12 @@
 // Copyright © 2026 Sumit Suman. All rights reserved.
 import type { ReactNode } from "react";
 
-export type Route = "explorer" | "system" | "about";
+export type Route = "explorer" | "foundry" | "system" | "about";
 
 // Only sections that exist are listed. Later sections appear when they are built.
 const NAV: { route: Route; label: string; glyph: string }[] = [
   { route: "explorer", label: "Explorer", glyph: "♞" },
+  { route: "foundry", label: "Position Foundry", glyph: "▦" },
   { route: "system", label: "System", glyph: "◉" },
   { route: "about", label: "About", glyph: "ⓘ" },
 ];

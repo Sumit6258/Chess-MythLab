@@ -1,12 +1,12 @@
 # Datasets and Models
 
-Status: Version 0.1.0 ships no datasets and no trained models. This document records what exists, what is planned, and the rules every future dataset and model must follow.
+Status: Version 0.2.0 ships no datasets and no trained models. Datasets are generated locally by the Position Foundry and stay on the external drive. This document records what exists, what is planned, and the rules every future dataset and model must follow.
 
 ## 1. Current state
 
 | Artefact | In the repository | Notes |
 |---|---|---|
-| Position datasets | None | Generated locally by the Position Foundry (planned, Phase 2) |
+| Position datasets | None | Generated locally by the Position Foundry (implemented in 0.2.0) from PGN files the user provides, random play, FEN lists or transforms |
 | Engine evaluations | None | Produced locally by a user-installed engine (planned, Phase 3) |
 | MythNet checkpoints | None | Trained locally (planned, Phase 7) |
 | Test fixtures | `backend/tests/fixtures/pgn/sample_games.pgn` | Four short games written for the test suite, with fictional player names |
@@ -15,7 +15,7 @@ No experiment results exist yet, and none are claimed anywhere in this repositor
 
 ## 2. Where data lives
 
-Bulk data is stored under `CHESSMYTHLAB_DATA_DIR` on an external drive, never in the Git repository. The folder layout, marker file and write-safety rules are described in [ARCHITECTURE.md](../architecture/ARCHITECTURE.md#41-mythlabstorage-the-data-dir-contract). `.gitignore` excludes datasets, Parquet and DuckDB files, compressed imports, PGN files outside the test fixtures, databases, checkpoints, engine binaries and tablebases.
+Bulk data is stored under `CHESSMYTHLAB_DATA_DIR` on an external drive, never in the Git repository. The folder layout, marker file and write-safety rules are described in [ARCHITECTURE.md](../architecture/ARCHITECTURE.md#41-mythlabstorage-the-data-dir-contract). `.gitignore` excludes datasets, Parquet files, compressed imports, PGN files outside the test fixtures, databases, checkpoints, engine binaries and tablebases.
 
 ## 3. Planned data sources
 
@@ -32,16 +32,19 @@ Downloads will only ever run on an explicit command that shows the URL first. No
 
 ## 4. Dataset requirements
 
-Every dataset will have a manifest (`manifest.json`) containing:
+Every dataset has a manifest (`manifest.json`, implemented in 0.2.0) containing:
 
 - dataset ID, name, creation time and code version;
 - generator name and version, all parameters and the random seed;
 - input files with SHA-256 hashes;
 - row counts and SHA-256 for every Parquet part;
-- feature definition version;
+- feature definition, quality rule, quiet test and schema versions;
+- counts of units processed, rows written and duplicates skipped;
 - the ownership block from `mythlab.provenance`.
 
 Position identity is deterministic (`pos_` plus 16 hex characters of SHA-256 of the normalised position key), so identical positions match across datasets. Leakage control for training splits is specified in [DATA_MODEL.md](../architecture/DATA_MODEL.md#6-leakage-control-for-mythnet).
+
+Positions made by a transform are labelled `constructed` and keep their parent's game group, so a position and its colour-swapped twin always fall in the same split. Positions from random play are labelled `random_legal` and carry a quality penalty; they are meant for tests and baselines, not for experiments.
 
 ## 5. Model requirements
 

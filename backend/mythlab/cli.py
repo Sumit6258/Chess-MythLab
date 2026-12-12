@@ -11,13 +11,17 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from collections.abc import Callable, Sequence
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import mythlab
 from mythlab.config import Settings, get_settings
 from mythlab.provenance import COPYRIGHT, PROJECT_NAME
+
+if TYPE_CHECKING:
+    from sqlalchemy.orm import Session, sessionmaker
 
 ExitCode = int
 
@@ -136,17 +140,265 @@ def cmd_position_inspect(args: argparse.Namespace, _settings: Settings) -> ExitC
     return 0
 
 
+# ------------------------------------------------------------------ Position Foundry and jobs
+
+
+def _session_factory(settings: Settings) -> sessionmaker[Session]:
+    from mythlab.database import make_engine, make_session_factory, upgrade_database  # noqa: PLC0415
+
+    upgrade_database(settings)
+    return make_session_factory(make_engine(settings))
+
+
+def cmd_worker(args: argparse.Namespace, settings: Settings) -> ExitCode:
+    from mythlab.jobs import WorkerAlreadyRunningError, run_worker  # noqa: PLC0415
+
+    if not args.once:
+        print("Chess MythLab worker running. Press Ctrl+C to stop after the current unit of work.")
+    try:
+        processed = run_worker(
+            settings, once=args.once, handle_signals=True, parent_pid=args.parent_pid
+        )
+    except WorkerAlreadyRunningError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        print(
+            "Worker stopped immediately. Running jobs are marked interrupted when a worker next starts."
+        )
+        return 130
+    print(f"Worker stopped. Jobs processed: {processed}.")
+    return 0
+
+
+def _build_params(args: argparse.Namespace) -> Any:
+    from mythlab.position_foundry.params import (  # noqa: PLC0415
+        FenListParams,
+        FilterSpec,
+        PgnParams,
+        RandomParams,
+        TransformParams,
+    )
+
+    match args.foundry_command:
+        case "pgn":
+            return PgnParams(
+                path=args.path,
+                max_games=args.max_games,
+                skip_opening_plies=args.skip_opening_plies,
+                max_per_game=args.per_game,
+                min_gap_plies=args.min_gap,
+                seed=args.seed,
+            )
+        case "random":
+            return RandomParams(
+                games=args.games,
+                min_plies=args.min_plies,
+                max_plies=args.max_plies,
+                max_per_game=args.per_game,
+                seed=args.seed,
+            )
+        case "fen":
+            from pathlib import Path  # noqa: PLC0415
+
+            return FenListParams(text=Path(args.file).read_text(encoding="utf-8"))
+        case _:
+            filters = FilterSpec(quiet_only=args.quiet_only, quality_min=args.quality_min)
+            return TransformParams(
+                source_dataset_id=args.source, transform=args.transform, filters=filters
+            )
+
+
+def cmd_foundry(args: argparse.Namespace, settings: Settings) -> ExitCode:
+    from pydantic import ValidationError  # noqa: PLC0415
+
+    from mythlab.database import session_scope  # noqa: PLC0415
+    from mythlab.jobs import run_job_now  # noqa: PLC0415
+    from mythlab.position_foundry.service import DatasetError, create_dataset  # noqa: PLC0415
+    from mythlab.storage import DataDirError, InsufficientSpaceError  # noqa: PLC0415
+
+    try:
+        params = _build_params(args)
+        with session_scope(_session_factory(settings)) as session:
+            dataset, job_id = create_dataset(session, settings, args.name, params)
+            dataset_id = dataset.id
+    except (ValidationError, DatasetError, DataDirError, InsufficientSpaceError, OSError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    print(f"Created dataset {dataset_id}; job {job_id} queued.")
+    if not args.now:
+        print("Start 'mythlab worker' (or 'mythlab serve --worker') to generate it.")
+        return 0
+    status = run_job_now(settings, job_id, handle_signals=True)
+    print(f"Job {job_id}: {status}")
+    return (
+        cmd_datasets_show(argparse.Namespace(dataset_id=dataset_id, stats=False), settings)
+        if status == "completed"
+        else 1
+    )
+
+
+def cmd_jobs_list(_args: argparse.Namespace, settings: Settings) -> ExitCode:
+    from mythlab.jobs import job_to_dict, list_jobs, worker_status  # noqa: PLC0415
+
+    worker = worker_status(settings)
+    print(f"Worker: {'running, pid ' + str(worker['pid']) if worker['alive'] else 'not running'}")
+    with _session_factory(settings)() as session:
+        jobs = [job_to_dict(j) for j in list_jobs(session, limit=20)]
+    if not jobs:
+        print("No jobs yet.")
+    for job in jobs:
+        percent = (
+            f"{job['progress_percent']:5.1f}%" if job["progress_percent"] is not None else "     -"
+        )
+        print(f"  {job['id']}  {job['status']:<11} {percent}  {job['progress_note'] or ''}")
+        if job["status_reason"] and job["status"] != "completed":
+            print(f"      {job['status_reason'].splitlines()[0]}")
+    return 0
+
+
+def cmd_jobs_show(args: argparse.Namespace, settings: Settings) -> ExitCode:
+    from mythlab.jobs import get_job, job_to_dict  # noqa: PLC0415
+
+    with _session_factory(settings)() as session:
+        job = get_job(session, args.job_id)
+        if job is None:
+            print(f"error: job {args.job_id} does not exist", file=sys.stderr)
+            return 1
+        _print_json(job_to_dict(job))
+    return 0
+
+
+def cmd_jobs_change(args: argparse.Namespace, settings: Settings) -> ExitCode:
+    from mythlab.database import session_scope  # noqa: PLC0415
+    from mythlab.jobs import JobStateError, request_cancel, request_resume  # noqa: PLC0415
+
+    action = request_cancel if args.jobs_command == "cancel" else request_resume
+    try:
+        with session_scope(_session_factory(settings)) as session:
+            job = action(session, args.job_id)
+            pending = " (stops at the next unit of work)" if job.cancel_requested else ""
+            print(f"{job.id}: {job.status}{pending}")
+    except JobStateError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def cmd_datasets_list(args: argparse.Namespace, settings: Settings) -> ExitCode:
+    from mythlab.position_foundry.service import availability, list_datasets  # noqa: PLC0415
+
+    with _session_factory(settings)() as session:
+        rows = list_datasets(session, include_removed=args.all)
+        if not rows:
+            print("No datasets yet. Create one with 'mythlab foundry pgn|random|fen|transform'.")
+        for d in rows:
+            avail = availability(settings, d)
+            flag = "" if avail.available else "  [unavailable]"
+            print(f"  {d.id}  {d.kind:<9} {d.status:<11} {d.row_count:>10,} rows  {d.name}{flag}")
+    return 0
+
+
+def cmd_datasets_show(args: argparse.Namespace, settings: Settings) -> ExitCode:
+    from mythlab.database.models import DatasetRecord  # noqa: PLC0415
+    from mythlab.position_foundry.reader import dataset_stats  # noqa: PLC0415
+    from mythlab.position_foundry.service import availability, dataset_to_dict  # noqa: PLC0415
+
+    with _session_factory(settings)() as session:
+        dataset = session.get(DatasetRecord, args.dataset_id)
+        if dataset is None:
+            print(f"error: dataset {args.dataset_id} does not exist", file=sys.stderr)
+            return 1
+        avail = availability(settings, dataset)
+        body = dataset_to_dict(dataset, avail)
+        if args.stats and avail.available and avail.path is not None:
+            body["stats"] = dataset_stats(avail.path)
+        _print_json(body)
+    return 0
+
+
+def cmd_datasets_export(args: argparse.Namespace, settings: Settings) -> ExitCode:
+    from pathlib import Path  # noqa: PLC0415
+
+    from mythlab.database.models import DatasetRecord  # noqa: PLC0415
+    from mythlab.position_foundry.reader import PositionFilter, export_lines  # noqa: PLC0415
+    from mythlab.position_foundry.service import DatasetError, dataset_dir_or_raise  # noqa: PLC0415
+    from mythlab.storage import write_text_atomic  # noqa: PLC0415
+
+    with _session_factory(settings)() as session:
+        dataset = session.get(DatasetRecord, args.dataset_id)
+        if dataset is None:
+            print(f"error: dataset {args.dataset_id} does not exist", file=sys.stderr)
+            return 1
+        try:
+            folder = dataset_dir_or_raise(settings, dataset)
+        except DatasetError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+    flt = PositionFilter(quiet_only=args.quiet_only, quality_min=args.quality_min)
+    text = "".join(export_lines(folder, flt, args.format, args.limit))
+    write_text_atomic(Path(args.output), text)
+    print(
+        f"Wrote {text.count(chr(10)) - (1 if args.format == 'csv' else 0):,} positions to {args.output}"
+    )
+    return 0
+
+
+def cmd_datasets_remove(args: argparse.Namespace, settings: Settings) -> ExitCode:
+    from mythlab.database import session_scope  # noqa: PLC0415
+    from mythlab.position_foundry.service import DatasetError, remove_dataset  # noqa: PLC0415
+
+    if not args.yes:
+        print(
+            "Removing moves the dataset folder to 'trash/' on the data drive. Re-run with --yes to confirm."
+        )
+        return 1
+    try:
+        with session_scope(_session_factory(settings)) as session:
+            target = remove_dataset(session, settings, args.dataset_id)
+    except DatasetError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    print(f"Moved to {target}. Delete it from the trash folder when it is no longer needed.")
+    return 0
+
+
 def cmd_serve(args: argparse.Namespace, _settings: Settings) -> ExitCode:
+    import signal  # noqa: PLC0415
+    import subprocess  # noqa: PLC0415
+
     import uvicorn  # noqa: PLC0415
 
-    uvicorn.run("app.main:app", host=args.host, port=args.port, reload=args.reload)
+    def stop_on_sigterm(_signum: int, _frame: object) -> None:
+        raise SystemExit(0)
+
+    # uvicorn handles SIGTERM itself, then restores the previous handler and
+    # raises the signal again. Python's default SIGTERM action ends the process
+    # at once, which would skip the cleanup below and orphan the worker; this
+    # handler turns the re-raised signal into a normal exit instead.
+    signal.signal(signal.SIGTERM, stop_on_sigterm)
+
+    worker = None
+    if args.worker:
+        # A separate process: generation is CPU-bound and must never block the API.
+        command = [sys.executable, "-m", "mythlab.cli", "worker", "--parent-pid", str(os.getpid())]
+        worker = subprocess.Popen(command)  # noqa: S603 - own interpreter and module, no user input
+    try:
+        uvicorn.run("app.main:app", host=args.host, port=args.port, reload=args.reload)
+    finally:
+        if worker is not None and worker.poll() is None:
+            worker.send_signal(signal.SIGTERM)  # graceful: checkpoint, mark interrupted, exit
+            try:
+                worker.wait(timeout=60)
+            except subprocess.TimeoutExpired:
+                worker.kill()
     return 0
 
 
 # ------------------------------------------------------------------ parser
 
 
-def build_parser() -> argparse.ArgumentParser:
+def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 - declarative parser setup
     parser = argparse.ArgumentParser(prog="mythlab", description=f"{PROJECT_NAME} command line")
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -186,10 +438,89 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("fen", help='FEN string, quoted, e.g. "8/8/8/8/8/8/8/K6k w - - 0 1"')
     p.set_defaults(func=cmd_position_inspect)
 
+    p = sub.add_parser("worker", help="run the background job worker (one job at a time)")
+    p.add_argument("--once", action="store_true", help="process the queued jobs, then exit")
+    # Internal: set by 'serve --worker' so the worker stops if the server dies.
+    p.add_argument("--parent-pid", type=int, default=None, help=argparse.SUPPRESS)
+    p.set_defaults(func=cmd_worker)
+
+    foundry = sub.add_parser("foundry", help="create position datasets").add_subparsers(
+        dest="foundry_command", required=True
+    )
+    choices = {
+        "pgn": "sample positions from a .pgn or .pgn.zst file",
+        "random": "positions from random legal play (tests and baselines only)",
+        "fen": "import a text file with one FEN per line",
+        "transform": "derive a dataset from another one (for example colour-swapped copies)",
+    }
+    for name, help_text in choices.items():
+        p = foundry.add_parser(name, help=help_text)
+        p.add_argument("--name", required=True, help="dataset name")
+        p.add_argument(
+            "--now", action="store_true", help="run the job in this process instead of the worker"
+        )
+        if name == "pgn":
+            p.add_argument("path")
+            p.add_argument("--max-games", type=int, default=None)
+            p.add_argument("--skip-opening-plies", type=int, default=10)
+            p.add_argument("--per-game", type=int, default=4)
+            p.add_argument("--min-gap", type=int, default=4)
+            p.add_argument("--seed", type=int, default=0)
+        elif name == "random":
+            p.add_argument("--games", type=int, default=1000)
+            p.add_argument("--min-plies", type=int, default=10)
+            p.add_argument("--max-plies", type=int, default=120)
+            p.add_argument("--per-game", type=int, default=4)
+            p.add_argument("--seed", type=int, default=0)
+        elif name == "fen":
+            p.add_argument("file")
+        else:
+            p.add_argument("source", help="ID of the source dataset")
+            p.add_argument("--transform", choices=["colour_swap"], default="colour_swap")
+            p.add_argument("--quiet-only", action="store_true")
+            p.add_argument("--quality-min", type=float, default=None)
+        p.set_defaults(func=cmd_foundry)
+
+    jobs = sub.add_parser("jobs", help="background jobs").add_subparsers(
+        dest="jobs_command", required=True
+    )
+    jobs.add_parser("list", help="recent jobs and worker state").set_defaults(func=cmd_jobs_list)
+    p = jobs.add_parser("show", help="one job as JSON")
+    p.add_argument("job_id")
+    p.set_defaults(func=cmd_jobs_show)
+    for name in ("cancel", "resume"):
+        p = jobs.add_parser(name, help=f"{name} a job")
+        p.add_argument("job_id")
+        p.set_defaults(func=cmd_jobs_change)
+
+    datasets = sub.add_parser("datasets", help="position datasets").add_subparsers(
+        dest="datasets_command", required=True
+    )
+    p = datasets.add_parser("list", help="all datasets")
+    p.add_argument("--all", action="store_true", help="include removed datasets")
+    p.set_defaults(func=cmd_datasets_list)
+    p = datasets.add_parser("show", help="dataset details as JSON")
+    p.add_argument("dataset_id")
+    p.add_argument("--stats", action="store_true", help="include diversity statistics")
+    p.set_defaults(func=cmd_datasets_show)
+    p = datasets.add_parser("export", help="write positions to a FEN or CSV file")
+    p.add_argument("dataset_id")
+    p.add_argument("output")
+    p.add_argument("--format", choices=["fen", "csv"], default="fen")
+    p.add_argument("--limit", type=int, default=100_000)
+    p.add_argument("--quiet-only", action="store_true")
+    p.add_argument("--quality-min", type=float, default=None)
+    p.set_defaults(func=cmd_datasets_export)
+    p = datasets.add_parser("remove", help="move a dataset to the trash folder on the data drive")
+    p.add_argument("dataset_id")
+    p.add_argument("--yes", action="store_true", help="confirm")
+    p.set_defaults(func=cmd_datasets_remove)
+
     p = sub.add_parser("serve", help="run the API server")
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=8000)
     p.add_argument("--reload", action="store_true", help="auto-reload on code changes")
+    p.add_argument("--worker", action="store_true", help="also run the background worker")
     p.set_defaults(func=cmd_serve)
     return parser
 

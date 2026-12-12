@@ -6,10 +6,29 @@ import type {
   About,
   ApiErrorDetail,
   BoardStateResponse,
+  Dataset,
+  DatasetDetail,
+  DatasetStats,
   Diagnostics,
   FeaturesResponse,
+  Job,
+  JobsResponse,
   PgnImportResponse,
+  PositionFilters,
+  PositionPage,
 } from "../types/api";
+
+/** Build a query string, dropping unset and false values. */
+export function toQuery(params: Record<string, string | number | boolean | undefined | null>): string {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === null || value === false || value === "") continue;
+    query.set(key, String(value));
+  }
+  return query.toString();
+}
+
+const ds = (id: string) => `/api/datasets/${encodeURIComponent(id)}`;
 
 export class ApiError extends Error {
   readonly status: number;
@@ -92,5 +111,41 @@ export const api = {
   },
   about(signal?: AbortSignal) {
     return request<About>("/api/system/about", undefined, signal);
+  },
+  datasets(signal?: AbortSignal) {
+    return request<Dataset[]>("/api/datasets", undefined, signal);
+  },
+  dataset(id: string, signal?: AbortSignal) {
+    return request<DatasetDetail>(ds(id), undefined, signal);
+  },
+  datasetStats(id: string, signal?: AbortSignal) {
+    return request<DatasetStats>(`${ds(id)}/stats`, undefined, signal);
+  },
+  createDataset(name: string, params: Record<string, unknown>) {
+    return request<{ dataset: Dataset; job_id: string }>("/api/datasets", {
+      method: "POST",
+      body: JSON.stringify({ name, params }),
+    });
+  },
+  removeDataset(id: string, confirmName: string) {
+    return request<{ removed: string; moved_to: string }>(`${ds(id)}/remove`, {
+      method: "POST",
+      body: JSON.stringify({ confirm_name: confirmName }),
+    });
+  },
+  positions(id: string, filters: PositionFilters, after: number, limit = 50, signal?: AbortSignal) {
+    return request<PositionPage>(`${ds(id)}/positions?${toQuery({ ...filters, after, limit })}`, undefined, signal);
+  },
+  exportUrl(id: string, filters: PositionFilters, format: "fen" | "csv", limit: number) {
+    return `${ds(id)}/export?${toQuery({ ...filters, format, limit })}`;
+  },
+  jobs(signal?: AbortSignal) {
+    return request<JobsResponse>("/api/jobs", undefined, signal);
+  },
+  cancelJob(id: string) {
+    return request<Job>(`/api/jobs/${encodeURIComponent(id)}/cancel`, { method: "POST" });
+  },
+  resumeJob(id: string) {
+    return request<Job>(`/api/jobs/${encodeURIComponent(id)}/resume`, { method: "POST" });
   },
 };

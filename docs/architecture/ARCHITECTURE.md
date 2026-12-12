@@ -1,15 +1,16 @@
 # Chess MythLab: Architecture
 
-Status: Version 0.1.0 implements the foundation described here (storage contract, diagnostics, chess core, metadata database, board API and explorer UI). Sections describing later modules are the agreed design and are marked as planned.
+Status: Version 0.2.0 implements the foundation (storage contract, diagnostics, chess core, metadata database, board API and explorer UI) and the Position Foundry with its job system. Sections describing later modules are the agreed design and are marked as planned.
 
-| Area | State in 0.1.0 |
+| Area | State in 0.2.0 |
 |---|---|
 | `mythlab.storage`, `mythlab.diagnostics`, `mythlab.provenance` | Implemented |
 | `mythlab.chess` (validation, identity, replay, PGN, features v1) | Implemented |
-| `mythlab.database` (SQLite, Alembic baseline, `data_dirs`) | Implemented |
-| FastAPI `/api/system/*`, `/api/board/*`, `/api/health` | Implemented |
-| Frontend shell, Specimen Board, Explorer, System and About pages | Implemented |
-| Position Foundry, engines, jobs, compiler, simulation, evidence, MythNet, reports, retrieval | Planned |
+| `mythlab.database` (SQLite, Alembic migrations, `data_dirs`, `datasets`, `jobs`) | Implemented |
+| `mythlab.position_foundry`, `mythlab.jobs` | Implemented |
+| FastAPI `/api/system/*`, `/api/board/*`, `/api/health`, `/api/datasets/*`, `/api/jobs/*` | Implemented |
+| Frontend shell, Specimen Board, Explorer, Position Foundry, System and About pages | Implemented |
+| Engines, compiler, simulation, evidence, MythNet, reports, retrieval | Planned |
 
 This document describes how Chess MythLab is structured, the reasons for that structure, and the constraints behind each decision. Related documents:
 
@@ -77,7 +78,7 @@ flowchart LR
 | Process | Started by | Responsibility | Why separate |
 |---|---|---|---|
 | `uvicorn app.main:app` | developer | Serve the REST API and, in production, the built frontend | Must stay responsive while heavy work runs |
-| `mythlab worker` | developer | Pull one job at a time from the SQLite job table, run it, write results, honour cancellation | CPU-heavy work isolated from the API; survives API reloads; crash recovery is simpler |
+| `mythlab worker` | developer, or `mythlab serve --worker` | Pull one job at a time from the SQLite job table, run it, write results, honour cancellation | CPU-heavy work isolated from the API; survives API reloads; crash recovery is simpler |
 | Stockfish | the worker | Engine analysis over UCI | External program, GPL, user-installed |
 | Vite dev server | developer (dev only) | Hot reload for the frontend | Replaced by static files in production |
 | `mythlab <command>` | developer | CLI for diagnostics, storage, imports, training | Everything the UI can do should be scriptable and testable |
@@ -95,7 +96,7 @@ frontend  ──HTTP──▶  app/ (FastAPI adapters, request/response schemas)
                      mythlab/ (core library: no web imports)
                           │
                           ▼
-              python-chess, NumPy, DuckDB, PyTorch (lazy), SQLAlchemy
+              python-chess, Polars, zstandard, PyTorch (lazy), SQLAlchemy
 ```
 
 Rule: `mythlab` never imports `app`. The core library must be usable from the CLI, from tests and from a notebook without a web server. FastAPI routes are thin: validate input, call a service in `mythlab`, map the result to a response schema.
@@ -112,7 +113,7 @@ The layout separates source code from bulk data, for three reasons driven by the
 2. A `storage/` module is added to the core library. Every file path for bulk data is resolved through it.
 3. Experiment templates are versioned YAML files in the repository (`backend/mythlab/compiler/templates/`), because they are source code for experiments, not data.
 
-The tree shows the intended layout. In version 0.1.0, `backend/mythlab/` contains `chess`, `database`, `diagnostics`, `provenance` and `storage`; folders for planned modules are added when those modules are implemented.
+The tree shows the intended layout. In version 0.2.0, `backend/mythlab/` contains `chess`, `database`, `diagnostics`, `jobs`, `position_foundry`, `provenance` and `storage`; folders for planned modules are added when those modules are implemented.
 
 ```
 chess-mythlab/                     (internal storage)
@@ -189,7 +190,22 @@ Produces position datasets. Sources, in order of preference:
 
 Every position passes validation (`board.is_valid()`), deduplication by normalised key, quality scoring (quietness, evaluation band, material sanity) and is written to Parquet shards with full provenance. See [DATA_MODEL.md](DATA_MODEL.md).
 
-Streaming is mandatory: PGN files are read game by game from a compressed stream; positions are buffered in a bounded list (for example 50,000 rows) and flushed to a Parquet part file. Memory use stays flat regardless of input size.
+Streaming is mandatory: PGN files are read game by game from a compressed stream; positions are buffered in a bounded list (50,000 rows by default) and flushed to a Parquet part file. Memory use stays flat regardless of input size.
+
+**Implementation notes (0.2.0).**
+
+| File | Responsibility |
+|---|---|
+| `sources.py` | Source file checks and SHA-256, streaming `.pgn` and `.pgn.zst` games with byte offsets for progress, FEN list parsing |
+| `sampling.py` | Per-game random stream derived from SHA-256 of the dataset seed and the game index; choice of plies with an opening skip, a cap per game and a minimum gap |
+| `quality.py` | Static exchange evaluation (swap list with x-rays and promotion bonuses), quiet test version 2, quality score version 2 with named penalty flags |
+| `records.py` | The Parquet schema, record construction and the 12-bitboard encoding |
+| `transforms.py` | Colour swap; derived rows inherit the parent's game group and record the parent position ID |
+| `writer.py` | Buffered, deduplicating, atomic part writer that can reopen a partly written dataset |
+| `reader.py` | Filters, keyset pagination, statistics and streaming export, all through lazy Polars scans |
+| `service.py`, `jobs.py` | Dataset records, availability checks, removal to `trash/`, and the `foundry.generate` job handler |
+
+The per-game random stream is what makes resume exact. A job's checkpoint records how many units (games, lines or rows) were fully written before the last part was flushed. On resume, the writer reloads the position keys already stored, the producer skips the finished units, and each remaining game draws from the same stream it would have used in an uninterrupted run. Units are only checkpointed after their part is on disk, so a crash between a flush and a checkpoint repeats some units, and deduplication discards the repeated positions.
 
 ### 4.4 `mythlab.engines`
 
@@ -214,6 +230,8 @@ Turns a hypothesis into a validated `ExperimentSpec` (Pydantic model, schema in 
 Simulation designs are plugins with one interface: `plan(spec) -> iterator of work items` and `execute(item) -> result row`. Work items have deterministic keys (`pair_id`, `arm`, `colour`), so a resumed run skips keys already stored. Results are appended in small batches inside SQLite transactions, which makes progress durable.
 
 Job table fields: `status`, `progress_done`, `progress_total`, `cancel_requested`, `heartbeat_at`, `attempt`. The worker checks `cancel_requested` between items and updates `heartbeat_at` every few seconds. On start-up, any job whose heartbeat is stale is marked `interrupted` and can be resumed.
+
+Implemented in 0.2.0 (`mythlab/jobs`): jobs are claimed with a conditional `UPDATE`, so two workers can never take the same job, and a file lock (`worker.lock`) allows only one worker per database. The worker samples its own resident memory between units and stops the job as `interrupted` if it passes `CHESSMYTHLAB_WORKER_MEMORY_CEILING_MB` (1,500 MB by default). The first SIGINT, SIGTERM or SIGHUP finishes the current unit, checkpoints and exits; a second signal exits at once. A worker started by `mythlab serve --worker` also watches its parent process and stops gracefully if the server disappears. Database migrations take a file lock, so the API and the worker can start against a fresh database at the same time.
 
 ### 4.7 `mythlab.evidence` (Evidence Engine)
 
@@ -259,19 +277,19 @@ All routes under `/api`. JSON in and out. Interactive OpenAPI documentation is s
 | Health | `GET /health` | 1 (implemented) |
 | System | `GET /system/diagnostics?sizes=`, `GET /system/storage`, `GET /system/about` | 1 (implemented) |
 | Board | `POST /board/state`, `GET /board/features?fen=`, `POST /board/pgn/import`, `POST /board/pgn/export` | 1 (implemented) |
-| Positions | `GET /positions?dataset=&filters=&page=`, `GET /positions/{id}` | 2 |
-| Datasets | `GET /datasets`, `POST /datasets/generate` (creates a job), `GET /datasets/{id}/manifest` | 2 |
+| Datasets | `GET /datasets`, `POST /datasets` (creates a job), `GET /datasets/{id}` (with manifest), `GET /datasets/{id}/stats`, `POST /datasets/{id}/remove` (exact name required) | 2 (implemented) |
+| Positions | `GET /datasets/{id}/positions?after=&limit=&<filters>`, `GET /datasets/{id}/positions/{position_id}`, `GET /datasets/{id}/export?format=fen|csv&limit=&<filters>` | 2 (implemented) |
 | Engines | `GET /engines`, `POST /engines` (register path), `POST /engines/{id}/analyse` (small, synchronous, capped) | 3 |
-| Jobs | `GET /jobs`, `GET /jobs/{id}`, `POST /jobs/{id}/cancel`, `POST /jobs/{id}/resume` | 2 |
+| Jobs | `GET /jobs` (with worker status), `GET /jobs/{id}`, `POST /jobs/{id}/cancel`, `POST /jobs/{id}/resume` | 2 (implemented) |
 | Experiments | `GET/POST /experiments`, `POST /experiments/{id}/lock`, `POST /experiments/{id}/runs` | 4 |
 | Compiler | `POST /compiler/interpret` (text to proposed spec, never auto-saved) | 4 |
 | Runs and evidence | `GET /runs/{id}`, `GET /runs/{id}/trials?page=`, `GET /runs/{id}/evidence` | 5, 6 |
 | Models | `GET /models`, `GET /models/{id}`, `POST /models/train` (job) | 7 |
 | Reports | `GET /reports/{experiment_id}?format=html|json|pdf` | 6, 8 |
 
-Progress reporting: the UI polls `GET /jobs/{id}` once per second in the MVP. Server-sent events can replace polling later without changing the job model.
+Progress reporting: the Position Foundry page polls `GET /jobs` every 2 seconds while a job is active and every 10 seconds otherwise; the worker writes progress at most every 2 seconds. Server-sent events can replace polling later without changing the job model.
 
-Large lists are always paginated with keyset pagination (`?after=<id>&limit=100`), never by returning everything.
+Large lists are always paginated with keyset pagination (`?after=<row_id>&limit=50`, at most 200), never by returning everything. Unknown filter names are rejected with HTTP 422, so a misspelt filter cannot silently return unfiltered data.
 
 ---
 
@@ -282,8 +300,8 @@ Large lists are always paginated with keyset pagination (`?after=<id>&limit=100`
 | Rules | python-chess | own move generator | Correctness; own generator is a later learning exercise at most |
 | API | FastAPI + Pydantic v2 | Django | Async-friendly, schema-first and lighter; Django brings an ORM and admin interface the project does not need |
 | Metadata DB | SQLite (WAL) + SQLAlchemy 2 + Alembic | PostgreSQL | Zero setup, one file, enough for one user; Postgres stays an optional deployment target |
-| Bulk data | Parquet on HDD, queried with DuckDB | CSV, SQLite for everything, thousands of JSON files | Columnar, compressed, sequential reads suit an HDD; DuckDB can cap its own memory |
-| DataFrames | Polars (or DuckDB SQL), not pandas by default | pandas | Lower memory, lazy scans, streaming; pandas only where a library requires it |
+| Bulk data | Parquet on HDD, written and queried with Polars | CSV, SQLite for everything, thousands of JSON files, DuckDB | Columnar, compressed, sequential reads suit an HDD; lazy scans read only the needed columns; one library for both writing and querying keeps the install small |
+| DataFrames | Polars, not pandas by default | pandas | Lower memory, lazy scans, streaming; pandas only where a library requires it |
 | Jobs | SQLite job table + one worker process | Celery + Redis, RQ, APScheduler | No extra services, durable, simple cancellation |
 | ML | PyTorch CPU + scikit-learn | TensorFlow, JAX | Requirement, ecosystem, CPU wheels |
 | Board UI | react-chessboard + SVG overlay | chessground (GPL), own SVG board | Licence and overlay freedom |

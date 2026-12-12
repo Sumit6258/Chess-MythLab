@@ -10,6 +10,8 @@ backend/
     chess/            validation, position identity, replay, PGN, features
     database/         SQLAlchemy models, sessions, migrations runner
     diagnostics/      hardware and environment report
+    jobs/             SQLite job queue, single worker, checkpoints, signals
+    position_foundry/ sources, sampling, quality, Parquet writer and reader, dataset jobs
     provenance/       ownership metadata and run fingerprints
     storage/          data-directory contract, atomic writes, guards, doctor
     cli.py            `mythlab` command
@@ -20,7 +22,8 @@ backend/
 frontend/
   src/chessboard/     Specimen Board, move list, promotion picker, pure game logic
   src/components/     application shell, feature card
-  src/pages/          Explorer, System, About
+  src/foundry/        Position Foundry components and pure form and filter logic
+  src/pages/          Explorer, Position Foundry, System, About
   src/services/       typed API client
   src/styles/         design tokens and styles
 docs/                 architecture, research, design and setup documents
@@ -47,6 +50,11 @@ Test design:
 - `test_storage.py` simulates a hard crash in a subprocess (`os._exit` mid-write) and verifies that the previous file survives and that the doctor reports the orphan without deleting it.
 - `test_database.py` fails if a model changes without a matching migration.
 - `test_provenance_and_cli.py` checks that every Python source file carries the copyright header.
+- `test_foundry_core.py` covers sources (plain and zstd PGN, byte progress, variants, FEN lists), deterministic sampling, static exchange values including x-rays and promotions, a Hypothesis bound check for static exchange, the quiet test, quality flags and colour-swap lineage.
+- `test_dataset_storage.py` checks the writer (deduplication, atomic parts, reopening) and compares every reader filter with an independent Polars query, along with pagination, statistics and exports.
+- `test_jobs.py` covers the queue state machine, stale jobs and the single-worker lock, and interrupts dataset generation by cancellation, graceful shutdown, the memory ceiling and a crash between a part flush and its checkpoint. In each case the resumed dataset must equal an uninterrupted reference row for row.
+- `test_worker_lifecycle.py` starts a real `mythlab serve --worker`, stops it with SIGTERM and with SIGKILL, and checks that the worker never outlives the server; it also runs six concurrent first-start migrations against one fresh database.
+- `test_api_foundry.py` exercises the dataset and job routes, including rejection of unknown filter names and the typed-name confirmation for removal.
 - `test_storage.py::TestInspect::test_not_writable` is skipped when tests run as root, because root ignores file permissions.
 
 ## 3. Frontend checks
@@ -55,7 +63,7 @@ From `frontend/`:
 
 ```bash
 npm run typecheck             # TypeScript strict mode
-npm test                      # Vitest: game logic, highlights, components, API client, provenance
+npm test                      # Vitest: game logic, highlights, components, Foundry logic and pages, API client, provenance
 npm run build                 # production build into dist/
 ```
 

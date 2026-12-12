@@ -1,6 +1,6 @@
 # Hardware Target, Storage Layout and Resource Budgets
 
-Status: Applies from version 0.1.0. Sizes marked "measured" were recorded with `mythlab diagnose` on the 0.1.0 dependency set; sizes marked "estimate" are planning figures to be replaced by measurements in the phase that introduces them.
+Status: Updated for version 0.2.0. Sizes marked "measured" were recorded on the dependency set of the version named in the row; sizes marked "estimate" are planning figures to be replaced by measurements in the phase that introduces them.
 
 ## 1. Reference hardware
 
@@ -24,8 +24,9 @@ The primary development platform is macOS on a recent Python (3.14 at the time o
 |---|---|---|---|
 | Git repository (source and documentation) | under 10 MB | measured | Data and checkpoints are never committed |
 | Python environment, version 0.1.0 dependencies including development tools | about 150 MB | measured | FastAPI, SQLAlchemy, Alembic, python-chess, psutil, pytest, Hypothesis, Ruff, mypy |
+| Additional packages in version 0.2.0 | about 200 MB | measured (Linux wheels) | Polars about 175 MB, zstandard about 22 MB; the whole 0.2.0 environment measured 350 MB. macOS wheel sizes differ slightly |
 | `frontend/node_modules` | about 160 MB | measured | React, Vite, TypeScript, react-chessboard, Vitest, jsdom, fonts |
-| Scientific stack (NumPy, SciPy, Polars, DuckDB, scikit-learn, Matplotlib) | 0.5 to 0.8 GB | estimate | Installed only by the phases that need each package |
+| Rest of the scientific stack (NumPy, SciPy, scikit-learn, Matplotlib) | 0.3 to 0.6 GB | estimate | Installed only by the phases that need each package |
 | PyTorch | 0.3 to 1.0 GB | estimate | macOS wheels contain no CUDA libraries and sit at the low end of this range |
 | Playwright with one browser | 0.3 to 0.6 GB | estimate | Phase 8; one browser only |
 | SQLite metadata database | under 200 MB target | grows slowly | Bulk rows go to Parquet on the HDD |
@@ -48,13 +49,13 @@ Rules that keep the budget:
 |---|---|---|
 | Operating system, desktop, browser with the app open | 3 to 4 GB | Outside the project's control; assumed |
 | FastAPI process | under 250 MB | No PyTorch import, paginated queries |
-| Worker process, excluding engine and training (Phase 2 onwards) | under 300 MB | Streaming I/O, bounded buffers |
+| Worker process, excluding engine and training | under 300 MB; 264 MB peak measured while generating 119,764 positions | Streaming I/O, 50,000-row part buffer, enforced memory ceiling |
 | Stockfish | about 128 MB hash plus about 100 MB | `Hash=128`, `Threads=1` defaults |
-| DuckDB queries | 512 MB cap | `SET memory_limit='512MB'`, spills to the external drive |
+| Dataset queries (Polars, inside the API process) | small; lazy scans read only the needed columns | Keyset pages of at most 200 rows, exports streamed in batches |
 | Training run, when active | 1.5 GB cap | Packed dataset, bounded batches, `num_workers=0` |
 | Vite development server | 200 to 400 MB | Development only; production serves static files from the API process |
 
-The planned worker runs one job at a time, so engine analysis and training never compete for memory. It will sample its own resident memory and pause at the next safe point if a configurable ceiling is crossed.
+The worker runs one job at a time, so dataset generation, engine analysis and training never compete for memory. It samples its own resident memory between units of work and, if `CHESSMYTHLAB_WORKER_MEMORY_CEILING_MB` (default 1,500) is crossed, stops the job at the next safe point as `interrupted`, with the reason recorded; the job can be resumed after memory is freed. The peak is stored on the job and shown in the interface.
 
 ## 4. Rules that follow from the constraints
 
