@@ -1,0 +1,56 @@
+name: Bug report
+description: Something does not work as documented.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Security vulnerabilities must not be reported here; see SECURITY.md.
+  - type: input
+    id: version
+    attributes:
+      label: Chess MythLab version
+      description: Output of `mythlab version`.
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Chess rules or board
+        - FEN or PGN import/export
+        - Position features
+        - Storage or data directory
+        - Diagnostics
+        - Web interface
+        - Installation
+        - Documentation
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the FEN or PGN and moves in UCI notation (for example e1g1) where relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Output of `mythlab diagnose --no-sizes`. Remove any paths considered private.
+      render: text
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error output
+      description: Terminal output or the API's JSON error body.
+      render: text

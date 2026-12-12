@@ -1,0 +1,37 @@
+/* Chess MythLab | Copyright © 2026 Sumit Suman. All rights reserved.
+   Design tokens. See docs/design/DESIGN_SYSTEM.md. */
+
+:root {
+  --ink-950: #0b0d10;
+  --ink-900: #111418;
+  --graphite-800: #1a1e23;
+  --graphite-700: #242a31;
+  --graphite-600: #333b44;
+  --ivory-100: #efe8d8;
+  --ivory-300: #cfc6b2;
+  --slate-400: #8a9099;
+
+  --teal-400: #4fb3a9;
+  --evidence-supported: #6dbe7b;
+  --evidence-contradicted: #e0645c;
+  --evidence-equivalent: #8fa6bd;
+  --evidence-inconclusive: #e3a64a;
+  --evidence-insufficient: #6e747c;
+  --error: #e0645c;
+
+  --board-light: #d9ceb2;
+  --board-dark: #6e7a6c;
+
+  --font-sans: "IBM Plex Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --font-serif: "Source Serif 4", Georgia, serif;
+
+  --radius-control: 2px;
+  --radius-panel: 4px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+}

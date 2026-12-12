@@ -1,0 +1,33 @@
+name: Feature request or methodology feedback
+description: Suggest an improvement, or point out a problem in the experiment design.
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options:
+        - New feature or improvement
+        - Methodology or statistics feedback
+        - Documentation improvement
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or motivation
+      description: What is missing or wrong, and why it matters.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: The suggested change. For methodology feedback, include references or a worked example.
+    validations:
+      required: true
+  - type: textarea
+    id: roadmap
+    attributes:
+      label: Relation to the roadmap
+      description: Which phase in docs/ROADMAP.md this relates to, if any.

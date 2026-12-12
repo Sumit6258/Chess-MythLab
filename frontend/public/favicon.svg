@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <metadata>Chess MythLab | Copyright © 2026 Sumit Suman. All rights reserved.</metadata>
+  <rect width="32" height="32" rx="3" fill="#0B0D10"/>
+  <rect x="4" y="4" width="12" height="12" fill="#D9CEB2"/>
+  <rect x="16" y="4" width="12" height="12" fill="#6E7A6C"/>
+  <rect x="4" y="16" width="12" height="12" fill="#6E7A6C"/>
+  <rect x="16" y="16" width="12" height="12" fill="#D9CEB2"/>
+  <circle cx="22" cy="10" r="3" fill="#4FB3A9"/>
+</svg>

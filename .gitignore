@@ -1,0 +1,85 @@
+# Chess MythLab | Copyright © 2026 Sumit Suman. All rights reserved.
+# Goal: nothing large, private or generated ever reaches Git by accident.
+
+# ---------- Environment and secrets ----------
+.env
+.env.*
+!.env.example
+
+# ---------- Python ----------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.hypothesis/
+.coverage
+htmlcov/
+build/
+dist/
+
+# ---------- Node / frontend ----------
+node_modules/
+frontend/dist/
+frontend/coverage/
+frontend/test-results/
+frontend/playwright-report/
+*.tsbuildinfo
+
+# ---------- Local runtime state (internal storage) ----------
+backend/var/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# ---------- Data (belongs on the HDD under CHESSMYTHLAB_DATA_DIR) ----------
+/datasets/
+/data/
+*.parquet
+*.arrow
+*.feather
+*.duckdb
+*.zst
+*.jsonl
+*.partial
+
+# Personal and downloaded game files. Small test fixtures are allowed back in below.
+*.pgn
+!backend/tests/fixtures/**/*.pgn
+
+# ---------- Models and outputs ----------
+models/checkpoints/
+models/reports/
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.safetensors
+/reports/
+/outputs/
+
+# ---------- Engines and tablebases (separate programs and large files) ----------
+# Binary names only, so source files such as engines/stockfish_profile.py stay tracked.
+stockfish
+stockfish-ubuntu-*
+stockfish-windows-*
+stockfish-macos-*
+stockfish-android-*
+*.exe
+*.rtbw
+*.rtbz
+
+# ---------- OS and editor noise ----------
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+*.swp

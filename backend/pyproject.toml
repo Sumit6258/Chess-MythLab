@@ -1,0 +1,91 @@
+# Chess MythLab | Copyright © 2026 Sumit Suman. All rights reserved.
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "chess-mythlab"
+version = "0.1.0"
+description = "Chess MythLab: an experimental research laboratory for testing chess principles."
+readme = { text = "Chess MythLab backend. See the repository README.", content-type = "text/plain" }
+requires-python = ">=3.12"
+authors = [{ name = "Sumit Suman" }]
+maintainers = [{ name = "Sumit Suman" }]
+license-files = []
+classifiers = [
+    "Private :: Do Not Upload",
+    "Programming Language :: Python :: 3.14",
+    "Operating System :: OS Independent",
+]
+# Versions verified on Python 3.14.6 in December 2026. Upper bounds stop a future
+# major release from silently changing behaviour; raise them deliberately.
+dependencies = [
+    "chess>=2.0,<3",               # GPL-3.0-or-later, see docs/legal/LICENSING_NOTES.md
+    "fastapi>=0.168,<1",
+    "uvicorn>=0.56,<1",
+    "pydantic>=2.14,<3",
+    "pydantic-settings>=2.16,<3",
+    "sqlalchemy>=2.1,<2.2",
+    "alembic>=1.20,<2",
+    "psutil>=7.2,<8",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=9.2",
+    "hypothesis>=6.170",
+    "httpx2>=2.18",               # Starlette test client transport
+    "ruff>=0.17",
+    "mypy>=2.4",
+    "types-psutil>=7.2",
+]
+
+[project.scripts]
+mythlab = "mythlab.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["mythlab", "app"]
+
+# ---------------------------------------------------------------- Ruff
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "PTH", "N", "S", "C4", "RET", "PL"]
+ignore = [
+    "S101",     # assert is fine in tests
+    "PLR2004",  # magic numbers are normal in chess (8 files, 64 squares)
+    "PLR0913",
+    "RUF001", "RUF002", "RUF003",  # allow the © sign and chess glyphs in strings/comments
+]
+
+[tool.ruff.lint.pycodestyle]
+# Code is formatted to 100 columns; long user-facing strings may run to 120.
+max-line-length = 120
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "PLR", "N802"]
+"migrations/**" = ["N999", "E501"]
+
+# ---------------------------------------------------------------- mypy
+[tool.mypy]
+python_version = "3.14"
+strict = true
+plugins = ["pydantic.mypy"]
+packages = ["mythlab", "app"]
+warn_unreachable = true
+
+[[tool.mypy.overrides]]
+# PyTorch is optional until Phase 7 and imported lazily.
+module = ["torch", "torch.*"]
+ignore_missing_imports = true
+
+# ---------------------------------------------------------------- pytest
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+    "slow: tests that take more than a few seconds",
+]

@@ -1,0 +1,225 @@
+# Data Model
+
+Status: The position identifier scheme (section 1) and the `data_dirs` table are implemented in version 0.1.0. The remaining tables, the Parquet schemas and the experiment specification are the design for later phases; every schema change goes through an Alembic migration and this document.
+
+Chess MythLab stores data in two places:
+
+- **SQLite on internal storage** (`mythlab.db`, WAL mode): metadata, experiment specifications, runs, trial results, jobs, model registry. Small, transactional, always available.
+- **Parquet on the external HDD** (`$CHESSMYTHLAB_DATA_DIR`): bulk position datasets, bulk engine evaluations, training sets, checkpoints. Large, append-mostly, may be disconnected.
+
+The rule for choosing: if losing access to the HDD should not prevent **reading a finished report**, the data belongs in SQLite. That is why the positions actually used by an experiment are copied into SQLite, even though the dataset they came from lives on the HDD.
+
+---
+
+## 1. Identifiers
+
+| Entity | Format | How it is made | Why |
+|---|---|---|---|
+| Position | `pos_` + first 16 hex chars of SHA-256 of the normalised position key | Deterministic | The same position always gets the same ID across datasets and machines, which makes deduplication and leakage control simple |
+| Normalised position key | First four FEN fields (placement, side to move, castling, en passant) with en passant written only when a legal en passant capture exists | python-chess `board.fen(en_passant="legal")` minus the move counters | Move counters do not change the position; a phantom en passant square would split one position into two |
+| Dataset | `ds_` + ULID | Random, time-ordered | Sortable by creation time |
+| Experiment | `MYTH-0001`, `MYTH-0002` ... | Sequential | Short, human-friendly identifiers for reports and citations |
+| Experiment version | `MYTH-0001.v2` | Increment on change after lock | Locked specs are immutable |
+| Run | `run_` + ULID | Random, time-ordered | |
+| Model | `mythnet-<arch>-v<major>.<minor>.<patch>` | Semantic version | Readable in model cards and UI |
+
+Python's built-in `hash()` is never used for identifiers because it is randomised per process.
+
+---
+
+## 2. Parquet: position dataset schema
+
+One dataset = one folder `datasets/<dataset_id>/` containing `manifest.json` and `part-0000.parquet`, `part-0001.parquet` ...
+
+| Column | Type | Description |
+|---|---|---|
+| `position_id` | string | Deterministic ID (section 1) |
+| `fen` | string | Full FEN including move counters as found |
+| `side_to_move` | string | `w` or `b` |
+| `origin` | string | `game_derived`, `constructed`, `random_legal`, `imported_fen` |
+| `source` | string | `pgn:<file sha256 short>`, `lichess:<file name>`, `generator:<name>` |
+| `source_game_id` | string, nullable | Stable ID of the game the position came from |
+| `source_ply` | int, nullable | Ply index within that game |
+| `group_id` | string | Leakage group: the game ID for game-derived positions, the parent position's group for constructed ones |
+| `parent_position_id` | string, nullable | For constructed positions: the original position |
+| `transform` | string, nullable | For constructed positions, for example `replace:B@c4->N` |
+| `generation_method` | string | Name and version of the generator or filter pipeline |
+| `seed` | int64 | Seed used by the generator for this dataset |
+| `material_signature` | string | Canonical form such as `KQRRBBNPPPPPPP-KQRRBNNPPPPPPP` |
+| `material_balance_cp` | int16 | Simple material count difference from White's view, using a fixed documented table |
+| `phase` | float32 | 0 (endgame) to 1 (opening) from non-pawn material |
+| `piece_counts` | struct | Per side counts of P, N, B, R, Q |
+| `bishop_pair_w`, `bishop_pair_b` | bool | Bishops on both square colours |
+| `pawn_features` | struct | Per side: isolated, doubled, passed, backward counts; pawn islands |
+| `openness_index` | float32 | Documented formula (methodology section 4) |
+| `locked_pawn_pairs` | int8 | Pawns blocked head on by an enemy pawn |
+| `open_files`, `half_open_files_w`, `half_open_files_b` | int8 | |
+| `mobility_w`, `mobility_b` | int16 | Pseudo-legal move counts, both sides computed with a null-move flip |
+| `king_ring_attacks_w`, `king_ring_attacks_b` | int8 | Enemy attacks on squares around each king |
+| `in_check` | bool | |
+| `is_quiet` | bool | No legal captures with positive static exchange and side to move not in check (definition versioned) |
+| `quality_score` | float32 | 0 to 1, from the versioned quality rules |
+| `quality_flags` | list of string | Reasons a position was penalised, for transparency |
+| `bitboards` | fixed binary (96 bytes) | 12 packed 64-bit piece bitboards for fast ML loading |
+
+`manifest.json` contains: dataset ID, name, creation time, generator name and version, all parameters, seed, input files with SHA-256, row counts per part, file SHA-256 per part, code version, `datadir_id`, and the ownership block from `mythlab.provenance`.
+
+## 3. Parquet: engine evaluation shards
+
+`evals/<run_id>/part-XXXX.parquet`, used for bulk labelling (training data), not for experiment trials (those go to SQLite).
+
+| Column | Type |
+|---|---|
+| `position_id` | string |
+| `engine_profile_id` | string |
+| `score_cp` | int32, nullable |
+| `score_mate` | int16, nullable |
+| `wdl_w`, `wdl_d`, `wdl_l` | int16 (per mille), nullable |
+| `depth`, `seldepth` | int16 |
+| `nodes` | int64 |
+| `time_ms` | int32 |
+| `best_move_uci` | string |
+| `pv_uci` | string (space separated, truncated to 12 plies) |
+| `label_source` | string: `local_engine`, `lichess_eval_db`, `syzygy` |
+
+---
+
+## 4. SQLite: metadata tables
+
+Types are SQLite affinities as SQLAlchemy will declare them. JSON columns are stored as text and validated by Pydantic on read and write.
+
+### Storage and datasets
+
+**`data_dirs`**: `id` (datadir_id from marker), `path_last_seen`, `created_at`, `last_seen_at`, `layout_version`
+
+**`datasets`**: `id`, `name`, `kind` (`positions`, `games`, `training`, `evals`), `generation_method`, `params_json`, `seed`, `row_count`, `size_bytes`, `manifest_relpath`, `manifest_sha256`, `data_dir_id` (FK), `status` (`building`, `available`, `unavailable`, `archived`, `failed`), `created_at`, `code_version`
+
+**`dataset_parts`**: `id`, `dataset_id` (FK), `relpath`, `rows`, `bytes`, `sha256`
+
+### Engines
+
+**`engines`**: `id`, `display_name`, `uci_id_name`, `uci_id_author`, `binary_path`, `binary_sha256`, `detected_options_json`, `registered_at`, `last_ok_at`
+
+**`engine_profiles`**: `id`, `engine_id` (FK), `name`, `threads`, `hash_mb`, `limit_type` (`nodes`, `depth`, `time`), `limit_value`, `multipv`, `extra_options_json`, `created_at`
+
+Profiles are immutable once used by a run. Changing a setting creates a new profile, so a run always points at exactly the configuration it used.
+
+### Experiments
+
+**`experiments`**: `id` (`MYTH-0001`), `version`, `title`, `template_id`, `template_version`, `question_text`, `spec_json`, `spec_sha256`, `status` (`draft`, `locked`, `running`, `completed`, `failed`, `cancelled`), `created_at`, `locked_at`, `parent_version_id`
+
+**`experiment_positions`**: `experiment_id`, `position_id`, `fen`, `arm`, `pair_id`, `group_id`, `origin`, `features_json`. A copy of the exact positions used, so reports work when the HDD is disconnected.
+
+**`runs`**: `id`, `experiment_id`, `experiment_version`, `engine_profile_id` (nullable), `model_id` (nullable), `evaluator_kind` (`engine`, `tablebase`, `mythnet`), `seed`, `status`, `started_at`, `finished_at`, `fingerprint_json` (code version, library versions, OS, engine identity), `notes`
+
+**`trials`**: one row per evaluation or game in a run.
+`id`, `run_id`, `item_key` (unique within run, used for resume), `pair_id`, `arm`, `position_id`, `fen`, `colour_perspective`, `score_cp`, `score_mate`, `wdl_w`, `wdl_d`, `wdl_l`, `expected_score`, `depth`, `nodes`, `time_ms`, `best_move_uci`, `pv_uci`, `tb_wdl` (nullable), `created_at`
+
+Unique index on (`run_id`, `item_key`). The worker inserts with "insert or ignore", which makes resume idempotent.
+
+**`games`**: `id`, `run_id`, `pair_id`, `start_position_id`, `white_agent`, `black_agent`, `result` (`1-0`, `0-1`, `1/2-1/2`, `*`), `termination`, `plies`, `pgn` (standard PGN, untouched by watermarks), `created_at`
+
+**`analyses`**: `id`, `run_id`, `method_json` (tests, bootstrap size, seed, ROPE, correction), `results_json`, `classification`, `subgroups_json`, `counterexample_ids_json`, `created_at`, `code_version`
+
+### Jobs
+
+**`jobs`**: `id`, `type`, `payload_json`, `status` (`queued`, `running`, `cancelling`, `cancelled`, `interrupted`, `completed`, `failed`), `progress_done`, `progress_total`, `cancel_requested`, `attempt`, `heartbeat_at`, `peak_rss_mb`, `error_text`, `created_at`, `started_at`, `finished_at`
+
+### Models
+
+**`models`**: `id`, `architecture`, `config_json`, `train_dataset_id`, `val_dataset_id`, `test_dataset_id`, `split_strategy_json`, `metrics_json`, `baseline_metrics_json`, `checkpoint_relpath`, `checkpoint_sha256`, `size_bytes`, `param_count`, `train_seconds`, `peak_rss_mb`, `batch_size`, `seed`, `model_card_relpath`, `created_at`, `code_version`
+
+### Retrieval (Phase 9, sketch only)
+
+**`documents`**: `id`, `title`, `source_path`, `sha256`, `licence_note`, `ingested_at`
+**`chunks`**: `id`, `document_id`, `ordinal`, `text`, `char_start`, `char_end`
+
+---
+
+## 5. Experiment specification (Pydantic, version 1)
+
+This is the contract between the Myth Compiler, the Simulation Arena and the Evidence Engine. Example for the bishop-pair template:
+
+```yaml
+spec_version: 1
+hypothesis_id: MYTH-0001
+title: Bishop pair versus two knights in open middlegames
+question: Does the bishop pair outperform two knights in open positions?
+template: minor_piece_pair_substitution
+template_version: 1
+
+claim:
+  statement: "Arm BB scores higher than arm NN for the side that owns the pieces"
+  direction: greater          # greater | less | two_sided
+  compare: [BB, NN]
+
+design: paired_counterfactual
+
+arms:
+  - id: BB
+    label: Bishop pair (original position)
+    transform: null
+  - id: BN
+    label: Bishop and knight
+    transform: {type: replace_piece, piece: B, with: N, select: one_of_pair, rule: seeded_random}   # a "worse bishop" rule would bias the result
+  - id: NN
+    label: Two knights
+    transform: {type: replace_piece, piece: B, with: N, select: both}
+
+population:
+  datasets: [ds_01J...]
+  origin: [game_derived]
+  filters:
+    owner_has_bishop_pair: true
+    opponent_minor_pieces: {exactly: {B: 1, N: 1}}
+    queens_on_board: any
+    phase: {min: 0.3, max: 0.8}
+    openness_index: {min: 0.6}       # "open", see methodology section 4
+    is_quiet: true
+    abs_eval_cp_max: 150             # measured on the original position
+  constructed_position_checks: [legal, side_not_to_move_not_in_check, no_hanging_substituted_piece]
+
+evaluator:
+  kind: engine
+  engine_profile_id: prof_01J...     # nodes-limited, Threads=1, Hash=128
+
+metric:
+  primary: expected_score            # from the engine's WDL model, owner's perspective
+  secondary: [score_cp]
+
+sample:
+  n_units: 1000                      # position triples
+  seed: 20261212
+  max_units_per_group: 2             # at most 2 positions from the same game
+
+decision:
+  interval: 0.95
+  rope: [-0.02, 0.02]                # differences under 2 percentage points of expected score count as practically zero
+  min_units: 200
+  subgroups: [openness_band, phase_band]
+  multiple_comparisons: holm
+```
+
+Validation rules enforced by Pydantic validators:
+
+- Every arm ID referenced in `claim.compare` exists.
+- Every filter key is a known feature with a documented definition; unknown keys are an error, not ignored.
+- `rope` is symmetric unless `allow_asymmetric_rope: true` is set explicitly.
+- A spec with `evaluator.kind: engine` must reference an existing, immutable engine profile.
+- `spec_sha256` is computed over the canonical JSON form (sorted keys) at lock time.
+
+---
+
+## 6. Leakage control for MythNet
+
+Positions from one game are strongly correlated. Splitting row by row would let the model see near duplicates of test positions during training. Rules:
+
+1. Split by `group_id`, never by row. Groups are assigned to train, validation or test by a hash of the group ID and the split seed, so the assignment is deterministic and stable when the dataset grows.
+2. Deduplicate by `position_id` across the whole dataset before splitting. Transpositions reaching the same position from different games produce the same ID; such a position is assigned to the split of the first group that contains it and removed from the others.
+3. Constructed positions inherit the `group_id` of their parent, so an original and its counterfactual never land in different splits.
+4. Colour-swapped copies (used for augmentation) inherit the group of the original.
+5. The split procedure writes a manifest listing group counts and row counts per split; a test asserts zero position-ID overlap between splits.
+
+---
+
+Copyright © 2026 Sumit Suman. All rights reserved.

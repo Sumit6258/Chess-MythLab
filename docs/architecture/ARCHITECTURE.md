@@ -1,0 +1,317 @@
+# Chess MythLab: Architecture
+
+Status: Version 0.1.0 implements the foundation described here (storage contract, diagnostics, chess core, metadata database, board API and explorer UI). Sections describing later modules are the agreed design and are marked as planned.
+
+| Area | State in 0.1.0 |
+|---|---|
+| `mythlab.storage`, `mythlab.diagnostics`, `mythlab.provenance` | Implemented |
+| `mythlab.chess` (validation, identity, replay, PGN, features v1) | Implemented |
+| `mythlab.database` (SQLite, Alembic baseline, `data_dirs`) | Implemented |
+| FastAPI `/api/system/*`, `/api/board/*`, `/api/health` | Implemented |
+| Frontend shell, Specimen Board, Explorer, System and About pages | Implemented |
+| Position Foundry, engines, jobs, compiler, simulation, evidence, MythNet, reports, retrieval | Planned |
+
+This document describes how Chess MythLab is structured, the reasons for that structure, and the constraints behind each decision. Related documents:
+
+- [HARDWARE_AND_STORAGE.md](HARDWARE_AND_STORAGE.md): the fixed machine constraints and the budgets derived from them
+- [DATA_MODEL.md](DATA_MODEL.md): tables, files and identifiers
+- [../research/EXPERIMENT_METHODOLOGY.md](../research/EXPERIMENT_METHODOLOGY.md): what an experiment is and how evidence is classified
+
+---
+
+## 1. Design goals, in priority order
+
+1. **Scientific honesty.** Every number shown can be traced to stored data, a configuration and a code version. No fabricated metrics, no hidden defaults.
+2. **Runs on the target machine.** 8 GB RAM, CPU only, 5 GB free internal storage, a 1 TB external HDD. These are requirements, not tuning targets.
+3. **Recoverable by design.** Any long operation can be cancelled or interrupted (crash, power loss, HDD unplugged) and resumed without corrupting metadata.
+4. **Chess-first interface.** The board is the primary object on every screen.
+5. **Teachable code.** Clear module boundaries, typed interfaces, small pure functions, tests next to every algorithm.
+
+When goals conflict, the earlier goal wins. For example, a faster training loop that cannot report its own provenance is rejected.
+
+---
+
+## 2. System shape: a local-first modular monolith
+
+Chess MythLab is one Python package plus one React application. There are no microservices, no message broker, no Redis, no containers required.
+
+```mermaid
+flowchart LR
+    subgraph Browser
+        UI[React + TypeScript UI<br/>Specimen Board, reports]
+    end
+
+    subgraph Internal_SSD["Internal storage (fast, small)"]
+        API[FastAPI process<br/>app/]
+        CORE[mythlab core library<br/>pure Python]
+        DB[(SQLite metadata<br/>mythlab.db, WAL mode)]
+        SCR[Scratch dir<br/>capped, e.g. 1 GB]
+    end
+
+    subgraph Worker_Process["Worker process (one job at a time)"]
+        W[mythlab worker]
+        SF[[Stockfish UCI process<br/>1 thread, 128 MB hash]]
+    end
+
+    subgraph External_HDD["External HDD: CHESSMYTHLAB_DATA_DIR"]
+        PQ[(Parquet shards<br/>positions, evals, training sets)]
+        PGN[(Raw PGN / JSONL imports<br/>kept compressed)]
+        CK[(Model checkpoints<br/>reports, backups)]
+        TB[(Syzygy tablebases<br/>optional)]
+    end
+
+    UI -- REST JSON --> API
+    API --> CORE
+    W --> CORE
+    CORE --> DB
+    CORE --> PQ
+    CORE --> PGN
+    CORE --> CK
+    CORE --> SCR
+    W -- UCI over stdin/stdout --> SF
+    CORE -. probe .-> TB
+```
+
+### 2.1 Processes
+
+| Process | Started by | Responsibility | Why separate |
+|---|---|---|---|
+| `uvicorn app.main:app` | developer | Serve the REST API and, in production, the built frontend | Must stay responsive while heavy work runs |
+| `mythlab worker` | developer | Pull one job at a time from the SQLite job table, run it, write results, honour cancellation | CPU-heavy work isolated from the API; survives API reloads; crash recovery is simpler |
+| Stockfish | the worker | Engine analysis over UCI | External program, GPL, user-installed |
+| Vite dev server | developer (dev only) | Hot reload for the frontend | Replaced by static files in production |
+| `mythlab <command>` | developer | CLI for diagnostics, storage, imports, training | Everything the UI can do should be scriptable and testable |
+
+**Why not FastAPI `BackgroundTasks` or Celery?** `BackgroundTasks` runs inside the API process, so a code reload or crash kills the job and a CPU-bound task blocks the event loop. Celery needs a broker (Redis or RabbitMQ), which costs RAM and setup for a single-user machine. A SQLite-backed job table with one worker process gives durable jobs, cancellation and resume for almost no cost. This is the same idea as a "transactional outbox": the database is the queue.
+
+**Single-slot rule.** The worker runs exactly one job at a time. Training, engine analysis and dataset generation are all job types, so they can never compete for the 8 GB of RAM. This rule is enforced in code, not by convention.
+
+### 2.2 Dependency direction
+
+```
+frontend  ──HTTP──▶  app/ (FastAPI adapters, request/response schemas)
+                          │
+                          ▼
+                     mythlab/ (core library: no web imports)
+                          │
+                          ▼
+              python-chess, NumPy, DuckDB, PyTorch (lazy), SQLAlchemy
+```
+
+Rule: `mythlab` never imports `app`. The core library must be usable from the CLI, from tests and from a notebook without a web server. FastAPI routes are thin: validate input, call a service in `mythlab`, map the result to a response schema.
+
+PyTorch is imported lazily (only inside `mythlab.ml`) so that the API and worker do not pay its import cost (roughly a few hundred MB of RSS) unless a training or inference job is running.
+
+---
+
+## 3. Repository layout
+
+The layout separates source code from bulk data, for three reasons driven by the storage design:
+
+1. `datasets/` and `models/checkpoints/` are **not** inside the repository. They live under `CHESSMYTHLAB_DATA_DIR` on the HDD. The repository keeps only small, versioned configuration (`models/configs/`) and documentation.
+2. A `storage/` module is added to the core library. Every file path for bulk data is resolved through it.
+3. Experiment templates are versioned YAML files in the repository (`backend/mythlab/compiler/templates/`), because they are source code for experiments, not data.
+
+The tree shows the intended layout. In version 0.1.0, `backend/mythlab/` contains `chess`, `database`, `diagnostics`, `provenance` and `storage`; folders for planned modules are added when those modules are implemented.
+
+```
+chess-mythlab/                     (internal storage)
+├── backend/
+│   ├── app/                       FastAPI: api/, schemas/, deps.py, main.py
+│   ├── mythlab/
+│   │   ├── chess/                 board helpers, FEN/PGN, feature extraction
+│   │   ├── storage/               data-dir contract, health, atomic writes, shards, scratch
+│   │   ├── diagnostics/           hardware and environment report
+│   │   ├── provenance/            ownership metadata, run fingerprints, export stamping
+│   │   ├── position_foundry/      sources, filters, transforms, quality scoring, dedupe
+│   │   ├── engines/               UCI adapter, engine registry, benchmarks
+│   │   ├── compiler/              templates, rule-based parser, spec validation
+│   │   ├── simulation/            designs: paired evaluation, matches, color swap
+│   │   ├── jobs/                  job table, worker loop, cancellation, heartbeats
+│   │   ├── evidence/              statistics, decision rule, counterexamples
+│   │   ├── ml/                    encoders, datasets, models, training, model cards
+│   │   ├── reports/               HTML/JSON/PNG/SVG/PDF export with provenance
+│   │   ├── retrieval/             (Phase 9) ingestion, BM25, embeddings
+│   │   └── cli.py
+│   ├── migrations/                Alembic
+│   ├── tests/
+│   └── pyproject.toml
+├── frontend/
+│   └── src/ components/ chessboard/ experiments/ visualisations/ pages/ services/ types/
+├── models/configs/                small YAML model configs (versioned)
+├── docs/
+├── scripts/
+├── .env.example
+└── .gitignore
+```
+
+```
+$CHESSMYTHLAB_DATA_DIR/            (external HDD)
+├── .mythlab-datadir.json          marker file: identity + layout version
+├── imports/                       raw PGN / JSONL, kept compressed (.zst)
+├── datasets/<dataset_id>/         manifest.json + part-0000.parquet ...
+├── evals/<run_id>/                engine evaluation shards
+├── models/<model_id>/             checkpoint.pt, model_card.md, metrics.json
+├── reports/<experiment_id>/       exported HTML/PDF/PNG/SVG/JSON
+├── tablebases/syzygy/             optional, user-downloaded
+├── caches/                        pip/uv/npm download caches (optional)
+└── backups/                       SQLite snapshots
+```
+
+---
+
+## 4. Core modules
+
+### 4.1 `mythlab.storage`: the data-dir contract
+
+This module exists because of one dangerous failure mode: on Linux and macOS, when an external drive is unplugged, its mount point often still exists as an **empty folder on the internal disk**. A naive program then writes gigabytes into that folder and fills the 5 GB of free internal space. On Windows the drive letter simply disappears, which is safer but must still be reported clearly.
+
+Contract:
+
+- `CHESSMYTHLAB_DATA_DIR` is read from the environment (or `.env`). No path is hardcoded and no drive letter is assumed.
+- The directory is considered valid **only** if it contains `.mythlab-datadir.json` with a known `datadir_id`. The marker is created once, explicitly, by `mythlab storage init`. The application never creates it implicitly.
+- SQLite records which `datadir_id` each dataset belongs to. If the marker is missing or its ID differs, every dataset on it is reported as `unavailable`, never `deleted`.
+- Before any write job starts, a health check verifies: marker present, directory writable, free space above the job's estimated need plus a safety margin.
+- All bulk writes are atomic: write `name.parquet.partial` in the destination directory, `fsync`, then `os.replace()` to the final name. The manifest is written last. The SQLite row is committed only after the manifest exists. A crash at any point leaves either the old state or an orphaned `.partial` file, which `mythlab storage doctor` reports. Orphans are never deleted automatically.
+- Cleanup and archiving are explicit commands (`storage archive`, `storage prune --dry-run` first). Nothing is deleted without a user action and a confirmation.
+
+### 4.2 `mythlab.chess`
+
+Thin, well-tested layer over python-chess, which is the single source of truth for rules. Responsibilities: FEN and PGN parsing with clear error types, normalised position keys, colour-swapped positions (`board.mirror()`), and feature extraction (material signature, pawn structure, mobility, king safety, openness index). Feature functions are pure: `Board -> dataclass`. This makes them easy to property-test with Hypothesis (for example: features of a mirrored position equal the colour-swapped features of the original).
+
+### 4.3 `mythlab.position_foundry`
+
+Produces position datasets. Sources, in order of preference:
+
+1. **Game-derived positions** from PGN files (local collections, or Lichess CC0 data streamed in compressed form). These are reachable by construction.
+2. **Counterfactual positions** made by applying a controlled transform to a game-derived position (for example: replace a bishop with a knight on the same square). These are legal but not verified as reachable and are labelled `constructed`.
+3. **Random-play positions**. Supported for testing and baselines, labelled `random_legal`, and excluded from experiments by default. Random play produces mostly meaningless positions; the system says so instead of pretending otherwise.
+
+Every position passes validation (`board.is_valid()`), deduplication by normalised key, quality scoring (quietness, evaluation band, material sanity) and is written to Parquet shards with full provenance. See [DATA_MODEL.md](DATA_MODEL.md).
+
+Streaming is mandatory: PGN files are read game by game from a compressed stream; positions are buffered in a bounded list (for example 50,000 rows) and flushed to a Parquet part file. Memory use stays flat regardless of input size.
+
+### 4.4 `mythlab.engines`
+
+A UCI adapter built on `chess.engine.SimpleEngine` (synchronous, which is simpler inside a worker). Responsibilities:
+
+- Engine registry: path, `id name` string reported by the engine, SHA-256 of the binary, detected options.
+- Engine profiles: threads, hash, limit type (`nodes` preferred, `depth`, or `time`), MultiPV. Defaults: 1 thread, 128 MB hash.
+- **Reproducibility choice:** experiments use node limits, not time limits. Time limits depend on machine load (a browser tab can change results); a fixed node count with one thread and a cleared hash should give the same result on every run. Phase 3 includes a test that verifies this on the machine in use rather than assuming it.
+- Lifecycle: start, health check, restart on crash, clean shutdown, always inside `try/finally` so no orphan engine processes remain.
+- If no engine is configured, engine-dependent features are disabled with setup instructions; everything else keeps working. Executables are never downloaded automatically.
+
+### 4.5 `mythlab.compiler` (Myth Compiler)
+
+Turns a hypothesis into a validated `ExperimentSpec` (Pydantic model, schema in [DATA_MODEL.md](DATA_MODEL.md)).
+
+- Phase 4: template-driven builder plus a rule-based concept extractor (a vocabulary of chess concepts mapped to template parameters). The output is always shown to the user as a structured interpretation that must be confirmed.
+- The compiler never invents variables. If a phrase maps to nothing in the vocabulary, it is reported as unsupported.
+- A spec is **locked** (hashed and frozen) before it can run. Editing a locked spec creates a new version. This is the software equivalent of pre-registration.
+
+### 4.6 `mythlab.simulation` and `mythlab.jobs`
+
+Simulation designs are plugins with one interface: `plan(spec) -> iterator of work items` and `execute(item) -> result row`. Work items have deterministic keys (`pair_id`, `arm`, `colour`), so a resumed run skips keys already stored. Results are appended in small batches inside SQLite transactions, which makes progress durable.
+
+Job table fields: `status`, `progress_done`, `progress_total`, `cancel_requested`, `heartbeat_at`, `attempt`. The worker checks `cancel_requested` between items and updates `heartbeat_at` every few seconds. On start-up, any job whose heartbeat is stale is marked `interrupted` and can be resumed.
+
+### 4.7 `mythlab.evidence` (Evidence Engine)
+
+Pure functions over arrays: bootstrap, sign-flip permutation test, Wilcoxon signed-rank, Bayesian bootstrap, Dirichlet posterior for win/draw/loss, pentanomial statistics for colour-swapped game pairs, Holm and Benjamini-Hochberg corrections, and the classification rule based on a region of practical equivalence (ROPE). Details in the methodology document. Every function takes an explicit `numpy.random.Generator` so results are reproducible.
+
+### 4.8 `mythlab.ml` (MythNet)
+
+Local PyTorch, CPU only, trained from scratch. Progression: hand-crafted features with a linear model and gradient boosting (scikit-learn) as baselines, then a small MLP on a 768-dimensional piece-square encoding plus features, then (only if the MLP is beaten by nothing simpler and data allows) a small residual CNN. Datasets are stored as packed bitboards (12 unsigned 64-bit integers per position, 96 bytes), so 500,000 positions take under 50 MB. See [HARDWARE_AND_STORAGE.md](HARDWARE_AND_STORAGE.md) for why this matters more than batch size.
+
+### 4.9 `mythlab.provenance` and `mythlab.reports`
+
+One module owns ownership and provenance metadata so it is consistent everywhere:
+
+- `OWNER = "Sumit Suman"`, `COPYRIGHT = "Copyright © 2026 Sumit Suman. All rights reserved."`, project name and version.
+- `run_fingerprint()`: code version (Git commit if available, otherwise package version plus a "dirty" flag), Python and library versions, OS, engine identity, seeds.
+- Exporters stamp metadata into the right place for each format: SVG `<metadata>`, PNG `tEXt` chunks (Author, Copyright, Software), PDF document info (Author, Creator), HTML `<meta name="author">`, JSON `"provenance"` block.
+- Chess data is never touched: PGN and FEN exports remain standard. Provenance for a PGN export goes into a sidecar JSON file, not into PGN headers or comments.
+
+---
+
+## 5. Rules authority and the frontend
+
+python-chess on the backend is the only rules engine. The frontend does not include chess.js.
+
+- Every request carries the start position and the full list of UCI moves (`POST /api/board/state`). The backend replays them with python-chess and returns the move history in SAN, every legal move (UCI and SAN), check status, claimable draws and the game outcome.
+- Sending the whole history, rather than a single FEN, is deliberate: threefold and fivefold repetition can only be decided with the history, and the server keeps no session state.
+- A move is made by sending the same history plus one move. Locally, the round trip is a few milliseconds, which is fast enough for drag and drop.
+
+Trade-off: a purely static public demo (for example GitHub Pages) cannot run Python. If a static demo is wanted later, the plan is to export finished reports as static JSON and view them read-only. That decision is deferred to Phase 10.
+
+Board component: `react-chessboard` (MIT licence), with a custom SVG overlay layer for heatmaps, arrows and structure annotations. Chessground (used by Lichess) is excellent but GPL-3.0; see [../legal/LICENSING.md](../legal/LICENSING.md).
+
+Charts: Apache ECharts (tree-shakeable, so the bundle only contains the chart types used). Plotly.js was considered and rejected for bundle size.
+
+---
+
+## 6. API boundaries
+
+All routes under `/api`. JSON in and out. Interactive OpenAPI documentation is served at `/docs` while the API runs. Errors from the chess core use a structured body, for example `{"detail": {"type": "fen_error", "message": ..., "problems": [...]}}` with HTTP 422. Pydantic schemas in `app/schemas` are separate from SQLAlchemy models, so the database can change without breaking the API.
+
+| Resource | Routes | Phase |
+|---|---|---|
+| Health | `GET /health` | 1 (implemented) |
+| System | `GET /system/diagnostics?sizes=`, `GET /system/storage`, `GET /system/about` | 1 (implemented) |
+| Board | `POST /board/state`, `GET /board/features?fen=`, `POST /board/pgn/import`, `POST /board/pgn/export` | 1 (implemented) |
+| Positions | `GET /positions?dataset=&filters=&page=`, `GET /positions/{id}` | 2 |
+| Datasets | `GET /datasets`, `POST /datasets/generate` (creates a job), `GET /datasets/{id}/manifest` | 2 |
+| Engines | `GET /engines`, `POST /engines` (register path), `POST /engines/{id}/analyse` (small, synchronous, capped) | 3 |
+| Jobs | `GET /jobs`, `GET /jobs/{id}`, `POST /jobs/{id}/cancel`, `POST /jobs/{id}/resume` | 2 |
+| Experiments | `GET/POST /experiments`, `POST /experiments/{id}/lock`, `POST /experiments/{id}/runs` | 4 |
+| Compiler | `POST /compiler/interpret` (text to proposed spec, never auto-saved) | 4 |
+| Runs and evidence | `GET /runs/{id}`, `GET /runs/{id}/trials?page=`, `GET /runs/{id}/evidence` | 5, 6 |
+| Models | `GET /models`, `GET /models/{id}`, `POST /models/train` (job) | 7 |
+| Reports | `GET /reports/{experiment_id}?format=html|json|pdf` | 6, 8 |
+
+Progress reporting: the UI polls `GET /jobs/{id}` once per second in the MVP. Server-sent events can replace polling later without changing the job model.
+
+Large lists are always paginated with keyset pagination (`?after=<id>&limit=100`), never by returning everything.
+
+---
+
+## 7. Technology choices and alternatives considered
+
+| Concern | Choice | Alternatives considered | Reason |
+|---|---|---|---|
+| Rules | python-chess | own move generator | Correctness; own generator is a later learning exercise at most |
+| API | FastAPI + Pydantic v2 | Django | Async-friendly, schema-first and lighter; Django brings an ORM and admin interface the project does not need |
+| Metadata DB | SQLite (WAL) + SQLAlchemy 2 + Alembic | PostgreSQL | Zero setup, one file, enough for one user; Postgres stays an optional deployment target |
+| Bulk data | Parquet on HDD, queried with DuckDB | CSV, SQLite for everything, thousands of JSON files | Columnar, compressed, sequential reads suit an HDD; DuckDB can cap its own memory |
+| DataFrames | Polars (or DuckDB SQL), not pandas by default | pandas | Lower memory, lazy scans, streaming; pandas only where a library requires it |
+| Jobs | SQLite job table + one worker process | Celery + Redis, RQ, APScheduler | No extra services, durable, simple cancellation |
+| ML | PyTorch CPU + scikit-learn | TensorFlow, JAX | Requirement, ecosystem, CPU wheels |
+| Board UI | react-chessboard + SVG overlay | chessground (GPL), own SVG board | Licence and overlay freedom |
+| Charts | ECharts | Plotly, Recharts, D3 | Bundle size versus capability |
+| Static report figures | Matplotlib (Agg backend) | Plotly + Kaleido | Kaleido ships a headless browser; Matplotlib is lighter and supports PNG/SVG/PDF metadata |
+| Packaging | uv (pip as fallback) | Poetry, conda | Fast, lockfile, cache location configurable to the HDD |
+
+Dependency ranges are declared in `backend/pyproject.toml` and `frontend/package.json` and were verified on Python 3.14 and Node.js LTS in December 2026.
+
+---
+
+## 8. Security and privacy posture
+
+- No network calls at runtime except those the user explicitly triggers (for example a dataset download command, which prints the URL and asks first). No telemetry, no analytics, no fonts or scripts from CDNs; fonts are self-hosted.
+- No secrets are needed for core features. `.env` is gitignored; `.env.example` documents variables without values.
+- File uploads (PGN, documents) are size-limited, parsed in streaming mode and never executed.
+- The API binds to `127.0.0.1` by default. A public demo is a separate, read-only deployment decided in Phase 10.
+
+---
+
+## 9. Open design questions
+
+| Question | Needed by | Current default |
+|---|---|---|
+| Use of Lichess CC0 game and evaluation data alongside local PGN collections | Phase 2 | Support both; download only on an explicit command that shows the URL first |
+| Static, read-only public demo of finished reports | Phase 10 | Not planned until reports exist |
+| Exploration of Apple-silicon acceleration (MPS) for MythNet | Phase 7 | CPU only, which is the supported baseline |
+
+---
+
+Copyright © 2026 Sumit Suman. All rights reserved.

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/Sumit6258/chess-mythlab/security/advisories/new
+    about: Report vulnerabilities privately, not in public issues.
+  - name: Installation and troubleshooting guide
+    url: https://github.com/Sumit6258/chess-mythlab/blob/main/docs/setup/INSTALLATION.md
+    about: Most set-up problems are covered here.

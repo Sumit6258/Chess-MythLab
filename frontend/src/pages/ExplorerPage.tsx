@@ -1,0 +1,310 @@
+// Chess MythLab
+// Copyright © 2026 Sumit Suman. All rights reserved.
+// Position explorer: the Specimen Board with move history, FEN and PGN tools,
+// and the feature card. Every position shown was validated by the backend.
+
+import { useCallback, useEffect, useReducer, useState } from "react";
+
+import { MoveList } from "../chessboard/MoveList";
+import { SpecimenBoard } from "../chessboard/SpecimenBoard";
+import {
+  currentFen,
+  gameReducer,
+  initialGame,
+  lastMove,
+  movesToCursor,
+  positionKey,
+} from "../chessboard/game";
+import { FeaturesCard } from "../components/FeaturesCard";
+import { ApiError, api } from "../services/api";
+import type { BoardState, Colour, FeaturesResponse, FenProblem } from "../types/api";
+
+interface Notice {
+  kind: "error" | "info";
+  message: string;
+  problems?: FenProblem[];
+}
+
+function describeError(error: unknown): Notice {
+  if (error instanceof ApiError) {
+    return { kind: "error", message: error.message, problems: error.detail.problems };
+  }
+  return { kind: "error", message: (error as Error).message };
+}
+
+function statusLine(state: BoardState): string {
+  if (state.outcome) {
+    const reason = state.outcome.termination.replaceAll("_", " ");
+    return `Game over: ${state.outcome.result} (${reason})`;
+  }
+  const side = state.turn === "white" ? "White" : "Black";
+  const extras = [
+    state.in_check ? "in check" : null,
+    state.can_claim_threefold ? "threefold repetition can be claimed" : null,
+    state.can_claim_fifty_moves ? "fifty-move rule can be claimed" : null,
+  ].filter(Boolean);
+  return `${side} to move${extras.length ? `, ${extras.join(", ")}` : ""}`;
+}
+
+export function ExplorerPage() {
+  const [game, dispatch] = useReducer(gameReducer, initialGame);
+  const [view, setView] = useState<{ key: string; state: BoardState } | null>(null);
+  const [features, setFeatures] = useState<FeaturesResponse | null>(null);
+  const [orientation, setOrientation] = useState<Colour>("white");
+  const [fenInput, setFenInput] = useState("");
+  const [pgnText, setPgnText] = useState("");
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const prefix = movesToCursor(game);
+  const key = positionKey(game.startFen, prefix);
+  const fen = currentFen(game);
+  const state = view?.key === key ? view.state : null;
+
+  // Fetch the authoritative state whenever the shown position changes.
+  useEffect(() => {
+    if (view?.key === key) return;
+    const controller = new AbortController();
+    api
+      .boardState(game.startFen, prefix, controller.signal)
+      .then((res) => setView({ key, state: res.state }))
+      .catch((error: unknown) => {
+        if ((error as Error).name !== "AbortError") setNotice(describeError(error));
+      });
+    return () => controller.abort();
+    // `key` encodes the start position and every move in `prefix`, so it is
+    // the complete dependency; listing the array itself would refetch on
+    // every render because it is a new array each time.
+  }, [key]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setFeatures(null);
+    api
+      .features(fen, controller.signal)
+      .then(setFeatures)
+      .catch((error: unknown) => {
+        if ((error as Error).name !== "AbortError") setNotice(describeError(error));
+      });
+    return () => controller.abort();
+  }, [fen]);
+
+  const playMove = useCallback(
+    async (uci: string) => {
+      const moves = [...prefix, uci];
+      try {
+        setBusy(true);
+        const res = await api.boardState(game.startFen, moves);
+        dispatch({ type: "played", moves: res.moves });
+        setView({ key: positionKey(res.start_fen, moves), state: res.state });
+        setNotice(null);
+      } catch (error) {
+        setNotice(describeError(error));
+      } finally {
+        setBusy(false);
+      }
+    },
+    [game.startFen, prefix],
+  );
+
+  // Arrow keys step through the game when focus is not in a text field.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && ["INPUT", "TEXTAREA"].includes(target.tagName)) return;
+      if (event.key === "ArrowLeft") dispatch({ type: "step", delta: -1 });
+      if (event.key === "ArrowRight") dispatch({ type: "step", delta: 1 });
+      if (event.key === "Home") dispatch({ type: "goto", ply: 0 });
+      if (event.key === "End") dispatch({ type: "goto", ply: Number.MAX_SAFE_INTEGER });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const loadFen = async () => {
+    try {
+      const res = await api.boardState(fenInput, []);
+      dispatch({ type: "load", startFen: res.start_fen, moves: [] });
+      setView({ key: positionKey(res.start_fen, []), state: res.state });
+      setNotice({ kind: "info", message: "Position loaded." });
+    } catch (error) {
+      setNotice(describeError(error));
+    }
+  };
+
+  const importPgn = async () => {
+    try {
+      const res = await api.importPgn(pgnText);
+      dispatch({ type: "load", startFen: res.start_fen, moves: res.moves });
+      setView({ key: positionKey(res.start_fen, res.moves.map((m) => m.uci)), state: res.state });
+      const notes = [
+        `Imported ${res.moves.length} plies.`,
+        res.has_variations ? "Variations were ignored; only the main line is shown." : null,
+        res.errors.length ? `The PGN contained errors: ${res.errors.join("; ")}` : null,
+      ].filter(Boolean);
+      setNotice({ kind: res.errors.length ? "error" : "info", message: notes.join(" ") });
+    } catch (error) {
+      setNotice(describeError(error));
+    }
+  };
+
+  const exportPgn = async () => {
+    try {
+      const res = await api.exportPgn(game.startFen, game.moves.map((m) => m.uci));
+      setPgnText(res.pgn);
+      const url = URL.createObjectURL(new Blob([res.pgn], { type: "application/x-chess-pgn" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "chess-mythlab-game.pgn";
+      link.click();
+      URL.revokeObjectURL(url);
+      setNotice({ kind: "info", message: "PGN exported." });
+    } catch (error) {
+      setNotice(describeError(error));
+    }
+  };
+
+  const copyFen = async () => {
+    try {
+      await navigator.clipboard.writeText(fen);
+      setNotice({ kind: "info", message: "FEN copied to the clipboard." });
+    } catch {
+      setNotice({ kind: "error", message: "The browser did not allow clipboard access." });
+    }
+  };
+
+  return (
+    <div className="explorer">
+      <section className="explorer__board" aria-label="Board">
+        <SpecimenBoard
+          fen={state?.fen ?? fen}
+          turn={state?.turn ?? "white"}
+          legalMoves={state?.legal_moves ?? []}
+          lastMove={lastMove(game)}
+          checkSquare={state?.check_square ?? null}
+          orientation={orientation}
+          disabled={!state || busy}
+          onMove={(uci) => void playMove(uci)}
+        />
+        <p className="status" role="status">
+          {state ? statusLine(state) : "Loading position…"}
+        </p>
+        <div className="toolbar">
+          <button type="button" className="button" onClick={() => dispatch({ type: "goto", ply: 0 })} aria-label="First position">
+            {"⏮"}
+          </button>
+          <button type="button" className="button" onClick={() => dispatch({ type: "step", delta: -1 })} aria-label="Previous move">
+            {"◀"}
+          </button>
+          <button type="button" className="button" onClick={() => dispatch({ type: "step", delta: 1 })} aria-label="Next move">
+            {"▶"}
+          </button>
+          <button
+            type="button"
+            className="button"
+            onClick={() => dispatch({ type: "goto", ply: game.moves.length })}
+            aria-label="Last position"
+          >
+            {"⏭"}
+          </button>
+          <span className="toolbar__spacer" />
+          <button type="button" className="button" onClick={() => setOrientation((o) => (o === "white" ? "black" : "white"))}>
+            Flip board
+          </button>
+          <button
+            type="button"
+            className="button"
+            onClick={() => {
+              dispatch({ type: "reset" });
+              setNotice(null);
+            }}
+          >
+            Reset
+          </button>
+        </div>
+        {game.cursor < game.moves.length ? (
+          <p className="muted small">Viewing an earlier position. A new move here replaces the later moves.</p>
+        ) : null}
+      </section>
+
+      <section className="explorer__panel" aria-label="Research panel">
+        {notice ? (
+          <div className={`notice notice--${notice.kind}`} role={notice.kind === "error" ? "alert" : "status"}>
+            <p>{notice.message}</p>
+            {notice.problems?.length ? (
+              <ul>
+                {notice.problems.map((p) => (
+                  <li key={p.code}>{p.message}</li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        ) : null}
+
+        <div className="card">
+          <h2 className="card__title">Moves</h2>
+          <MoveList
+            moves={game.moves}
+            startFen={game.startFen}
+            cursor={game.cursor}
+            onSelect={(ply) => dispatch({ type: "goto", ply })}
+          />
+        </div>
+
+        <div className="card">
+          <h2 className="card__title">Position features</h2>
+          <FeaturesCard data={features} />
+        </div>
+
+        <div className="card">
+          <h2 className="card__title">FEN</h2>
+          <div className="field-row">
+            <code className="mono fen" aria-label="Current FEN">
+              {fen}
+            </code>
+            <button type="button" className="button" onClick={() => void copyFen()}>
+              Copy
+            </button>
+          </div>
+          <label className="label" htmlFor="fen-input">
+            Load a position
+          </label>
+          <div className="field-row">
+            <input
+              id="fen-input"
+              className="input mono"
+              value={fenInput}
+              placeholder="Paste a FEN"
+              onChange={(e) => setFenInput(e.target.value)}
+            />
+            <button type="button" className="button button--primary" disabled={!fenInput.trim()} onClick={() => void loadFen()}>
+              Load
+            </button>
+          </div>
+        </div>
+
+        <div className="card">
+          <h2 className="card__title">PGN</h2>
+          <label className="label" htmlFor="pgn-input">
+            Paste a game (main line is imported)
+          </label>
+          <textarea
+            id="pgn-input"
+            className="input mono textarea"
+            rows={6}
+            value={pgnText}
+            onChange={(e) => setPgnText(e.target.value)}
+          />
+          <div className="field-row">
+            <button type="button" className="button button--primary" disabled={!pgnText.trim()} onClick={() => void importPgn()}>
+              Import
+            </button>
+            <button type="button" className="button" onClick={() => void exportPgn()}>
+              Export current game
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}

@@ -1,0 +1,87 @@
+# Development and Testing
+
+This guide covers the code layout, quality checks and conventions used in Chess MythLab. Installation is described in [INSTALLATION.md](INSTALLATION.md).
+
+## 1. Layout
+
+```
+backend/
+  mythlab/            core library (no web imports)
+    chess/            validation, position identity, replay, PGN, features
+    database/         SQLAlchemy models, sessions, migrations runner
+    diagnostics/      hardware and environment report
+    provenance/       ownership metadata and run fingerprints
+    storage/          data-directory contract, atomic writes, guards, doctor
+    cli.py            `mythlab` command
+    config.py         typed settings (CHESSMYTHLAB_* variables)
+  app/                FastAPI adapters: routes, schemas, dependencies
+  migrations/         Alembic environment and revisions
+  tests/              pytest suite and fixtures
+frontend/
+  src/chessboard/     Specimen Board, move list, promotion picker, pure game logic
+  src/components/     application shell, feature card
+  src/pages/          Explorer, System, About
+  src/services/       typed API client
+  src/styles/         design tokens and styles
+docs/                 architecture, research, design and setup documents
+```
+
+The dependency rule is one-directional: `app` imports `mythlab`; `mythlab` never imports `app`.
+
+## 2. Backend checks
+
+From `backend/` with the virtual environment active:
+
+```bash
+python -m pytest              # unit, property-based and API tests
+ruff check .                  # lint
+ruff format --check .         # formatting
+python -m mypy                # strict type checking of mythlab and app
+```
+
+Test design:
+
+- Every test builds its own `Settings` with temporary folders (`tests/conftest.py`), so the suite never reads the real `.env` or touches an external drive.
+- Rules tests (`test_rules.py`) cover castling through and out of check, en passant timing and pins, all promotion pieces, checkmate, stalemate, insufficient material, and threefold and fivefold repetition.
+- Property-based tests (`test_properties.py`) generate random legal positions with Hypothesis and check invariants such as "colour swap twice is the identity" and "features are colour-symmetric".
+- `test_storage.py` simulates a hard crash in a subprocess (`os._exit` mid-write) and verifies that the previous file survives and that the doctor reports the orphan without deleting it.
+- `test_database.py` fails if a model changes without a matching migration.
+- `test_provenance_and_cli.py` checks that every Python source file carries the copyright header.
+- `test_storage.py::TestInspect::test_not_writable` is skipped when tests run as root, because root ignores file permissions.
+
+## 3. Frontend checks
+
+From `frontend/`:
+
+```bash
+npm run typecheck             # TypeScript strict mode
+npm test                      # Vitest: game logic, highlights, components, API client, provenance
+npm run build                 # production build into dist/
+```
+
+The interface holds no chess rules. `src/chessboard/game.ts` manages history and navigation only; legality, SAN and outcomes always come from the API.
+
+## 4. Database migrations
+
+Schema changes are made in `backend/mythlab/database/models.py` and captured in a new revision under `backend/migrations/versions/`. The test suite compares the models with the migrated schema and fails on any difference. The API and `mythlab storage init` apply pending migrations automatically; `mythlab db upgrade` applies them explicitly.
+
+## 5. Conventions
+
+| Topic | Convention |
+|---|---|
+| Python style | Ruff (rules configured in `pyproject.toml`), line length 100, type hints everywhere, `mypy --strict` clean |
+| TypeScript style | `strict`, `noUncheckedIndexedAccess`, no unused locals or parameters |
+| File headers | Every source file starts with the project name and copyright line |
+| Errors | The chess core raises typed errors (`FenError`, `MoveError`, `PgnError`); the API maps them to HTTP 422 with a structured body |
+| Determinism | Identifiers are derived with SHA-256, never Python's `hash()`; random processes take explicit seeds |
+| Files | Bulk writes go through `mythlab.storage.atomic`; nothing is deleted automatically |
+| Chess data | PGN and FEN exports stay standard; provenance never goes inside them |
+| Generated data | Datasets, databases, checkpoints, engine binaries and tablebases are never committed (see `.gitignore`) |
+
+## 6. Continuous integration
+
+`.github/workflows/ci.yml` runs the backend checks (pytest, Ruff, mypy) and the frontend checks (type check, Vitest, build) on every push and pull request.
+
+---
+
+Copyright © 2026 Sumit Suman. All rights reserved.

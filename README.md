@@ -1,0 +1,121 @@
+![Project Screenshot](chess-mythlab.png)
+
+# Chess MythLab
+
+**Don't just believe chess principles. Test them.**
+
+Chess MythLab is a computational laboratory for chess. Its goal is to turn widely repeated chess wisdom, such as "the bishop pair is better than two knights" or "a knight on the rim is dim", into controlled, reproducible experiments, and to report what the evidence supports, what it contradicts and what it cannot yet decide, always together with the conditions under which it was measured.
+
+It is not a playing site, a trainer or an engine wrapper. Chess engines are optional external instruments; the experiment design, statistics and machine-learning components are developed as part of the project.
+
+## Project status
+
+**Version 0.1.0: foundation release.** The chess core, storage layer, diagnostics and an interactive position explorer are implemented and tested. The experiment pipeline (Position Foundry, Simulation Arena, Evidence Engine, MythNet) is designed and documented but not yet implemented, and no experimental findings exist yet.
+
+| Available in 0.1.0 | In development |
+|---|---|
+| Interactive board with complete chess rules | Position Foundry: reproducible position datasets |
+| FEN and PGN import and export | Local UCI engine integration |
+| Position identity and feature extraction | Experiment builder and Myth Compiler |
+| Hardware and storage diagnostics | Simulation Arena and Evidence Engine |
+| External-drive storage contract with crash-safe writes | MythNet, a locally trained evaluation model |
+
+## Features in 0.1.0
+
+**Position explorer**
+- Board with drag-and-drop and click-to-move, legal-destination hints, last-move and check highlighting, and a promotion picker that offers all four pieces
+- Castling, en passant, promotion, checkmate, stalemate, insufficient material, the 75-move rule and fivefold repetition, plus claimable threefold repetition and fifty-move draws
+- SAN move list with keyboard and click navigation; playing from an earlier position replaces the later moves
+- FEN loading with specific error messages for impossible positions; PGN import (main line, with reported errors) and standard PGN export
+
+**Chess core** (`backend/mythlab/chess`)
+- python-chess as the single rules authority; the browser holds no chess rules
+- Stateless replay of start position plus move list, so repetition rules are applied correctly
+- Deterministic position IDs from a normalised position key (en passant kept only when a capture is legal)
+- Feature extraction, version 1: material signature and balance, game phase, bishop pair, isolated, doubled and passed pawns, pawn islands, open and half-open files, locked pawn pairs, an openness index, mobility and king-zone pressure
+- Streaming PGN reader with flat memory use
+
+**Storage and diagnostics**
+- Bulk data confined to an external drive identified by a marker file; the application never creates the data folder or the marker on its own and refuses folders on the repository's disk by default
+- Atomic writes (`F_FULLFSYNC` on macOS), a read-only storage doctor that reports interrupted writes without deleting anything, and a free-space guard for internal storage
+- `mythlab diagnose`: OS and architecture (including Rosetta detection), CPU, memory, internal and external storage, environment sizes, PyTorch and Stockfish availability, with a verdict tied to measured values
+
+## How it is built
+
+| Layer | Technology |
+|---|---|
+| Core library | Python 3.12+ (developed on 3.14), python-chess, Pydantic |
+| API | FastAPI, Uvicorn, SQLAlchemy 2, Alembic, SQLite in WAL mode |
+| Interface | React 19, TypeScript, Vite, react-chessboard, self-hosted IBM Plex and Source Serif 4 |
+| Quality | pytest, Hypothesis, Ruff, mypy (strict), Vitest, Testing Library |
+
+The core library has no web dependencies; the FastAPI layer is a thin adapter over it, and every feature is also available from the `mythlab` command line. Design details are in [docs/architecture/ARCHITECTURE.md](docs/architecture/ARCHITECTURE.md).
+
+## Quick start
+
+Requirements: Python 3.12 or newer, Node.js 22.12 or newer, and optionally an external drive for data.
+
+```bash
+git clone https://github.com/Sumit6258/chess-mythlab.git
+cd chess-mythlab
+cp .env.example .env                    # set CHESSMYTHLAB_DATA_DIR to a folder on the external drive
+
+cd frontend && npm ci && npm run build && cd ..
+
+cd backend
+python3 -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"
+mythlab diagnose
+mythlab storage init
+mythlab serve                           # http://127.0.0.1:8000
+```
+
+Full instructions, including macOS notes and troubleshooting: [docs/setup/INSTALLATION.md](docs/setup/INSTALLATION.md).
+
+## Testing
+
+```bash
+cd backend && python -m pytest && ruff check . && python -m mypy
+cd frontend && npm run typecheck && npm test
+```
+
+The backend suite includes rules tests for edge cases, Hypothesis property tests on randomly generated legal positions, a simulated hard crash during a file write, and a check that database models match their migrations. See [docs/setup/DEVELOPMENT.md](docs/setup/DEVELOPMENT.md).
+
+## Design principles
+
+- **Traceable numbers.** Every result will be linked to a locked specification, dataset manifests, engine identity, seeds and code version.
+- **Engine evaluations are not proof.** Findings will be labelled by evidence level (engine belief, engine play, tablebase result, human game outcomes), and these levels are never pooled.
+- **No universal verdicts.** Classifications state the conditions tested: supported, contradicted, no meaningful difference, inconclusive, or insufficient samples.
+- **Local by design.** No external AI services, no telemetry and no runtime network calls; models are trained and run on the local machine.
+- **Modest hardware.** The reference target is 8 GB of RAM, CPU only, limited internal storage and an external drive for bulk data.
+
+## Documentation
+
+| Document | Contents |
+|---|---|
+| [Architecture](docs/architecture/ARCHITECTURE.md) | System structure, modules, API, technology choices |
+| [Hardware and storage](docs/architecture/HARDWARE_AND_STORAGE.md) | Reference hardware, resource budgets, macOS behaviour, diagnostics |
+| [Data model](docs/architecture/DATA_MODEL.md) | Identifiers, database tables, dataset schemas, experiment specification |
+| [Experiment methodology](docs/research/EXPERIMENT_METHODOLOGY.md) | Designs, metrics, statistics, decision rule, reproducibility |
+| [Datasets and models](docs/research/DATA_AND_MODELS.md) | Current state, data sources, manifest and model-card requirements |
+| [Prior work](docs/research/PRIOR_WORK.md) | Research and tools this project relates to |
+| [Roadmap](docs/ROADMAP.md) | Milestones and phase plan |
+| [Design system](docs/design/DESIGN_SYSTEM.md) and [wireframes](docs/design/WIREFRAMES.md) | Visual identity and layouts |
+| [Installation](docs/setup/INSTALLATION.md) and [development](docs/setup/DEVELOPMENT.md) | Set-up, commands, tests, conventions |
+| [Licensing](docs/legal/LICENSING.md) | Copyright status and third-party licences |
+
+## Contributing, support and security
+
+Chess MythLab is developed and maintained by one person. Bug reports and well-scoped suggestions are welcome through GitHub issues; see [CONTRIBUTING.md](CONTRIBUTING.md), [SUPPORT.md](SUPPORT.md) and [GOVERNANCE.md](GOVERNANCE.md). Security issues should be reported privately as described in [SECURITY.md](SECURITY.md). Participation is governed by the [Code of Conduct](CODE_OF_CONDUCT.md). Changes are recorded in [CHANGELOG.md](CHANGELOG.md).
+
+## Citation
+
+Citation metadata is provided in [CITATION.cff](CITATION.cff).
+
+## Licence
+
+Copyright © 2026 Sumit Suman. All rights reserved. The repository is published for reading and evaluation; no licence to reuse, modify or redistribute the code is granted. Third-party components remain under their own licences; see [docs/legal/LICENSING.md](docs/legal/LICENSING.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## Author
+
+Chess MythLab is created and maintained by **Sumit Suman**.

@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "Work that uses Chess MythLab should cite it using the metadata below."
+title: "Chess MythLab"
+abstract: >-
+  A computational laboratory for testing chess principles through controlled,
+  reproducible experiments, with a local position explorer, a chess feature
+  extraction core and a documented experimental methodology.
+type: software
+authors:
+  - given-names: Sumit
+    family-names: Suman
+version: 0.1.0
+date-released: "2026-12-12"
+repository-code: "https://github.com/Sumit6258/chess-mythlab"
+keywords:
+  - chess
+  - computational research
+  - experiment design
+  - reproducibility
+  - python
