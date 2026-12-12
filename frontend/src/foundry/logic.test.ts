@@ -136,6 +136,7 @@ describe("job helpers", () => {
       "350 of 1,000 games",
     );
     expect(progressLabel(job({ progress_unit: null, progress_done: 7 }))).toBe("7 units");
+    expect(progressLabel(job({ status: "queued", progress_unit: null }))).toBe("waiting for the worker");
   });
 
   it("classifies statuses", () => {

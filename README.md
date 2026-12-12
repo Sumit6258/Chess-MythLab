@@ -10,14 +10,15 @@ It is not a playing site, a trainer or an engine wrapper. Chess engines are opti
 
 ## Project status
 
-**Version 0.2.0: Position Foundry release.** The chess core, storage layer, diagnostics, an interactive position explorer and the Position Foundry, which builds and audits reproducible position datasets, are implemented and tested. The rest of the experiment pipeline (Simulation Arena, Evidence Engine, Myth Compiler, MythNet) is designed and documented but not yet implemented, and no experimental findings exist yet.
+**Version 0.3.0: local engine release.** The chess core, storage layer, diagnostics, an interactive position explorer, the Position Foundry for reproducible position datasets, and local UCI engine integration (registry, immutable profiles, benchmark, determinism check and capped analysis) are implemented and tested. The rest of the experiment pipeline (Myth Compiler, Simulation Arena, Evidence Engine, MythNet) is designed and documented but not yet implemented, and no experimental findings exist yet.
 
-| Available in 0.2.0 | In development |
+| Available in 0.3.0 | In development |
 |---|---|
-| Interactive board with complete chess rules | Local UCI engine integration |
-| FEN and PGN import and export | Experiment builder and Myth Compiler |
-| Position identity and feature extraction | Simulation Arena and Evidence Engine |
-| Position Foundry: reproducible, resumable position datasets | MythNet, a locally trained evaluation model |
+| Interactive board with complete chess rules | Experiment builder and Myth Compiler |
+| FEN and PGN import and export | Simulation Arena and Evidence Engine |
+| Position identity and feature extraction | MythNet, a locally trained evaluation model |
+| Position Foundry: reproducible, resumable position datasets | |
+| Local engines: registry, profiles, benchmark, determinism check, analysis | |
 | Hardware and storage diagnostics, external-drive storage with crash-safe writes | |
 
 ## Features
@@ -35,6 +36,13 @@ It is not a playing site, a trainer or an engine wrapper. Chess engines are opti
 - Parquet storage on the external drive with deduplication, a manifest recording the source file hash, parameters, seed and software versions, and explicit labels on every constructed position
 - Generation runs in a background worker with progress, cancellation, a memory ceiling and graceful shutdown; interrupted jobs resume from the last saved part and finish with exactly the same result as an uninterrupted run
 - Diversity statistics and histograms, filtering on position features, a position browser, and streaming FEN or CSV export
+
+**Local engines** (`backend/mythlab/engines`)
+- Engines are installed by the user and registered by path; nothing is downloaded. Each engine is identified by the SHA-256 of its binary, and a changed binary is refused until registered again
+- Immutable profiles fix threads, hash, search limit and number of lines; a profile with a node limit and one thread is marked reproducible
+- Every search starts from a cleared engine state; crashed or hung engines are restarted once; no engine process is ever left running, even after a forced quit
+- A benchmark measures speed and memory on the machine in use, and a determinism check verifies that a profile returns the same move and score on repeated runs, including from a fresh process
+- Capped analysis with up to five lines and the engine's own win/draw/loss figures, in the Explorer, the API and the command line
 
 **Chess core** (`backend/mythlab/chess`)
 - python-chess as the single rules authority; the browser holds no chess rules
@@ -78,7 +86,16 @@ mythlab storage init
 mythlab serve --worker                  # http://127.0.0.1:8000, with the background job worker
 ```
 
-A first dataset can then be built from the Position Foundry page or from the command line:
+Engine features need a locally installed UCI engine such as Stockfish (GPL-3.0, installed separately, for example with `brew install stockfish`):
+
+```bash
+mythlab engine detect
+mythlab engine register /opt/homebrew/bin/stockfish
+mythlab engine bench ENGINE_ID --now
+mythlab engine check ENGINE_ID --now
+```
+
+A first dataset can be built from the Position Foundry page or from the command line:
 
 ```bash
 mythlab foundry random --name "Random baseline" --games 1000 --seed 1
@@ -95,7 +112,7 @@ cd backend && python -m pytest && ruff check . && python -m mypy
 cd frontend && npm run typecheck && npm test
 ```
 
-The backend suite includes rules tests for edge cases, Hypothesis property tests on randomly generated legal positions, a simulated hard crash during a file write, a check that database models match their migrations, and interruption tests showing that cancelled, crashed and resumed dataset jobs reproduce an uninterrupted run exactly. See [docs/setup/DEVELOPMENT.md](docs/setup/DEVELOPMENT.md).
+The backend suite includes rules tests for edge cases, Hypothesis property tests on randomly generated legal positions, a simulated hard crash during a file write, a check that database models match their migrations, interruption tests showing that cancelled, crashed and resumed dataset jobs reproduce an uninterrupted run exactly, and engine tests against a scripted fake UCI engine that crashes, hangs or answers randomly on demand, so no engine is needed to run the suite. See [docs/setup/DEVELOPMENT.md](docs/setup/DEVELOPMENT.md).
 
 ## Design principles
 

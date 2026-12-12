@@ -1051,3 +1051,139 @@ a.button {
     max-width: 420px;
   }
 }
+
+/* ---------------------------------------------------------------- engines */
+
+.analysis {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.analysis p {
+  margin: 0;
+}
+
+.analysis__controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.analysis__controls .select {
+  flex: 1 1 120px;
+  min-width: 0;
+}
+
+/* White's expected score: the board's own colours, not a data palette. */
+.evalbar {
+  height: 10px;
+  background: var(--ink-900);
+  border: 1px solid var(--graphite-600);
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.evalbar__white {
+  height: 100%;
+  background: var(--ivory-100);
+  transition: width 0.3s ease;
+}
+
+.lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-1);
+}
+
+.line {
+  display: grid;
+  grid-template-columns: 4.5em minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  align-items: baseline;
+  font-size: 0.8125rem;
+  padding: 2px 0;
+  border-bottom: 1px solid var(--graphite-700);
+}
+
+.line__score {
+  font-weight: 600;
+}
+
+.line__pv {
+  overflow-wrap: anywhere;
+}
+
+.line__meta {
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.candidates,
+.profiles,
+.checks {
+  list-style: none;
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  display: grid;
+  gap: var(--space-1);
+}
+
+.candidates li {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+
+.profiles li,
+.checks summary {
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.checks summary {
+  cursor: pointer;
+}
+
+.checks details[open] {
+  padding-bottom: var(--space-2);
+}
+
+.profile-form {
+  border: 1px solid var(--graphite-700);
+  border-radius: var(--radius-panel);
+  padding: 0 var(--space-3) var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
+.log summary {
+  cursor: pointer;
+  color: var(--slate-400);
+  margin-top: var(--space-2);
+}
+
+.log__body {
+  max-height: 260px;
+  overflow: auto;
+  font-size: 0.6875rem;
+  line-height: 1.45;
+  background: var(--ink-900);
+  border: 1px solid var(--graphite-700);
+  border-radius: var(--radius-control);
+  padding: var(--space-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.engine-section {
+  margin-top: var(--space-4);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.select--inline {
+  flex: 0 1 240px;
+  width: auto;
+}

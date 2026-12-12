@@ -15,8 +15,10 @@ import importlib.util
 import os
 import platform
 import shutil
+import sqlite3
 import subprocess
 import sys
+from contextlib import closing
 from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
@@ -161,6 +163,21 @@ def torch_info() -> dict[str, Any]:
     }
 
 
+def registered_engines(settings: Settings) -> list[str]:
+    """Names of active registered engines, read without creating or migrating the database."""
+    if not settings.db_path.is_file():
+        return []
+    try:
+        uri = f"file:{settings.db_path}?mode=ro"
+        with closing(sqlite3.connect(uri, uri=True, timeout=2)) as conn:
+            rows = conn.execute(
+                "SELECT display_name FROM engines WHERE status = 'active'"
+            ).fetchall()
+    except sqlite3.Error:
+        return []
+    return [str(r[0]) for r in rows]
+
+
 def stockfish_info(settings: Settings) -> dict[str, Any]:
     info: dict[str, Any] = {
         "configured_path": str(settings.stockfish_path) if settings.stockfish_path else None,
@@ -168,6 +185,7 @@ def stockfish_info(settings: Settings) -> dict[str, Any]:
         "hash_mb": settings.engine_hash_mb,
         "starts": False,
         "id_name": None,
+        "registered": registered_engines(settings),
     }
     path = settings.stockfish_path
     if path is None or not path.is_file():
@@ -318,10 +336,12 @@ def _verdict(
 
     if not s["pytorch"]["installed"]:
         findings.append(Finding(Level.INFO, "PyTorch is not installed (needed from Phase 7)."))
-    if not s["stockfish"]["starts"]:
+    if not s["stockfish"]["registered"]:
         findings.append(
             Finding(
-                Level.INFO, "Stockfish is not configured or did not start (needed from Phase 3)."
+                Level.INFO,
+                "No engine is registered, so engine features are off. Install Stockfish, then run "
+                "'mythlab engine detect' and 'mythlab engine register PATH'.",
             )
         )
     return findings
@@ -373,6 +393,7 @@ def render_text(report: DiagnosticsReport) -> str:
         else f"  Stockfish  : {'not configured' if not sf['configured_path'] else 'did not start'}"
         f"  (defaults Threads={sf['threads']}, Hash={sf['hash_mb']} MB)"
     )
+    lines.append(f"  Engines    : {', '.join(sf['registered']) or 'none registered'}")
     counts = {lvl: sum(1 for f in report.findings if f.level is lvl) for lvl in Level}
     lines.append(
         f"  Verdict    : {counts[Level.ERROR]} error(s), {counts[Level.WARNING]} warning(s), "

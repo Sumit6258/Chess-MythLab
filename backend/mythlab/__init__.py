@@ -7,4 +7,4 @@ never the other way round, so everything here can be used from the CLI, tests
 and notebooks without starting a server.
 """
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"

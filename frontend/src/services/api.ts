@@ -9,13 +9,18 @@ import type {
   Dataset,
   DatasetDetail,
   DatasetStats,
+  AnalysisResult,
   Diagnostics,
+  Engine,
+  EngineCandidate,
+  EngineProfile,
   FeaturesResponse,
   Job,
   JobsResponse,
   PgnImportResponse,
   PositionFilters,
   PositionPage,
+  ProfileSpec,
 } from "../types/api";
 
 /** Build a query string, dropping unset and false values. */
@@ -29,6 +34,7 @@ export function toQuery(params: Record<string, string | number | boolean | undef
 }
 
 const ds = (id: string) => `/api/datasets/${encodeURIComponent(id)}`;
+const eng = (id: string) => `/api/engines/${encodeURIComponent(id)}`;
 
 export class ApiError extends Error {
   readonly status: number;
@@ -144,6 +150,36 @@ export const api = {
   },
   cancelJob(id: string) {
     return request<Job>(`/api/jobs/${encodeURIComponent(id)}/cancel`, { method: "POST" });
+  },
+  engines(signal?: AbortSignal) {
+    return request<Engine[]>("/api/engines", undefined, signal);
+  },
+  engine(id: string, signal?: AbortSignal) {
+    return request<Engine>(eng(id), undefined, signal);
+  },
+  engineCandidates(signal?: AbortSignal) {
+    return request<EngineCandidate[]>("/api/engines/candidates", undefined, signal);
+  },
+  registerEngine(path: string, displayName?: string) {
+    return request<{ engine: Engine; created: boolean }>("/api/engines", {
+      method: "POST",
+      body: JSON.stringify({ path, display_name: displayName || null }),
+    });
+  },
+  retireEngine(id: string) {
+    return request<Engine>(`${eng(id)}/retire`, { method: "POST" });
+  },
+  createProfile(id: string, spec: ProfileSpec) {
+    return request<EngineProfile>(`${eng(id)}/profiles`, { method: "POST", body: JSON.stringify(spec) });
+  },
+  queueEngineCheck(id: string, body: { kind: "bench" | "determinism"; profile_id?: string; nodes?: number }) {
+    return request<{ job_id: string }>(`${eng(id)}/checks`, { method: "POST", body: JSON.stringify(body) });
+  },
+  analyse(id: string, body: { fen: string; profile_id?: string; multipv?: number }, signal?: AbortSignal) {
+    return request<AnalysisResult>(`${eng(id)}/analyse`, { method: "POST", body: JSON.stringify(body) }, signal);
+  },
+  engineLog(id: string, lines = 200, signal?: AbortSignal) {
+    return request<{ lines: string[] }>(`${eng(id)}/log?lines=${lines}`, undefined, signal);
   },
   resumeJob(id: string) {
     return request<Job>(`/api/jobs/${encodeURIComponent(id)}/resume`, { method: "POST" });

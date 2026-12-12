@@ -16,6 +16,7 @@ import {
   positionKey,
 } from "../chessboard/game";
 import { FeaturesCard } from "../components/FeaturesCard";
+import { AnalysisPanel } from "../engines/AnalysisPanel";
 import { ApiError, api } from "../services/api";
 import type { BoardState, Colour, FeaturesResponse, FenProblem } from "../types/api";
 
@@ -265,6 +266,11 @@ export function ExplorerPage({ initialFen = null }: { initialFen?: string | null
             cursor={game.cursor}
             onSelect={(ply) => dispatch({ type: "goto", ply })}
           />
+        </div>
+
+        <div className="card">
+          <h2 className="card__title">Engine analysis</h2>
+          <AnalysisPanel fen={fen} turn={state?.turn ?? "white"} gameOver={Boolean(state?.outcome)} />
         </div>
 
         <div className="card">

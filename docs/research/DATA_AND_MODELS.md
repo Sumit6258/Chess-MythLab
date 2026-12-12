@@ -1,13 +1,13 @@
 # Datasets and Models
 
-Status: Version 0.2.0 ships no datasets and no trained models. Datasets are generated locally by the Position Foundry and stay on the external drive. This document records what exists, what is planned, and the rules every future dataset and model must follow.
+Status: Version 0.3.0 ships no datasets, no engine evaluations and no trained models. Datasets are generated locally by the Position Foundry and stay on the external drive. This document records what exists, what is planned, and the rules every future dataset and model must follow.
 
 ## 1. Current state
 
 | Artefact | In the repository | Notes |
 |---|---|---|
 | Position datasets | None | Generated locally by the Position Foundry (implemented in 0.2.0) from PGN files the user provides, random play, FEN lists or transforms |
-| Engine evaluations | None | Produced locally by a user-installed engine (planned, Phase 3) |
+| Engine evaluations | None | Produced locally by a user-installed engine. Engine integration exists since 0.3.0; stored bulk evaluations arrive with experiment runs (Phase 5) |
 | MythNet checkpoints | None | Trained locally (planned, Phase 7) |
 | Test fixtures | `backend/tests/fixtures/pgn/sample_games.pgn` | Four short games written for the test suite, with fictional player names |
 

@@ -61,10 +61,16 @@ class Settings(BaseSettings):
     min_internal_free_gb: float = Field(default=2.0, ge=0.5)
     warn_internal_free_gb: float = Field(default=3.0, ge=0.5)
 
-    # Engine (Phase 3 uses these; diagnostics reports them from Phase 1)
+    # Engine. stockfish_path is offered first by `mythlab engine detect`;
+    # engine_threads and engine_hash_mb are the values of each new engine's
+    # default profile.
     stockfish_path: OptionalPath = None
     engine_threads: int = Field(default=1, ge=1, le=64)
     engine_hash_mb: int = Field(default=128, ge=16, le=4096)
+    engine_max_hash_mb: int = Field(default=1024, ge=16, le=16384)
+    engine_analyse_max_nodes: int = Field(default=2_000_000, ge=1_000, le=100_000_000)
+    engine_analyse_timeout_seconds: float = Field(default=30.0, ge=1.0, le=600.0)
+    engine_job_timeout_seconds: float = Field(default=300.0, ge=10.0, le=7200.0)
 
     # Worker
     worker_memory_ceiling_mb: int = Field(default=1500, ge=256, le=16384)

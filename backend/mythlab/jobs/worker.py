@@ -333,6 +333,7 @@ def execute_job(
 
 
 def _prepare(settings: Settings) -> sessionmaker[Session]:
+    import mythlab.engines.checks  # noqa: PLC0415 - registers the engine check handlers
     import mythlab.position_foundry.jobs  # noqa: F401, PLC0415 - registers the Foundry handlers
 
     upgrade_database(settings)

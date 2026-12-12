@@ -1,6 +1,6 @@
 # Installation and First Run
 
-This guide installs Chess MythLab 0.2.0 for local use. The application runs entirely on the local machine: a Python API on `127.0.0.1` and a browser interface.
+This guide installs Chess MythLab 0.3.0 for local use. The application runs entirely on the local machine: a Python API on `127.0.0.1` and a browser interface.
 
 ## 1. Requirements
 
@@ -11,8 +11,9 @@ This guide installs Chess MythLab 0.2.0 for local use. The application runs enti
 | uv | Recent release | Recommended for Python environments; `python -m venv` and `pip` also work |
 | Git | Any recent release | |
 | External drive | Required for the Position Foundry; other features work without it | Holds all bulk data: datasets, imports, trash |
+| A UCI chess engine | Optional; needed for engine features | Stockfish is recommended. It is GPL-3.0 software installed separately; Chess MythLab never downloads it |
 
-Stockfish and PyTorch are not needed for 0.2.0.
+PyTorch is not needed for 0.3.0. Without an engine, every feature except engine analysis and engine checks works.
 
 ## 2. Get the code
 
@@ -100,6 +101,21 @@ mythlab datasets list
 
 Commands without `--now` only queue a job; a worker must be running to process it. `--now` runs the job in the current terminal instead. PGN files can be plain `.pgn` or zstandard-compressed `.pgn.zst`, as published by the Lichess database; compressed files do not need to be unpacked first.
 
+### Engine set-up (optional)
+
+Install Stockfish, register it, then measure it on this machine:
+
+```bash
+brew install stockfish                   # or a build from stockfishchess.org, placed anywhere
+mythlab engine detect                    # lists existing engine programs; starts nothing
+mythlab engine register /opt/homebrew/bin/stockfish
+mythlab engine list                      # shows the engine ID
+mythlab engine bench ENGINE_ID --now     # speed and memory on this machine, about a minute
+mythlab engine check ENGINE_ID --now     # determinism check of the default profile
+```
+
+On an Intel Mac, Homebrew installs to `/usr/local/bin/stockfish` instead. Registration records the SHA-256 of the program and creates a `default` profile (200,000 nodes, the configured threads and hash, one line). The same steps are available on the Engines page. A program downloaded by hand may need `chmod +x` and, the first time, approval under System Settings, Privacy and Security.
+
 For interface development with hot reload, run `mythlab serve --reload` in one terminal and `npm run dev` in `frontend/` in another, then open <http://127.0.0.1:5173>. Vite forwards `/api` requests to port 8000.
 
 ## 7. Command reference
@@ -124,6 +140,15 @@ For interface development with hot reload, run `mythlab serve --reload` in one t
 | `mythlab datasets list [--all]`, `mythlab datasets show ID [--stats]` | Datasets, details, manifest and statistics |
 | `mythlab datasets export ID OUTPUT [--format fen|csv] [--limit] [--quiet-only] [--quality-min]` | Write positions to a file |
 | `mythlab datasets remove ID --yes` | Move a dataset folder to `trash/` on the data drive; nothing is deleted |
+| `mythlab engine detect` | List existing engine programs (configured path, `PATH`, usual locations); starts and downloads nothing |
+| `mythlab engine register PATH [--name]` | Register an engine program; creates its `default` profile |
+| `mythlab engine list [--all]`, `mythlab engine show ID` | Registered engines; details, options, profiles and checks as JSON |
+| `mythlab engine profile ID --name NAME [--threads] [--hash] [--nodes \| --depth \| --movetime] [--multipv] [--option NAME=VALUE]` | Create a new profile; profiles are never edited |
+| `mythlab engine bench ID [--profile] [--nodes] [--now]` | Benchmark job: speed, start-up time, memory, seconds per evaluation |
+| `mythlab engine check ID [--profile] [--repeat] [--now]` | Determinism check job |
+| `mythlab engine analyse ID FEN [--profile] [--nodes] [--multipv] [--json]` | Analyse one position, within the interactive caps |
+| `mythlab engine log ID [--lines]` | End of the engine's log |
+| `mythlab engine retire ID --yes` | Hide an engine from use; profiles and checks are kept |
 
 ## 8. Troubleshooting
 
@@ -141,6 +166,11 @@ For interface development with hot reload, run `mythlab serve --reload` in one t
 | A job is `interrupted` with "stopped responding" in its reason | The worker exited without cleanup, for example after a forced quit or sleep. Resume the job; it continues from its last saved part. |
 | A dataset is shown as unavailable | Its data directory is not connected, or a different drive is mounted at the configured path. Connect the drive that holds it. |
 | Removed datasets still use disk space | Removal only moves the folder to `trash/` inside the data directory. Delete folders there manually once they are no longer needed. |
+| "The program at ... has changed since ... was registered" | The engine was upgraded or replaced. Register the path again; it becomes a new engine, and earlier results stay tied to the old binary. Retire the old engine if it is no longer needed. |
+| "The engine is in use (...)" | Only one engine runs at a time. Wait for the named job or analysis to finish, or cancel the job. |
+| "did not respond as a UCI engine" | The path points to a program that is not a UCI chess engine, or it failed to start. Run it in a terminal and type `uci`; a UCI engine answers with `uciok`. |
+| A determinism check fails | Expected for profiles with a time limit or several threads. For a node-limited single-thread profile, keep the result and the engine log: the methodology assumes determinism, so the failure must be investigated before experiments use that profile. |
+| An analysis or check reports "time cap" | The search hit the safety cap before its node or depth limit, so the result is not reproducible. Use a smaller limit, or raise `CHESSMYTHLAB_ENGINE_ANALYSE_TIMEOUT_SECONDS` or `CHESSMYTHLAB_ENGINE_JOB_TIMEOUT_SECONDS`. |
 | Orphaned `.partial` files reported by `storage doctor` | A write was interrupted (crash or unplugged drive). The previous file, if any, is intact. Inspect the orphan and delete it manually when it is no longer needed. |
 
 ---

@@ -9,14 +9,26 @@ from mythlab.database.base import (
     session_scope,
     upgrade_database,
 )
-from mythlab.database.models import DataDirRecord, DatasetRecord, JobRecord
+from mythlab.database.models import (
+    DataDirRecord,
+    DatasetRecord,
+    EngineCheckRecord,
+    EngineProfileRecord,
+    EngineRecord,
+    JobRecord,
+    ProfileImmutableError,
+)
 from mythlab.database.registry import record_data_dir
 
 __all__ = [
     "Base",
     "DataDirRecord",
     "DatasetRecord",
+    "EngineCheckRecord",
+    "EngineProfileRecord",
+    "EngineRecord",
     "JobRecord",
+    "ProfileImmutableError",
     "make_engine",
     "make_session_factory",
     "record_data_dir",

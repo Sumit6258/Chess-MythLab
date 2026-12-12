@@ -1,6 +1,6 @@
 # Hardware Target, Storage Layout and Resource Budgets
 
-Status: Updated for version 0.2.0. Sizes marked "measured" were recorded on the dependency set of the version named in the row; sizes marked "estimate" are planning figures to be replaced by measurements in the phase that introduces them.
+Status: Updated for version 0.3.0. Sizes marked "measured" were recorded on the dependency set of the version named in the row; sizes marked "estimate" are planning figures to be replaced by measurements in the phase that introduces them.
 
 ## 1. Reference hardware
 
@@ -31,6 +31,8 @@ The primary development platform is macOS on a recent Python (3.14 at the time o
 | Playwright with one browser | 0.3 to 0.6 GB | estimate | Phase 8; one browser only |
 | SQLite metadata database | under 200 MB target | grows slowly | Bulk rows go to Parquet on the HDD |
 | Scratch directory | capped at 1 GB by default | as needed | `CHESSMYTHLAB_MAX_SCRATCH_GB` |
+| Engine logs | at most about 1.5 MB per engine | capped | 512 KB per file, two backups; next to the database |
+| Stockfish (user-installed, not part of the project) | 40 to 100 MB | measured (Debian build: 40 MB) | Installed through Homebrew or by hand; never downloaded by Chess MythLab |
 | **Total at full stack** | **about 2 to 3.5 GB** | | Fits within 7 GB with the reserves below |
 
 Rules that keep the budget:
@@ -50,7 +52,7 @@ Rules that keep the budget:
 | Operating system, desktop, browser with the app open | 3 to 4 GB | Outside the project's control; assumed |
 | FastAPI process | under 250 MB | No PyTorch import, paginated queries |
 | Worker process, excluding engine and training | under 300 MB; 264 MB peak measured while generating 119,764 positions | Streaming I/O, 50,000-row part buffer, enforced memory ceiling |
-| Stockfish | about 128 MB hash plus about 100 MB | `Hash=128`, `Threads=1` defaults |
+| Stockfish | about 128 MB hash plus about 150 MB; 277 MB peak measured for Stockfish 16 at `Hash=128` | `Hash=128`, `Threads=1` defaults; profiles capped at `CHESSMYTHLAB_ENGINE_MAX_HASH_MB` (1,024 by default) |
 | Dataset queries (Polars, inside the API process) | small; lazy scans read only the needed columns | Keyset pages of at most 200 rows, exports streamed in batches |
 | Training run, when active | 1.5 GB cap | Packed dataset, bounded batches, `num_workers=0` |
 | Vite development server | 200 to 400 MB | Development only; production serves static files from the API process |
@@ -72,7 +74,7 @@ Batch size is chosen by measurement. Training starts at a batch size of 8; a pro
 
 ### Stockfish
 - Defaults: `Threads=1`, `Hash=128`, configurable per engine profile.
-- One engine process at a time.
+- One engine process at a time, enforced across the API and the worker by a file lock (`engine.lock` next to the database).
 - Analysis is cancellable between positions and resumable from stored results.
 - Recorded per run: engine `id name`, binary SHA-256, all UCI options sent, limit type and value, and the depth, nodes and time reported for each evaluation.
 
@@ -101,7 +103,7 @@ Batch size is chosen by measurement. Training starts at a batch size of 8; a pro
 
 ## 6. Compute budget (estimates, to be measured)
 
-Phase 3 adds `mythlab engine bench`, which measures engine speed on the machine in use and replaces these planning figures.
+`mythlab engine bench` (implemented in 0.3.0) measures speed and memory on the machine in use and reports seconds per evaluation at 50,000, 200,000 and 1,000,000 nodes; its result replaces these planning figures. On the development machine (Linux, 2 cores, Debian's Stockfish 16 build) it measured 618,000 nodes per second with one thread, 0.32 s per 200,000-node evaluation and a 138 ms engine start-up. The reference Mac has not been benchmarked yet.
 
 | Work | Assumption | Estimate |
 |---|---|---|

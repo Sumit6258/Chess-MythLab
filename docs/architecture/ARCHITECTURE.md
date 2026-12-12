@@ -1,16 +1,16 @@
 # Chess MythLab: Architecture
 
-Status: Version 0.2.0 implements the foundation (storage contract, diagnostics, chess core, metadata database, board API and explorer UI) and the Position Foundry with its job system. Sections describing later modules are the agreed design and are marked as planned.
+Status: Version 0.3.0 implements the foundation (storage contract, diagnostics, chess core, metadata database, board API and explorer UI), the Position Foundry with its job system, and local engine integration. Sections describing later modules are the agreed design and are marked as planned.
 
-| Area | State in 0.2.0 |
+| Area | State in 0.3.0 |
 |---|---|
 | `mythlab.storage`, `mythlab.diagnostics`, `mythlab.provenance` | Implemented |
 | `mythlab.chess` (validation, identity, replay, PGN, features v1) | Implemented |
 | `mythlab.database` (SQLite, Alembic migrations, `data_dirs`, `datasets`, `jobs`) | Implemented |
-| `mythlab.position_foundry`, `mythlab.jobs` | Implemented |
-| FastAPI `/api/system/*`, `/api/board/*`, `/api/health`, `/api/datasets/*`, `/api/jobs/*` | Implemented |
-| Frontend shell, Specimen Board, Explorer, Position Foundry, System and About pages | Implemented |
-| Engines, compiler, simulation, evidence, MythNet, reports, retrieval | Planned |
+| `mythlab.position_foundry`, `mythlab.jobs`, `mythlab.engines` | Implemented |
+| FastAPI `/api/system/*`, `/api/board/*`, `/api/health`, `/api/datasets/*`, `/api/jobs/*`, `/api/engines/*` | Implemented |
+| Frontend shell, Specimen Board, Explorer with engine analysis, Position Foundry, Engines, System and About pages | Implemented |
+| Compiler, simulation, evidence, MythNet, reports, retrieval | Planned |
 
 This document describes how Chess MythLab is structured, the reasons for that structure, and the constraints behind each decision. Related documents:
 
@@ -113,7 +113,7 @@ The layout separates source code from bulk data, for three reasons driven by the
 2. A `storage/` module is added to the core library. Every file path for bulk data is resolved through it.
 3. Experiment templates are versioned YAML files in the repository (`backend/mythlab/compiler/templates/`), because they are source code for experiments, not data.
 
-The tree shows the intended layout. In version 0.2.0, `backend/mythlab/` contains `chess`, `database`, `diagnostics`, `jobs`, `position_foundry`, `provenance` and `storage`; folders for planned modules are added when those modules are implemented.
+The tree shows the intended layout. In version 0.3.0, `backend/mythlab/` contains `chess`, `database`, `diagnostics`, `engines`, `jobs`, `position_foundry`, `provenance` and `storage`; folders for planned modules are added when those modules are implemented.
 
 ```
 chess-mythlab/                     (internal storage)
@@ -217,6 +217,24 @@ A UCI adapter built on `chess.engine.SimpleEngine` (synchronous, which is simple
 - Lifecycle: start, health check, restart on crash, clean shutdown, always inside `try/finally` so no orphan engine processes remain.
 - If no engine is configured, engine-dependent features are disabled with setup instructions; everything else keeps working. Executables are never downloaded automatically.
 
+**Implementation notes (0.3.0).**
+
+| File | Responsibility |
+|---|---|
+| `uci.py` | `EngineSession`: start in a new process group, configure, search with a fresh `game` token so python-chess sends `ucinewgame` (Stockfish clears its hash on it), restart once after a crash or hang, confirmed shutdown |
+| `registry.py` | Registration by path, SHA-256 of the binary, re-verification before use (size and modification time first, the hash only when they differ), detection of existing programs, retirement |
+| `profiles.py` | Profile validation against the engine's reported options, the number of cores and `CHESSMYTHLAB_ENGINE_MAX_HASH_MB`; reproducibility flags |
+| `slot.py` | File lock that allows one engine process at a time across the API and the worker |
+| `checks.py`, `positions.py` | Benchmark and determinism check as `engine.bench` and `engine.determinism` jobs, on eight versioned reference positions |
+| `analysis.py` | Capped analysis for the API and the command line: one fresh engine process per request, node and time caps, notes whenever the result differs from the stored profile |
+| `logs.py` | `logs/engine-<id>.log` next to the database, rotated at 512 KB with two backups |
+
+Profiles are immutable from the moment they are created, not only once used: a SQLAlchemy `before_update` listener rejects any change except the `used_at` timestamp.
+
+Timeouts deserve a note. python-chess can time out a command itself, but after such a timeout its handling of the lost connection fails and the exit code is never recorded, so its event-loop thread waits forever. The session therefore never asks python-chess to time out a search: a watchdog timer kills the engine's process group when a search overruns its cap plus a grace period, and python-chess sees an ordinary engine termination. For the same reason the session never reaps the engine process itself; it waits for the exit code python-chess reports. The only exception is a failed handshake, after which python-chess's loop has already ended and the leftover process is collected explicitly.
+
+Engine processes cannot outlive Chess MythLab: a normal shutdown sends `quit` and confirms the exit; a crash or hang ends with SIGKILL to the engine's process group; and if the Python process itself is killed, the engine's standard input closes and the engine quits.
+
 ### 4.5 `mythlab.compiler` (Myth Compiler)
 
 Turns a hypothesis into a validated `ExperimentSpec` (Pydantic model, schema in [DATA_MODEL.md](DATA_MODEL.md)).
@@ -279,7 +297,7 @@ All routes under `/api`. JSON in and out. Interactive OpenAPI documentation is s
 | Board | `POST /board/state`, `GET /board/features?fen=`, `POST /board/pgn/import`, `POST /board/pgn/export` | 1 (implemented) |
 | Datasets | `GET /datasets`, `POST /datasets` (creates a job), `GET /datasets/{id}` (with manifest), `GET /datasets/{id}/stats`, `POST /datasets/{id}/remove` (exact name required) | 2 (implemented) |
 | Positions | `GET /datasets/{id}/positions?after=&limit=&<filters>`, `GET /datasets/{id}/positions/{position_id}`, `GET /datasets/{id}/export?format=fen|csv&limit=&<filters>` | 2 (implemented) |
-| Engines | `GET /engines`, `POST /engines` (register path), `POST /engines/{id}/analyse` (small, synchronous, capped) | 3 |
+| Engines | `GET /engines?include_retired=`, `GET /engines/candidates`, `POST /engines` (register a path), `GET /engines/{id}` (options, profiles, checks), `POST /engines/{id}/retire`, `POST /engines/{id}/profiles`, `POST /engines/{id}/checks` (queues a benchmark or determinism job), `POST /engines/{id}/analyse` (synchronous, capped), `GET /engines/{id}/log?lines=` | 3 (implemented) |
 | Jobs | `GET /jobs` (with worker status), `GET /jobs/{id}`, `POST /jobs/{id}/cancel`, `POST /jobs/{id}/resume` | 2 (implemented) |
 | Experiments | `GET/POST /experiments`, `POST /experiments/{id}/lock`, `POST /experiments/{id}/runs` | 4 |
 | Compiler | `POST /compiler/interpret` (text to proposed spec, never auto-saved) | 4 |

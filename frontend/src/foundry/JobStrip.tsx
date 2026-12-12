@@ -10,6 +10,12 @@ interface Props {
   onResume: (id: string) => void;
 }
 
+/** The dataset's name, else the label stored with the job (engine checks), else the job type. */
+export function jobLabel(job: Job, datasetName?: string): string {
+  if (datasetName) return datasetName;
+  return typeof job.payload.label === "string" ? job.payload.label : job.type;
+}
+
 const datasetOf = (job: Job): string | undefined =>
   typeof job.payload.dataset_id === "string" ? job.payload.dataset_id : undefined;
 
@@ -43,7 +49,7 @@ export function JobStrip({ data, datasetNames, onCancel, onResume }: Props) {
             <li key={job.id} className="job">
               <div className="job__head">
                 <span className={`badge badge--${job.status}`}>{job.status}</span>
-                <span className="job__name">{(id && datasetNames[id]) ?? job.type}</span>
+                <span className="job__name">{jobLabel(job, id ? datasetNames[id] : undefined)}</span>
                 {isActive(job) ? (
                   <button
                     type="button"

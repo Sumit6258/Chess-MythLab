@@ -1,6 +1,6 @@
 # Data Model
 
-Status: The position identifier scheme (section 1), the position dataset schema (section 2) and the `data_dirs`, `datasets` and `jobs` tables are implemented in version 0.2.0. The remaining tables, the evaluation shards and the experiment specification are the design for later phases; every schema change goes through an Alembic migration and this document.
+Status: The position identifier scheme (section 1), the position dataset schema (section 2) and the `data_dirs`, `datasets`, `jobs`, `engines`, `engine_profiles` and `engine_checks` tables are implemented in version 0.3.0. The remaining tables, the evaluation shards and the experiment specification are the design for later phases; every schema change goes through an Alembic migration and this document.
 
 Chess MythLab stores data in two places:
 
@@ -115,11 +115,17 @@ Part files, their sizes and hashes are recorded in the dataset's `manifest.json`
 
 ### Engines
 
-**`engines`**: `id`, `display_name`, `uci_id_name`, `uci_id_author`, `binary_path`, `binary_sha256`, `detected_options_json`, `registered_at`, `last_ok_at`
+**`engines`** (implemented): `id`, `display_name`, `uci_id_name`, `uci_id_author`, `binary_path`, `binary_sha256` (indexed), `binary_size`, `binary_mtime_ns`, `detected_options_json`, `status` (`active`, `retired`; indexed), `registered_at`, `last_ok_at`, `last_error`
 
-**`engine_profiles`**: `id`, `engine_id` (FK), `name`, `threads`, `hash_mb`, `limit_type` (`nodes`, `depth`, `time`), `limit_value`, `multipv`, `extra_options_json`, `created_at`
+An engine is one specific binary. Size and modification time allow a cheap check before every use; the SHA-256 is recomputed only when they change, and a different hash makes the engine refuse to run. Registering the same path again after an upgrade creates a new engine. Retired engines keep their profiles and checks for provenance.
 
-Profiles are immutable once used by a run. Changing a setting creates a new profile, so a run always points at exactly the configuration it used.
+**`engine_profiles`** (implemented): `id`, `engine_id` (FK, indexed), `name` (unique per engine), `threads`, `hash_mb`, `limit_type` (`nodes`, `depth`, `time`), `limit_value` (nodes, plies or milliseconds), `multipv`, `extra_options_json`, `created_at`, `used_at`
+
+Profiles are immutable from creation: a `before_update` listener rejects every change except `used_at`. A different configuration is a new profile, so a result always points at exactly the configuration that produced it. MultiPV belongs to the profile because several lines share one node budget and change the main line.
+
+**`engine_checks`** (implemented): `id`, `engine_id` (FK, indexed), `profile_id` (FK), `kind` (`bench`, `determinism`), `job_id`, `passed` (null for benchmarks), `summary`, `result_json`, `created_at`
+
+`result_json` holds the full measurement: per-position results, the UCI options sent, the reference-set version, the machine and the run fingerprint.
 
 ### Experiments
 

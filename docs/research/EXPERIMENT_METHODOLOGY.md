@@ -81,6 +81,8 @@ $$E = \frac{W + 0.5\,D}{1000}$$
 
 where W, D and L are win, draw and loss probabilities in per mille from the perspective of the side that owns the pieces under study. E lies in [0, 1] and reads as "expected points per game". Mate scores map to E = 1 or E = 0. Centipawn differences are reported as a secondary metric because players think in them.
 
+Implemented in 0.3.0: Chess MythLab turns on the engine's `UCI_ShowWDL` option when it exists and uses the engine's own win/draw/loss figures. For an engine without that option, the figures come from python-chess's model of Stockfish's win rate (at ply 30) and every result is labelled `wdl_source: model_sf`, so the two sources are never mixed silently.
+
 ### 5.2 Unit-level difference
 
 For a claim "arm A is better than arm B", unit i contributes
@@ -168,11 +170,19 @@ A run is reproducible when the following are stored, and every report shows them
 - Locked spec and its SHA-256
 - Dataset IDs, manifests and file hashes
 - Code version (Git commit or package version plus a "dirty" flag)
-- Engine identity (`id name`, binary SHA-256) and full profile
+- Engine identity (`id name`, binary SHA-256) and full profile, including MultiPV and every UCI option sent
 - Seeds for sampling, bootstrap and permutation
 - Library versions and OS
 
 `mythlab reproduce <run_id>` re-runs the analysis from stored trials (always possible) and, if the engine and datasets are available, re-runs a sample of evaluations and reports any differences.
+
+### 9.1 Engine determinism is measured, not assumed
+
+The paired design compares evaluations of two variants of a position; if the same position could score differently on two runs, that noise would enter every difference. Three choices remove the known sources of variation: a node limit instead of a time limit, one search thread, and a cleared engine state (`ucinewgame`) before every evaluation. Whether this is enough on a given machine is checked by `mythlab engine check` (implemented in 0.3.0): each of eight reference positions is searched three times in one engine process and once in a freshly started process, and the check passes only if best move and score never change. Experiments in later phases will require a passed check for their engine profile on the machine that runs them.
+
+On the development machine (Stockfish 16, 200,000 nodes, one thread) all runs were identical, including node counts and principal variations. With two threads the results differed in 7 of 8 positions. A 200 ms time limit happened to agree on an idle machine, which is why a time-limited profile never passes the check: agreement under one load says nothing about another.
+
+MultiPV is part of the profile, because several lines share one node budget and can change the main line. When MultiPV is used, lines may come from different search depths if the node limit stops an iteration part-way, so the lines are reported with their own depths and in the engine's ranking.
 
 ## 10. Template catalogue: how each starter myth would be tested
 

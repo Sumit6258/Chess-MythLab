@@ -4,11 +4,12 @@ import { useEffect, useState } from "react";
 
 import { AppShell, type Route } from "./components/AppShell";
 import { AboutPage } from "./pages/AboutPage";
+import { EnginesPage } from "./pages/EnginesPage";
 import { ExplorerPage } from "./pages/ExplorerPage";
 import { FoundryPage } from "./pages/FoundryPage";
 import { SystemPage } from "./pages/SystemPage";
 
-const ROUTES: readonly Route[] = ["explorer", "foundry", "system", "about"];
+const ROUTES: readonly Route[] = ["explorer", "foundry", "engines", "system", "about"];
 
 /** Hash routing (#/explorer) keeps the built app servable as static files with no server rewrites. */
 export function routeFromHash(hash: string): Route {
@@ -39,6 +40,7 @@ export function App() {
     <AppShell route={route}>
       {route === "explorer" ? <ExplorerPage key={initialFen ?? "start"} initialFen={initialFen} /> : null}
       {route === "foundry" ? <FoundryPage /> : null}
+      {route === "engines" ? <EnginesPage /> : null}
       {route === "system" ? <SystemPage /> : null}
       {route === "about" ? <AboutPage /> : null}
     </AppShell>

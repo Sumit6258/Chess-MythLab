@@ -516,6 +516,10 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 - declarative pa
     p.add_argument("--yes", action="store_true", help="confirm")
     p.set_defaults(func=cmd_datasets_remove)
 
+    from mythlab.cli_engine import add_engine_commands  # noqa: PLC0415
+
+    add_engine_commands(sub)
+
     p = sub.add_parser("serve", help="run the API server")
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=8000)

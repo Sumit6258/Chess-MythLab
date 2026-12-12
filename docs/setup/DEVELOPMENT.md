@@ -10,11 +10,13 @@ backend/
     chess/            validation, position identity, replay, PGN, features
     database/         SQLAlchemy models, sessions, migrations runner
     diagnostics/      hardware and environment report
+    engines/          UCI sessions, registry, profiles, engine slot, logs, checks, analysis
     jobs/             SQLite job queue, single worker, checkpoints, signals
     position_foundry/ sources, sampling, quality, Parquet writer and reader, dataset jobs
     provenance/       ownership metadata and run fingerprints
     storage/          data-directory contract, atomic writes, guards, doctor
     cli.py            `mythlab` command
+    cli_engine.py     `mythlab engine` commands
     config.py         typed settings (CHESSMYTHLAB_* variables)
   app/                FastAPI adapters: routes, schemas, dependencies
   migrations/         Alembic environment and revisions
@@ -22,8 +24,9 @@ backend/
 frontend/
   src/chessboard/     Specimen Board, move list, promotion picker, pure game logic
   src/components/     application shell, feature card
-  src/foundry/        Position Foundry components and pure form and filter logic
-  src/pages/          Explorer, Position Foundry, System, About
+  src/engines/        Engines page parts, Explorer analysis panel, pure engine helpers
+  src/foundry/        Position Foundry components, form and filter logic, shared job poller
+  src/pages/          Explorer, Position Foundry, Engines, System, About
   src/services/       typed API client
   src/styles/         design tokens and styles
 docs/                 architecture, research, design and setup documents
@@ -54,6 +57,9 @@ Test design:
 - `test_dataset_storage.py` checks the writer (deduplication, atomic parts, reopening) and compares every reader filter with an independent Polars query, along with pagination, statistics and exports.
 - `test_jobs.py` covers the queue state machine, stale jobs and the single-worker lock, and interrupts dataset generation by cancellation, graceful shutdown, the memory ceiling and a crash between a part flush and its checkpoint. In each case the resumed dataset must equal an uninterrupted reference row for row.
 - `test_worker_lifecycle.py` starts a real `mythlab serve --worker`, stops it with SIGTERM and with SIGKILL, and checks that the worker never outlives the server; it also runs six concurrent first-start migrations against one fresh database.
+- `test_engines.py` runs the engine code against `tests/fake_uci_engine.py`, a scripted UCI engine with deterministic, noisy, crashing, crash-once, hanging, silent, non-UCI and minimal modes. It covers registration and binary verification, profile validation and immutability, cleared state before each search, crash restart, the hang watchdog, the engine slot across processes, log rotation, the analysis caps, both check jobs, the command line, and that an engine exits when its parent process is killed with SIGKILL.
+- `test_api_engines.py` exercises the engine routes, including the busy (409), changed-binary (409) and crashed-engine (502) responses.
+- `test_engines_real.py` repeats key checks against a real engine: a mate in one, a determinism check, MultiPV ranking and the SIGKILL orphan test. It uses `CHESSMYTHLAB_TEST_ENGINE` if set, otherwise the usual install locations, and is skipped when no engine is found.
 - `test_api_foundry.py` exercises the dataset and job routes, including rejection of unknown filter names and the typed-name confirmation for removal.
 - `test_storage.py::TestInspect::test_not_writable` is skipped when tests run as root, because root ignores file permissions.
 

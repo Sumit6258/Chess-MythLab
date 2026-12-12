@@ -1,6 +1,6 @@
 # Design System: "The Specimen"
 
-Status: Partly implemented. The tokens, typography, application shell, Specimen Board and the Position Foundry components (status badges, progress bars, histograms) are in `frontend/src` (version 0.2.0). Evidence components are specified here for later phases. Colour contrast is to be verified against WCAG AA during the Phase 10 accessibility review.
+Status: Partly implemented. The tokens, typography, application shell, Specimen Board, the Position Foundry components (status badges, progress bars, histograms) and the engine components (evaluation bar, analysis lines) are in `frontend/src` (version 0.3.0). The evaluation bar uses the board's ivory and ink colours rather than a data palette, because it depicts White and Black. Evidence components are specified here for later phases. Colour contrast is to be verified against WCAG AA during the Phase 10 accessibility review.
 
 ## 1. Idea
 

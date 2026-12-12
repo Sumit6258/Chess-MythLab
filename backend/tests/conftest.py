@@ -9,7 +9,8 @@ touch the real external drive.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+import sys
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import chess
@@ -20,6 +21,7 @@ from app.main import create_app
 from mythlab.config import Settings
 
 FIXTURES = Path(__file__).parent / "fixtures"
+FAKE_ENGINE = Path(__file__).parent / "fake_uci_engine.py"
 
 
 def make_settings(tmp_path: Path, **overrides: object) -> Settings:
@@ -55,3 +57,21 @@ def play(moves: str, fen: str = chess.STARTING_FEN) -> chess.Board:
     for uci in moves.split():
         board.push_uci(uci)
     return board
+
+
+def write_fake_engine(folder: Path, mode: str = "normal") -> Path:
+    """An executable wrapper that runs the scripted fake engine in ``mode``."""
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"fakefish-{mode}"
+    state = folder / f"fakefish-{mode}.state"
+    path.write_text(
+        f'#!/bin/sh\nexec "{sys.executable}" "{FAKE_ENGINE}" --mode {mode} --state "{state}"\n'
+    )
+    path.chmod(0o755)
+    return path
+
+
+@pytest.fixture
+def fake_engine(tmp_path: Path) -> Callable[..., Path]:
+    """Factory: ``fake_engine("crash_once")`` returns the path of a fake engine program."""
+    return lambda mode="normal": write_fake_engine(tmp_path / "engines", mode)

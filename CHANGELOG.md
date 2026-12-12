@@ -2,6 +2,31 @@
 
 All notable changes to Chess MythLab are documented in this file. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [semantic versioning](https://semver.org/).
 
+## [0.3.0] - 2026-12-12
+
+Local engine infrastructure release (Phase 3).
+
+### Added
+
+- Engine registry: a locally installed UCI engine is registered by path. Registration starts it once to read its UCI name, author and options, records the SHA-256 of the binary, and creates a `default` profile. Nothing is ever downloaded; `mythlab engine detect` only lists existing programs in the configured path, on `PATH` and in the usual install locations.
+- Binary verification before every use. A changed binary (for example after `brew upgrade stockfish`) is refused with an explanation; registering the path again creates a new engine, so stored results stay tied to the exact binary that produced them.
+- Engine profiles: threads, hash, search limit (nodes, depth or time), MultiPV and extra UCI options, validated against the options the engine reports and against this machine (cores, a hash ceiling). Profiles are never edited; the database refuses changes. A profile is marked reproducible only with a node or depth limit and one thread.
+- Engine sessions: every search starts from a cleared engine state (`ucinewgame`), the engine runs in its own process group, hung or crashed engines are killed and restarted once, and processes are always stopped and confirmed gone. A killed parent leaves no engine behind, because the engine sees end of input and quits.
+- One engine at a time across the API and the worker, enforced by a file lock; a refused request names what holds the engine.
+- Benchmark job: speed (nodes per second), engine start-up time, peak engine memory and estimated seconds per evaluation at 50,000, 200,000 and 1,000,000 nodes, on eight fixed reference positions.
+- Determinism check job: each reference position is searched several times in one process and once in a fresh process. The check passes only when best move and score never change and the profile is reproducible in principle.
+- Capped single-position analysis with MultiPV (up to 5 lines), engine win/draw/loss figures and expected score, through the API, the command line and the Explorer.
+- Per-engine log files with every UCI line sent and received, rotated at 512 KB with two backups.
+- Command line: `mythlab engine detect|register|list|show|retire|profile|bench|check|analyse|log`.
+- API: `/api/engines` (list, candidates, register, detail, retire, profiles, checks, analyse, log).
+- Web interface: Engines page (registration with detected candidates, profiles, checks with per-position results, engine log) and an Engine analysis card in the Explorer.
+- `mythlab diagnose` lists registered engines.
+- Tests run against a scripted fake UCI engine (deterministic, noisy, crashing, hanging, silent and minimal modes), so continuous integration needs no engine. Tests against a real engine run when one is installed and are skipped otherwise.
+
+### Changed
+
+- The Foundry and Engines pages share one job poller; the job strip labels engine jobs by engine and profile, and a queued job reads "waiting for the worker".
+
 ## [0.2.0] - 2026-12-12
 
 Position Foundry release (Phase 2).
@@ -46,5 +71,6 @@ Foundation release.
 - Test suites: pytest with Hypothesis property tests and a simulated crash test; Vitest component and unit tests.
 - Continuous integration workflow, community health files and third-party notices.
 
+[0.3.0]: https://github.com/Sumit6258/chess-mythlab/releases/tag/v0.3.0
 [0.2.0]: https://github.com/Sumit6258/chess-mythlab/releases/tag/v0.2.0
 [0.1.0]: https://github.com/Sumit6258/chess-mythlab/releases/tag/v0.1.0

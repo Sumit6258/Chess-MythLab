@@ -4,25 +4,19 @@
 // filter and browse them, and export selections. Generation runs in the
 // background worker; this page only queues jobs and reports their progress.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { SpecimenBoard } from "../chessboard/SpecimenBoard";
 import { CreateDatasetForm } from "../foundry/CreateDatasetForm";
 import { FilterPanel } from "../foundry/FilterPanel";
 import { JobStrip } from "../foundry/JobStrip";
 import { StatsPanel } from "../foundry/StatsPanel";
-import { formatBytes, isActive } from "../foundry/logic";
+import { formatBytes } from "../foundry/logic";
+import { useJobs } from "../foundry/useJobs";
 import { api } from "../services/api";
-import type { Dataset, DatasetStats, JobsResponse, PositionFilters, PositionRow } from "../types/api";
+import type { Dataset, DatasetStats, PositionFilters, PositionRow } from "../types/api";
 
-const ACTIVE_POLL_MS = 2000;
-const IDLE_POLL_MS = 10000;
 const EXPORT_LIMIT = 100000;
-
-/** Identifies the set of jobs and their states; any change means datasets may have changed too. */
-export function jobsSignature(res: JobsResponse): string {
-  return res.jobs.map((j) => `${j.id}:${j.status}`).join(",");
-}
 
 function DatasetList({
   datasets,
@@ -288,11 +282,9 @@ function PositionBrowser({ dataset }: { dataset: Dataset }) {
 
 export function FoundryPage() {
   const [datasets, setDatasets] = useState<Dataset[]>([]);
-  const [jobs, setJobs] = useState<JobsResponse | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [stats, setStats] = useState<DatasetStats | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const jobSignature = useRef("");
 
   const refreshDatasets = useCallback(() => {
     api
@@ -304,35 +296,8 @@ export function FoundryPage() {
       .catch((err: unknown) => setError((err as Error).message));
   }, []);
 
-  // Poll jobs quickly while any is active, slowly otherwise. Refresh datasets
-  // whenever any job changes status: a short job can go from queued to
-  // completed between two polls, so counting active jobs would miss it.
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let stopped = false;
-    const tick = () => {
-      api
-        .jobs()
-        .then((res) => {
-          if (stopped) return;
-          setJobs(res);
-          const active = res.jobs.filter(isActive).length;
-          const signature = jobsSignature(res);
-          if (signature !== jobSignature.current) refreshDatasets();
-          jobSignature.current = signature;
-          timer = setTimeout(tick, active ? ACTIVE_POLL_MS : IDLE_POLL_MS);
-        })
-        .catch(() => {
-          if (!stopped) timer = setTimeout(tick, IDLE_POLL_MS);
-        });
-    };
-    refreshDatasets();
-    tick();
-    return () => {
-      stopped = true;
-      clearTimeout(timer);
-    };
-  }, [refreshDatasets]);
+  const [jobs, setJobs] = useJobs(refreshDatasets);
+  useEffect(() => refreshDatasets(), [refreshDatasets]);
 
   const selected = useMemo(() => datasets.find((d) => d.id === selectedId) ?? null, [datasets, selectedId]);
   const browsable = selected !== null && selected.available && selected.row_count > 0;

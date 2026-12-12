@@ -273,3 +273,115 @@ export interface JobsResponse {
   worker: { alive: boolean; pid: number | null; current_job: string | null };
   jobs: Job[];
 }
+
+// ------------------------------------------------------------------ Engines
+
+export type LimitType = "nodes" | "depth" | "time";
+export type OptionValue = string | number | boolean;
+
+export interface EngineProfile {
+  id: string;
+  engine_id: string;
+  name: string;
+  threads: number;
+  hash_mb: number;
+  limit_type: LimitType;
+  limit_value: number;
+  multipv: number;
+  extra_options: Record<string, OptionValue>;
+  sent_options: Record<string, OptionValue>;
+  reproducible: boolean;
+  reproducibility_notes: string[];
+  created_at: string | null;
+  used_at: string | null;
+}
+
+export interface EngineOption {
+  type: "check" | "spin" | "combo" | "button" | "string";
+  default: OptionValue | null;
+  min: number | null;
+  max: number | null;
+  var: string[];
+}
+
+export interface EngineCheck {
+  id: string;
+  engine_id: string;
+  profile_id: string;
+  kind: "bench" | "determinism";
+  job_id: string | null;
+  passed: boolean | null;
+  summary: string;
+  result: Record<string, unknown>;
+  created_at: string | null;
+}
+
+export interface Engine {
+  id: string;
+  display_name: string;
+  uci_id_name: string;
+  uci_id_author: string;
+  binary_path: string;
+  binary_sha256: string;
+  status: "active" | "retired";
+  registered_at: string | null;
+  last_ok_at: string | null;
+  last_error: string | null;
+  profiles: EngineProfile[];
+  options?: Record<string, EngineOption>;
+  checks?: EngineCheck[];
+}
+
+export interface EngineCandidate {
+  path: string;
+  resolved: string;
+  source: string;
+  executable: boolean;
+}
+
+export interface ProfileSpec {
+  name: string;
+  threads: number;
+  hash_mb: number;
+  limit_type: LimitType;
+  limit_value: number;
+  multipv: number;
+  extra_options?: Record<string, OptionValue>;
+}
+
+export interface AnalysisLine {
+  multipv: number;
+  score_cp: number | null;
+  score_mate: number | null;
+  white_cp: number | null;
+  white_mate: number | null;
+  wdl: [number, number, number] | null;
+  wdl_source: "engine" | "model_sf" | null;
+  expected_score: number | null;
+  depth: number | null;
+  seldepth: number | null;
+  nodes: number | null;
+  nps: number | null;
+  time_ms: number | null;
+  best_move: string | null;
+  pv_uci: string[];
+  pv_san: string[];
+}
+
+export interface AnalysisResult {
+  fen: string;
+  turn: Colour;
+  engine: { id: string; display_name: string; uci_id_name: string; binary_sha256: string };
+  profile: EngineProfile;
+  limit: { type: LimitType; value: number; cap_seconds: number };
+  multipv: number;
+  options_sent: Record<string, OptionValue>;
+  lines: AnalysisLine[];
+  wall_ms: number;
+  stopped_by: "limit" | "time_cap";
+  reproducible: boolean;
+  reproducibility_notes: string[];
+  notes: string[];
+  engine_peak_rss_mb: number;
+  restarts: number;
+}

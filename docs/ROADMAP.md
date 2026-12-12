@@ -1,6 +1,6 @@
 # Roadmap
 
-Status: Phases 0 to 2 are complete (version 0.2.0). Later phases are planned work; their scope may narrow as results come in. No release dates are committed.
+Status: Phases 0 to 3 are complete (version 0.3.0). Later phases are planned work; their scope may narrow as results come in. No release dates are committed.
 
 ## Minimum viable product: one complete experiment
 
@@ -24,7 +24,7 @@ Outside the MVP: MythNet, engine-versus-engine matches, natural-language compila
 | 0 | Research and architecture | Architecture, data model, methodology, design system | none | Complete |
 | 1 | Foundation and visual chessboard | Diagnostics, storage contract, chess core, metadata database, board API, explorer UI | none | Complete (0.1.0) |
 | 2 | Position Foundry | Streaming PGN import, filters, deduplication, Parquet datasets, job worker, position browser | data directory initialised on the external drive | Complete (0.2.0) |
-| 3 | Local engine infrastructure | UCI adapter, immutable engine profiles, benchmark, determinism check, analysis | a locally installed UCI engine | Planned |
+| 3 | Local engine infrastructure | UCI adapter, immutable engine profiles, benchmark, determinism check, analysis | a locally installed UCI engine | Complete (0.3.0) |
 | 4 | Experiment builder and Myth Compiler | Templates, specification validation, locking and versioning, history | none | Planned |
 | 5 | Simulation Arena | Paired evaluation runs with resume and cancel; colour-swapped game pairs | none | Planned |
 | 6 | Evidence Engine | Statistics, classification, sensitivity analysis, counterexamples, report view | none | Planned |
@@ -72,16 +72,31 @@ Exit criteria, as measured during development (Linux, 2 CPU cores; a synthetic P
 
 Query timings on the same dataset: first page 28 ms, deep page 8 ms, a three-condition filter 17 ms, full statistics 47 ms, export of 16,844 quiet positions as FEN 27 ms. These figures come from synthetic games on a different machine from the reference Mac; real-game throughput on the reference hardware has not been measured yet.
 
-## Phase 3: Local engine infrastructure
+## Phase 3: Local engine infrastructure (complete)
 
-1. Engine registry and detection from a configured path (no downloads)
-2. Engine profiles, immutable once used; defaults `Threads=1`, `Hash=128`
-3. `mythlab engine bench`
-4. Determinism check: same position, same node limit, cleared hash, identical score and best move across runs. If this does not hold on a machine, the methodology is adjusted and documented.
-5. Capped single-position analysis endpoint with MultiPV
-6. Engine logs, crash restart, no orphan processes
+Delivered in 0.3.0:
 
-Exit criteria: tests run against a scripted fake UCI engine so continuous integration does not need Stockfish; real-engine tests are skipped when no engine is configured.
+- `mythlab.engines`: engine registry with binary SHA-256 and re-verification before every use, detection from the configured path, `PATH` and the usual install locations (nothing is downloaded), immutable profiles validated against the engine's options and this machine, a cross-process engine slot, per-engine rotating logs
+- Engine sessions: cleared state before every search, own process group, watchdog for hung engines, one restart after a crash or hang, confirmed shutdown
+- Benchmark and determinism check as background jobs; capped analysis with MultiPV
+- Command line (`mythlab engine ...`), API routes under `/api/engines`, the Engines page and the Explorer's analysis card
+- A scripted fake UCI engine for the test suite; real-engine tests skipped when no engine is installed
+
+Exit criteria, as measured during development (Linux, 2 CPU cores, the Debian build of Stockfish 16; the reference Mac has not been measured yet):
+
+| Criterion | Result |
+|---|---|
+| Tests run against a fake engine, so CI needs no Stockfish | 40 engine tests and 6 API tests need no real engine (all engine processes in them are the fake engine); 4 real-engine tests are skipped without one |
+| Determinism: same position, same node limit, cleared hash, identical score and best move | Default profile (200,000 nodes, 1 thread): identical move, score, nodes, depth and line in all 8 reference positions, over 3 repeats plus a fresh process each |
+| Determinism is a measured property, not an assumption | With 2 threads, results differed in 7 of 8 positions. A 200 ms time limit happened to agree on an idle machine; such a profile is reported as not reproducible in general and never passes |
+| Benchmark | 618,000 nodes per second with 1 thread and Hash 128; engine start-up 138 ms; engine peak memory 277 MB; about 0.32 s per 200,000-node evaluation |
+| No orphan processes | Verified after normal shutdown, an engine crash, a hung engine, SIGKILL of the parent process, and SIGTERM to `mythlab serve --worker` during a running benchmark |
+
+Findings that shaped the implementation:
+
+- MultiPV changes the main line: with 3 lines and 300,000 nodes the best move in a test position was d4, with 1 line it was Bb5. MultiPV is therefore part of a profile.
+- When a node limit stops a MultiPV search part-way through an iteration, lines can come from different depths, so a lower-ranked line may show a higher score. The interface shows the engine's ranking and the depth of each line.
+- python-chess's own command timeouts left its event-loop thread waiting forever after a hung engine. Timeouts are therefore enforced by a watchdog that kills the engine, which python-chess handles as an ordinary termination.
 
 ## Phase 4: Experiment builder and Myth Compiler
 

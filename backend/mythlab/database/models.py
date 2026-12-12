@@ -3,16 +3,29 @@
 """ORM models.
 
 Tables: the data-directory registry (migration 0001), datasets and jobs
-(migration 0002). Later phases add engines, experiments, runs, trials and
-models, each through a new Alembic migration (see
-docs/architecture/DATA_MODEL.md).
+(migration 0002), engines, engine profiles and engine checks (migration 0003).
+Later phases add experiments, runs, trials and models, each through a new
+Alembic migration (see docs/architecture/DATA_MODEL.md).
 """
 
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Any
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    event,
+    inspect,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from mythlab.database.base import Base
@@ -92,3 +105,90 @@ class JobRecord(Base):
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class EngineRecord(Base):
+    """A registered UCI engine: one specific binary, identified by its SHA-256.
+
+    Upgrading the program (for example ``brew upgrade stockfish``) changes the
+    hash. The old record then refuses to run, and registering the path again
+    creates a new engine, so every stored result stays tied to the exact
+    binary that produced it.
+    """
+
+    __tablename__ = "engines"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    display_name: Mapped[str] = mapped_column(String(120))
+    uci_id_name: Mapped[str] = mapped_column(String(200))
+    uci_id_author: Mapped[str] = mapped_column(String(300))
+    binary_path: Mapped[str] = mapped_column(String(1000))
+    binary_sha256: Mapped[str] = mapped_column(String(64), index=True)
+    binary_size: Mapped[int] = mapped_column(BigInteger)
+    binary_mtime_ns: Mapped[int] = mapped_column(BigInteger)
+    detected_options_json: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(20), index=True)  # active | retired
+    registered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_ok_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class EngineProfileRecord(Base):
+    """An engine configuration. Never edited: a change is a new profile.
+
+    The ``before_update`` listener below enforces this in code. Only
+    ``used_at``, which records when the profile was last used, may change.
+    """
+
+    __tablename__ = "engine_profiles"
+    __table_args__ = (UniqueConstraint("engine_id", "name", name="uq_engine_profiles_engine_name"),)
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    engine_id: Mapped[str] = mapped_column(String(40), ForeignKey("engines.id"), index=True)
+    name: Mapped[str] = mapped_column(String(80))
+    threads: Mapped[int] = mapped_column(Integer)
+    hash_mb: Mapped[int] = mapped_column(Integer)
+    limit_type: Mapped[str] = mapped_column(String(10))  # nodes | depth | time
+    limit_value: Mapped[int] = mapped_column(BigInteger)  # nodes, plies or milliseconds
+    multipv: Mapped[int] = mapped_column(Integer)
+    extra_options_json: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ProfileImmutableError(RuntimeError):
+    """An engine profile was modified after creation."""
+
+
+MUTABLE_PROFILE_COLUMNS = frozenset({"used_at"})
+
+
+@event.listens_for(EngineProfileRecord, "before_update")
+def _forbid_profile_changes(_mapper: Any, _connection: Any, target: EngineProfileRecord) -> None:
+    state = inspect(target)
+    changed = [
+        attr.key
+        for attr in state.attrs
+        if attr.key not in MUTABLE_PROFILE_COLUMNS and attr.history.has_changes()
+    ]
+    if changed:
+        raise ProfileImmutableError(
+            f"Engine profiles cannot be changed (attempted: {', '.join(sorted(changed))}). "
+            "Create a new profile instead."
+        )
+
+
+class EngineCheckRecord(Base):
+    """A completed benchmark or determinism check, with its full result."""
+
+    __tablename__ = "engine_checks"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    engine_id: Mapped[str] = mapped_column(String(40), ForeignKey("engines.id"), index=True)
+    profile_id: Mapped[str] = mapped_column(String(40), ForeignKey("engine_profiles.id"))
+    kind: Mapped[str] = mapped_column(String(20))  # bench | determinism
+    job_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    passed: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    summary: Mapped[str] = mapped_column(String(300))
+    result_json: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

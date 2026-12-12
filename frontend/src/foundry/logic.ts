@@ -221,6 +221,7 @@ export function formatBytes(bytes: number): string {
 /** "12.4 MB of 40.0 MB" for byte progress, "350 of 1,000 games" otherwise. */
 export function progressLabel(job: Job): string {
   const { progress_done: done, progress_total: total, progress_unit: unit } = job;
+  if (job.status === "queued") return "waiting for the worker";
   if (unit === "bytes")
     return total ? `${formatBytes(done)} of ${formatBytes(total)} read` : `${formatBytes(done)} read`;
   const noun = unit ?? "units";
