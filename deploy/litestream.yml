@@ -1,0 +1,25 @@
+# Chess MythLab | Copyright © 2026 Sumit Suman. All rights reserved.
+#
+# Continuous replication of the SQLite database to Cloudflare R2.
+# Credentials and the endpoint come from deploy/litestream.env (not in Git):
+#   LITESTREAM_ACCESS_KEY_ID, LITESTREAM_SECRET_ACCESS_KEY  (R2 token limited to this bucket)
+#   LITESTREAM_BUCKET, LITESTREAM_ENDPOINT                  (https://<account id>.r2.cloudflarestorage.com)
+#
+# Snapshots are taken daily and kept for 30 days, which is the backup retention
+# stated in the privacy notice (CHESSMYTHLAB_BACKUP_RETENTION_DAYS). Change
+# both together.
+
+snapshot:
+  interval: 24h
+  retention: 720h
+
+dbs:
+  - path: /srv/mythlab/var/mythlab.db
+    replica:
+      type: s3
+      bucket: ${LITESTREAM_BUCKET}
+      path: mythlab.db
+      endpoint: ${LITESTREAM_ENDPOINT}
+      region: auto
+      access-key-id: ${LITESTREAM_ACCESS_KEY_ID}
+      secret-access-key: ${LITESTREAM_SECRET_ACCESS_KEY}

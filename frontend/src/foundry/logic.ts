@@ -49,8 +49,15 @@ export function wholeNumber(value: string): number | undefined {
 
 type Built = { params: Record<string, unknown>; error?: undefined } | { params?: undefined; error: string };
 
+export interface BuildOptions {
+  /** Use this uploaded file instead of a path (public server). */
+  uploadId?: string;
+  /** The public server needs the size of a PGN dataset to be known in advance. */
+  requireMaxGames?: boolean;
+}
+
 /** Convert form fields to API parameters, or explain what is wrong. The server validates again. */
-export function buildParams(form: FormState): Built {
+export function buildParams(form: FormState, options: BuildOptions = {}): Built {
   if (!form.name.trim()) return { error: "Give the dataset a name." };
   const seed = wholeNumber(form.seed) ?? 0;
   const perGame = wholeNumber(form.perGame) ?? 4;
@@ -58,8 +65,13 @@ export function buildParams(form: FormState): Built {
   if (Number.isNaN(perGame) || perGame < 1) return { error: "Positions per game must be at least 1." };
   switch (form.kind) {
     case "pgn": {
-      if (!form.path.trim()) return { error: "Enter the path of a .pgn or .pgn.zst file on this computer." };
+      if (options.uploadId === undefined && !form.path.trim()) {
+        return { error: "Enter the path of a .pgn or .pgn.zst file on this computer." };
+      }
       const maxGames = wholeNumber(form.maxGames);
+      if (options.requireMaxGames && maxGames === undefined) {
+        return { error: "Set 'max games' so the size of the dataset is known in advance." };
+      }
       const skip = wholeNumber(form.skipOpeningPlies) ?? 10;
       const gap = wholeNumber(form.minGap) ?? 4;
       if ([maxGames ?? 1, skip, gap].some((n) => Number.isNaN(n) || n < 0)) {
@@ -68,7 +80,7 @@ export function buildParams(form: FormState): Built {
       return {
         params: {
           kind: "pgn",
-          path: form.path.trim(),
+          ...(options.uploadId === undefined ? { path: form.path.trim() } : { upload_id: options.uploadId }),
           max_games: maxGames ?? null,
           skip_opening_plies: skip,
           max_per_game: perGame,

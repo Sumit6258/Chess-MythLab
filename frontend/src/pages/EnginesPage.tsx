@@ -10,6 +10,7 @@ import type { ProfileForm } from "../engines/logic";
 import { JobStrip } from "../foundry/JobStrip";
 import { useJobs } from "../foundry/useJobs";
 import { api } from "../services/api";
+import { useSession } from "../services/session";
 import type { Engine, EngineCandidate, EngineCheck, LimitType } from "../types/api";
 
 function RegisterCard({ onRegistered }: { onRegistered: (engine: Engine) => void }) {
@@ -384,7 +385,7 @@ function EngineCard({ engine, onChanged }: { engine: Engine; onChanged: () => vo
         <dt>UCI name</dt>
         <dd>{engine.uci_id_name}</dd>
         <dt>Program</dt>
-        <dd className="mono">{engine.binary_path}</dd>
+        <dd className="mono">{engine.binary_path ?? "n/a"}</dd>
         <dt>SHA-256</dt>
         <dd className="mono" title={engine.binary_sha256}>
           {shortHash(engine.binary_sha256)}…
@@ -478,7 +479,87 @@ function EngineCard({ engine, onChanged }: { engine: Engine; onChanged: () => vo
   );
 }
 
+/** Public server: the engines and profiles published for visitors, read-only. */
+function PublicEngines() {
+  const { info, signedIn } = useSession();
+  const [engines, setEngines] = useState<Engine[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    api
+      .engines(controller.signal)
+      .then(setEngines)
+      .catch((err: unknown) => {
+        if ((err as Error).name !== "AbortError") setError((err as Error).message);
+      });
+    return () => controller.abort();
+  }, []);
+  const limits = info?.limits;
+  return (
+    <div className="page page--narrow">
+      <header className="page__header">
+        <h1 className="page__title">Engines</h1>
+      </header>
+      <p className="lede">The engine installed on this server and the fixed profiles available for analysis.</p>
+      {error ? (
+        <div className="notice notice--error" role="alert">
+          <p>{error}</p>
+        </div>
+      ) : null}
+      {engines === null && !error ? <p className="muted">Loading…</p> : null}
+      {engines?.length === 0 ? (
+        <div className="card">
+          <p className="muted">No engine is available on this server at the moment.</p>
+        </div>
+      ) : null}
+      {engines?.map((engine) => (
+        <div className="card" key={engine.id}>
+          <h2 className="card__title">{engine.display_name}</h2>
+          <dl className="facts">
+            <dt>UCI name</dt>
+            <dd>{engine.uci_id_name}</dd>
+            <dt>Authors</dt>
+            <dd>{engine.uci_id_author}</dd>
+            <dt>SHA-256</dt>
+            <dd className="mono" title={engine.binary_sha256}>
+              {shortHash(engine.binary_sha256)}…
+            </dd>
+          </dl>
+          <h3 className="stats__subtitle engine-section">Profiles</h3>
+          <ul className="profiles">
+            {engine.profiles.map((p) => (
+              <li key={p.id}>
+                <span className={`badge ${p.reproducible ? "badge--available" : "badge--interrupted"}`}>
+                  {p.reproducible ? "reproducible" : "not reproducible"}
+                </span>{" "}
+                <strong>{p.name}</strong> <span className="muted small">{profileLabel(p)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      {limits ? (
+        <p className="muted small">
+          {signedIn ? "Limits for signed-in accounts" : "Limits without an account"}: {limits.analyses_per_minute} analyses per minute and{" "}
+          {limits.analyses_per_day} per day, up to {limits.analysis_max_lines} line
+          {limits.analysis_max_lines === 1 ? "" : "s"} each. Analyse positions from the{" "}
+          <a href="#/explorer">Explorer</a>.{signedIn ? "" : " Signing in raises these limits."}
+        </p>
+      ) : null}
+      <p className="muted small">
+        Stockfish is free software under the GNU General Public License version 3, installed and run as a separate
+        program by the server administrator.
+      </p>
+    </div>
+  );
+}
+
 export function EnginesPage() {
+  const { isPublic } = useSession();
+  return isPublic ? <PublicEngines /> : <LocalEngines />;
+}
+
+function LocalEngines() {
   const [engines, setEngines] = useState<Engine[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 

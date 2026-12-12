@@ -8,7 +8,14 @@ so the API stays responsive however large the input is.
 
 Nothing here deletes data. "Removing" a dataset is an explicit user action
 that moves its folder into ``trash/`` on the same drive; emptying the trash is
-left to the user.
+left to the user. In public mode the removal is also recorded in the deletion
+ledger, and the folder is deleted permanently after the grace period (see
+mythlab/access/deletion.py); local mode never deletes.
+
+Ownership and limits. Every dataset has an ``owner_id``. Local mode uses the
+local owner and no limits. Public mode passes the signed-in user's ID and an
+``OwnerLimits`` value, which bounds how many datasets, positions and bytes
+one person can create, so no single account can fill the server.
 """
 
 from __future__ import annotations
@@ -18,12 +25,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from pydantic import TypeAdapter
-from sqlalchemy import select
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from mythlab.access.principal import LOCAL_OWNER
+from mythlab.access.quotas import QuotaExceededError
 from mythlab.config import Settings
-from mythlab.database.models import DatasetRecord, JobRecord
+from mythlab.database.models import DatasetRecord, JobRecord, UploadRecord
 from mythlab.database.registry import record_data_dir
 from mythlab.jobs.queue import ACTIVE, enqueue, new_id, now
 from mythlab.position_foundry.params import (
@@ -35,7 +44,8 @@ from mythlab.position_foundry.params import (
     TransformParams,
 )
 from mythlab.position_foundry.sources import SourceError, check_source_path, count_fen_lines
-from mythlab.storage.atomic import write_text_atomic
+from mythlab.position_foundry.uploads import UploadError, upload_path
+from mythlab.storage.atomic import write_json_atomic, write_text_atomic
 from mythlab.storage.datadir import DataDirError, require_ready
 from mythlab.storage.guard import ensure_path_headroom
 
@@ -49,6 +59,44 @@ _ADAPTER: TypeAdapter[AnyParams] = TypeAdapter(GenerationParams)
 
 class DatasetError(ValueError):
     pass
+
+
+class DatasetProvenance(BaseModel):
+    """Where a dataset's input came from. Mandatory for curated public datasets.
+
+    Stored in the database and as ``provenance.json`` in the dataset folder, so
+    the record travels with the data. The PGN file's SHA-256 and the exact
+    generation parameters are recorded separately in ``manifest.json``.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    source_name: str = Field(min_length=1, max_length=200)
+    source_url: str | None = Field(default=None, max_length=500)
+    licence: str = Field(min_length=1, max_length=100)
+    source_date: str | None = Field(default=None, max_length=40)
+    retrieved_at: str | None = Field(default=None, max_length=40)
+    processing: str | None = Field(default=None, max_length=2000)
+    notes: str | None = Field(default=None, max_length=2000)
+
+
+@dataclass(frozen=True, slots=True)
+class OwnerLimits:
+    """Per-account limits applied in public mode."""
+
+    max_datasets: int
+    max_positions: int
+    storage_bytes: int
+    active_jobs: int  # running plus queued
+
+    @classmethod
+    def from_settings(cls, settings: Settings) -> OwnerLimits:
+        return cls(
+            max_datasets=settings.user_max_datasets,
+            max_positions=settings.user_max_dataset_positions,
+            storage_bytes=settings.user_storage_bytes,
+            active_jobs=settings.user_queued_jobs + 1,
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -82,8 +130,25 @@ def _estimated_rows(session: Session, params: AnyParams) -> int:
             return source.row_count if source else 0
 
 
-def _validate(session: Session, settings: Settings, params: AnyParams) -> AnyParams:
+def _validate(
+    session: Session,
+    settings: Settings,
+    params: AnyParams,
+    *,
+    owner_id: str,
+    visible: list[str] | None,
+    allow_paths: bool,
+) -> AnyParams:
     if isinstance(params, PgnParams):
+        if params.upload_id is not None:
+            if params.path is not None:
+                raise DatasetError("Give either a file path or an uploaded file, not both.")
+            return _resolve_upload(session, settings, params, owner_id)
+        if not allow_paths:
+            raise DatasetError(
+                "Server file paths are not available here. Upload a .pgn or .pgn.zst file instead."
+            )
+        assert params.path is not None
         source = Path(params.path).expanduser()
         try:
             check_source_path(source)
@@ -92,7 +157,7 @@ def _validate(session: Session, settings: Settings, params: AnyParams) -> AnyPar
         return params.model_copy(update={"path": str(source.resolve())})
     if isinstance(params, TransformParams):
         parent = session.get(DatasetRecord, params.source_dataset_id)
-        if parent is None:
+        if parent is None or (visible is not None and parent.owner_id not in visible):
             raise DatasetError(f"Source dataset {params.source_dataset_id} does not exist.")
         if parent.status != "available":
             raise DatasetError(
@@ -104,15 +169,87 @@ def _validate(session: Session, settings: Settings, params: AnyParams) -> AnyPar
     return params
 
 
+def _resolve_upload(
+    session: Session, settings: Settings, params: PgnParams, owner_id: str
+) -> PgnParams:
+    upload = session.get(UploadRecord, params.upload_id)
+    if upload is None or upload.owner_id != owner_id or upload.status != "available":
+        raise DatasetError(f"Uploaded file {params.upload_id} does not exist.")
+    try:
+        path = upload_path(settings, upload)
+    except UploadError as exc:
+        raise DatasetError(str(exc)) from None
+    if not path.is_file():
+        raise DatasetError("The uploaded file is missing on the server.")
+    return params.model_copy(update={"path": str(path.resolve())})
+
+
+def _enforce_limits(session: Session, params: AnyParams, owner_id: str, limits: OwnerLimits) -> int:
+    """Check one account's limits before anything is created. Returns the row bound."""
+    active = session.scalar(
+        select(func.count())
+        .select_from(DatasetRecord)
+        .where(DatasetRecord.owner_id == owner_id, DatasetRecord.status != "removed")
+    )
+    if int(active or 0) >= limits.max_datasets:
+        raise DatasetError(
+            f"The limit is {limits.max_datasets} datasets per account. Remove one to make room."
+        )
+    jobs = session.scalar(
+        select(func.count())
+        .select_from(JobRecord)
+        .where(JobRecord.owner_id == owner_id, JobRecord.status.in_(ACTIVE))
+    )
+    if int(jobs or 0) >= limits.active_jobs:
+        raise QuotaExceededError(
+            f"At most {limits.active_jobs} jobs per account can be queued or running.", 60
+        )
+    if isinstance(params, PgnParams) and params.max_games is None:
+        raise DatasetError("Set 'max games' so the size of the dataset is known in advance.")
+    rows = _estimated_rows(session, params)
+    if rows > limits.max_positions:
+        raise DatasetError(
+            f"This would create up to {rows:,} positions; the limit is "
+            f"{limits.max_positions:,} per dataset. Reduce the number of games or positions per game."
+        )
+    from mythlab.access.deletion import owner_storage_bytes  # noqa: PLC0415 - avoids an import cycle
+
+    used = owner_storage_bytes(session, owner_id)
+    if used + rows * BYTES_PER_POSITION > limits.storage_bytes:
+        left = max(0, limits.storage_bytes - used) // (1024 * 1024)
+        raise DatasetError(
+            f"Not enough storage quota: about {left} MB left of {limits.storage_bytes // (1024 * 1024)} MB."
+        )
+    return rows
+
+
 def create_dataset(
-    session: Session, settings: Settings, name: str, params: AnyParams
+    session: Session,
+    settings: Settings,
+    name: str,
+    params: AnyParams,
+    *,
+    owner_id: str = LOCAL_OWNER,
+    visible_owners: list[str] | None = None,
+    limits: OwnerLimits | None = None,
+    allow_paths: bool = True,
+    provenance: DatasetProvenance | None = None,
 ) -> tuple[DatasetRecord, str]:
     """Validate, reserve the folder and queue generation. Returns (dataset, job_id)."""
     status = require_ready(settings)
     assert status.path is not None and status.marker is not None
     if not name.strip():
         raise DatasetError("A dataset needs a name.")
-    params = _validate(session, settings, params)
+    params = _validate(
+        session,
+        settings,
+        params,
+        owner_id=owner_id,
+        visible=visible_owners,
+        allow_paths=allow_paths,
+    )
+    if limits is not None:
+        _enforce_limits(session, params, owner_id, limits)
     ensure_path_headroom(status.path, _estimated_rows(session, params) * BYTES_PER_POSITION)
     record_data_dir(session, status.marker, status.path)
 
@@ -122,8 +259,10 @@ def create_dataset(
     folder.mkdir(parents=True, exist_ok=False)
     if isinstance(params, FenListParams):
         write_text_atomic(folder / FEN_INPUT_NAME, params.text)
+    if provenance is not None:
+        write_json_atomic(folder / "provenance.json", provenance.model_dump(mode="json"))
 
-    job = enqueue(session, JOB_TYPE, {"dataset_id": dataset_id})
+    job = enqueue(session, JOB_TYPE, {"dataset_id": dataset_id}, owner_id=owner_id)
     dataset = DatasetRecord(
         id=dataset_id,
         name=name.strip()[:200],
@@ -139,6 +278,8 @@ def create_dataset(
         job_id=job.id,
         created_at=now(),
         updated_at=now(),
+        owner_id=owner_id,
+        provenance_json=provenance.model_dump_json() if provenance is not None else None,
     )
     session.add(dataset)
     session.flush()
@@ -173,10 +314,15 @@ def dataset_dir_or_raise(settings: Settings, dataset: DatasetRecord) -> Path:
     return found.path
 
 
-def list_datasets(session: Session, *, include_removed: bool = False) -> list[DatasetRecord]:
+def list_datasets(
+    session: Session, *, include_removed: bool = False, owners: list[str] | None = None
+) -> list[DatasetRecord]:
+    """All datasets, or only those of ``owners`` when given."""
     stmt = select(DatasetRecord).order_by(DatasetRecord.created_at.desc())
     if not include_removed:
         stmt = stmt.where(DatasetRecord.status != "removed")
+    if owners is not None:
+        stmt = stmt.where(DatasetRecord.owner_id.in_(owners))
     return list(session.scalars(stmt))
 
 
@@ -202,6 +348,10 @@ def remove_dataset(session: Session, settings: Settings, dataset_id: str) -> Pat
     folder.rename(target)  # same filesystem, so this is an atomic move, not a copy
     dataset.status = "removed"
     dataset.updated_at = now()
+    if settings.is_public:
+        from mythlab.access.deletion import schedule  # noqa: PLC0415 - avoids an import cycle
+
+        schedule(session, settings, "dataset", dataset.id, dataset.owner_id)
     return target
 
 
@@ -221,4 +371,7 @@ def dataset_to_dict(dataset: DatasetRecord, avail: Availability) -> dict[str, An
         "job_id": dataset.job_id,
         "created_at": dataset.created_at.isoformat(timespec="seconds"),
         "updated_at": dataset.updated_at.isoformat(timespec="seconds"),
+        # "local", "public" (curated) or "user"; account IDs are never shown.
+        "owner": dataset.owner_id if dataset.owner_id in {LOCAL_OWNER, "public"} else "user",
+        "provenance": json.loads(dataset.provenance_json) if dataset.provenance_json else None,
     }

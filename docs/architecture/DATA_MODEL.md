@@ -109,7 +109,7 @@ Types are SQLite affinities as SQLAlchemy will declare them. JSON columns are st
 
 **`data_dirs`**: `id` (datadir_id from marker), `path_last_seen`, `created_at`, `last_seen_at`, `layout_version`
 
-**`datasets`** (implemented): `id`, `name`, `kind` (`pgn`, `random`, `fen_list`, `transform`), `status` (`building`, `available`, `interrupted`, `cancelled`, `failed`, `removed`; indexed), `data_dir_id` (FK), `relpath`, `params_json`, `seed`, `parent_dataset_id`, `row_count`, `size_bytes`, `job_id`, `created_at`, `updated_at`
+**`datasets`** (implemented): `id`, `name`, `kind` (`pgn`, `random`, `fen_list`, `transform`), `status` (`building`, `available`, `interrupted`, `cancelled`, `failed`, `removed`; indexed), `data_dir_id` (FK), `relpath`, `params_json`, `seed`, `parent_dataset_id`, `row_count`, `size_bytes`, `job_id`, `created_at`, `updated_at`, `owner_id` (indexed; migration 0004), `provenance_json` (source name, URL, licence, period, retrieval date, processing; migration 0004)
 
 Part files, their sizes and hashes are recorded in the dataset's `manifest.json` rather than in a separate table, so the dataset folder is self-describing when copied or inspected without the database. A dataset whose data directory is not connected, or is a different drive, is reported as unavailable instead of failing.
 
@@ -126,6 +126,24 @@ Profiles are immutable from creation: a `before_update` listener rejects every c
 **`engine_checks`** (implemented): `id`, `engine_id` (FK, indexed), `profile_id` (FK), `kind` (`bench`, `determinism`), `job_id`, `passed` (null for benchmarks), `summary`, `result_json`, `created_at`
 
 `result_json` holds the full measurement: per-position results, the UCI options sent, the reference-set version, the machine and the run fingerprint.
+
+### Public mode (migration 0004)
+
+`owner_id` on `datasets` and `jobs` is `local` for everything created in local mode (existing rows are assigned to it), `public` for curated content created by the administrator on the public server, or a `users.id`. Rules: [PUBLIC_MODE.md](PUBLIC_MODE.md).
+
+**`users`**: `id`, `github_id` (unique), `login`, `status` (`active`, `pending_deletion`; indexed), `created_at`, `last_login_at`, `deletion_requested_at`
+
+**`sessions`**: `id_hash` (SHA-256 of the cookie value; the value itself is never stored), `user_id` (FK, cascade, indexed), `created_at`, `expires_at` (indexed), `last_seen_at`
+
+**`oauth_states`**: `state_hash`, `binding_hash`, `code_verifier`, `return_to`, `created_at` (indexed). One row per sign-in in progress; single use, ten minutes.
+
+**`quota_usage`**: `subject` (`user:<id>` or `ip:<salted hash>`), `metric` (`analysis`, `job_run`), `window_start` (minute or UTC day; indexed), `count`. Primary key on the first three. Rows older than three days are pruned.
+
+**`uploads`**: `id`, `owner_id` (indexed), `filename` (cleaned display name), `data_dir_id` (FK), `relpath` (`uploads/<owner>/<id>.pgn[.zst]`, generated), `size_bytes`, `sha256`, `status` (`available`, `removed`; indexed), `created_at`
+
+**`published_profiles`**: `profile_id` (FK to `engine_profiles`, primary key), `min_tier` (`anonymous`, `signed_in`), `published_at`. A separate table, so engine profiles stay immutable.
+
+**`deletion_ledger`**: `id`, `object_type` (`dataset`, `upload`, `user`), `object_id` (unique with `object_type`), `owner_id` (indexed), `requested_at`, `purge_after` (indexed), `purged_at`, `cancelled_at`. Never pruned; holds identifiers and times only. Mirrored to `system/deletion-ledger.jsonl` in the data directory.
 
 ### Experiments
 

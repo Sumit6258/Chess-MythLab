@@ -1,0 +1,63 @@
+# Chess MythLab | Copyright © 2026 Sumit Suman. All rights reserved.
+#
+# Public server stack: the API with its worker, continuous database backup,
+# and the Cloudflare Tunnel that carries traffic in. No port is published on
+# the host; Cloudflare reaches the API only through the tunnel.
+#
+# Prepare on the server (see docs/setup/DEPLOYMENT.md):
+#   /srv/mythlab/var    database, locks, logs   (owned by uid 10001)
+#   /srv/mythlab/data   data directory          (owned by uid 10001)
+#   deploy/mythlab.env, deploy/litestream.env, deploy/cloudflared.env  (secrets, not in Git)
+#
+# Image tags are pinned in deploy/.env (MYTHLAB_TAG, LITESTREAM_TAG,
+# CLOUDFLARED_TAG). Pin by digest before the first production deploy.
+
+name: chess-mythlab
+
+x-hardening: &hardening
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: ["ALL"]
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "5" }
+
+services:
+  app:
+    <<: *hardening
+    image: ${MYTHLAB_IMAGE:-ghcr.io/sumit6258/chess-mythlab-api}:${MYTHLAB_TAG:?set MYTHLAB_TAG in deploy/.env}
+    build:
+      context: ..
+      dockerfile: deploy/docker/Dockerfile
+    init: true                 # reaps engine processes if anything is ever orphaned
+    env_file: [./mythlab.env]
+    volumes:
+      - ${MYTHLAB_VAR_DIR:-/srv/mythlab/var}:/srv/mythlab/var
+      - ${MYTHLAB_DATA_DIR:-/srv/mythlab/data}:/srv/mythlab/data
+    read_only: true
+    tmpfs: ["/tmp:size=64m"]
+    expose: ["8000"]
+    mem_limit: 2500m           # API, worker, one Stockfish process, headroom
+    cpus: 1.8
+    pids_limit: 256
+    stop_grace_period: 75s     # the worker checkpoints and stops within 60 s
+
+  litestream:
+    <<: *hardening
+    image: litestream/litestream:${LITESTREAM_TAG:?set LITESTREAM_TAG in deploy/.env}
+    command: ["replicate", "-config", "/etc/litestream.yml"]
+    user: "10001:10001"
+    env_file: [./litestream.env]
+    volumes:
+      - ${MYTHLAB_VAR_DIR:-/srv/mythlab/var}:/srv/mythlab/var
+      - ./litestream.yml:/etc/litestream.yml:ro
+    depends_on: [app]
+    mem_limit: 256m
+
+  cloudflared:
+    <<: *hardening
+    image: cloudflare/cloudflared:${CLOUDFLARED_TAG:?set CLOUDFLARED_TAG in deploy/.env}
+    command: ["tunnel", "--no-autoupdate", "run"]
+    env_file: [./cloudflared.env]   # TUNNEL_TOKEN=...
+    depends_on: [app]
+    mem_limit: 256m

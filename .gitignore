@@ -5,6 +5,10 @@
 .env
 .env.*
 !.env.example
+# Server secrets and versions (only the *.example templates are tracked)
+deploy/*.env
+deploy/local-var/
+deploy/local-data/
 
 # ---------- Python ----------
 __pycache__/

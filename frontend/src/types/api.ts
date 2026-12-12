@@ -101,6 +101,7 @@ export interface ApiErrorDetail {
   problems?: FenProblem[];
   index?: number;
   move?: string;
+  retry_after?: number;
 }
 
 export interface Finding {
@@ -172,6 +173,19 @@ export interface Dataset {
   job_id: string | null;
   created_at: string;
   updated_at: string;
+  /** "local", "public" (curated, read-only for visitors) or "user" (the signed-in visitor's own). */
+  owner?: "local" | "public" | "user";
+  provenance?: DatasetProvenance | null;
+}
+
+export interface DatasetProvenance {
+  source_name: string;
+  source_url?: string | null;
+  licence: string;
+  source_date?: string | null;
+  retrieved_at?: string | null;
+  processing?: string | null;
+  notes?: string | null;
 }
 
 export interface DatasetDetail extends Dataset {
@@ -321,7 +335,8 @@ export interface Engine {
   display_name: string;
   uci_id_name: string;
   uci_id_author: string;
-  binary_path: string;
+  /** Absent on the public server, which never shows server paths. */
+  binary_path?: string;
   binary_sha256: string;
   status: "active" | "retired";
   registered_at: string | null;
@@ -384,4 +399,54 @@ export interface AnalysisResult {
   notes: string[];
   engine_peak_rss_mb: number;
   restarts: number;
+}
+
+// ------------------------------------------------------------------ public mode
+
+export interface PublicLimits {
+  requests_per_minute: number;
+  analyses_per_minute: number;
+  analyses_per_day: number;
+  analysis_max_nodes: number;
+  analysis_max_lines: number;
+  datasets: number;
+  positions_per_dataset: number;
+  storage_bytes: number;
+  upload_bytes: number;
+  queued_jobs: number;
+  job_runs_per_day: number;
+  job_max_minutes: number;
+}
+
+export interface AccountUser {
+  login: string;
+  status: "active" | "pending_deletion";
+  created_at: string;
+  deletion_requested_at: string | null;
+  permanent_deletion_at: string | null;
+}
+
+export interface SessionInfo {
+  mode: "local" | "public";
+  signed_in: boolean;
+  user: AccountUser | null;
+  sign_in_available: boolean;
+  limits: PublicLimits | null;
+  privacy: { deletion_grace_days: number; backup_retention_days: number; session_days: number } | null;
+}
+
+export interface Upload {
+  id: string;
+  filename: string;
+  size_bytes: number;
+  sha256: string;
+  status: string;
+  created_at: string;
+}
+
+export interface AccountInfo {
+  user: AccountUser;
+  limits: PublicLimits;
+  usage: { datasets: number; storage_bytes: number; analyses_today: number; job_runs_today: number };
+  uploads: Upload[];
 }

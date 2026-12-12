@@ -336,7 +336,8 @@ Dependency ranges are declared in `backend/pyproject.toml` and `frontend/package
 - No network calls at runtime except those the user explicitly triggers (for example a dataset download command, which prints the URL and asks first). No telemetry, no analytics, no fonts or scripts from CDNs; fonts are self-hosted.
 - No secrets are needed for core features. `.env` is gitignored; `.env.example` documents variables without values.
 - File uploads (PGN, documents) are size-limited, parsed in streaming mode and never executed.
-- The API binds to `127.0.0.1` by default. A public demo is a separate, read-only deployment decided in Phase 10.
+- The API binds to `127.0.0.1` by default.
+- The public site runs the same code with `CHESSMYTHLAB_MODE=public`, which adds GitHub sign-in (its only outbound calls), per-account ownership, rate limits and quotas, route gating and redaction. See [PUBLIC_MODE.md](PUBLIC_MODE.md) and [DEPLOYMENT.md](../setup/DEPLOYMENT.md).
 
 ---
 

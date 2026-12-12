@@ -19,6 +19,7 @@ import logging
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import chess
 import chess.pgn
@@ -87,7 +88,57 @@ class SourceGame:
         return self.game.headers.get("Variant", "Standard").lower() in STANDARD_VARIANTS
 
 
-def iter_source_games(source: SourceInfo) -> Iterator[SourceGame]:
+@dataclass(frozen=True, slots=True)
+class ReadLimits:
+    """Memory bounds for reading files from untrusted sources (public uploads).
+
+    A Zstandard frame can ask for a huge decompression window, and a file can
+    hold one enormous line; either would make a single game exhaust memory
+    before the worker's memory check runs. Local files are trusted and read
+    without these bounds, as before.
+    """
+
+    max_window_size: int = 2**27  # 128 MiB, enough for "zstd --long=27"
+    max_line_bytes: int = 1024 * 1024
+
+
+TRUSTED = ReadLimits(max_window_size=2**31, max_line_bytes=0)
+
+
+class _LineGuard(io.RawIOBase):
+    """Pass bytes through, refusing any line longer than ``max_line`` bytes."""
+
+    def __init__(self, inner: Any, max_line: int) -> None:
+        self._inner = inner
+        self._max = max_line
+        self._since_newline = 0
+
+    def readable(self) -> bool:
+        return True
+
+    def readinto(self, buffer: Any) -> int:
+        data = self._inner.read(len(buffer))
+        size = len(data)
+        first = data.find(b"\n")
+        if first == -1:
+            self._since_newline += size
+        else:
+            if self._since_newline + first > self._max:
+                self._fail()
+            self._since_newline = size - data.rfind(b"\n") - 1
+        if self._since_newline > self._max:
+            self._fail()
+        buffer[:size] = data
+        return size
+
+    def _fail(self) -> None:
+        raise SourceError(
+            f"The PGN file contains a line longer than {self._max // 1024} KiB, "
+            "which is not a valid game record."
+        )
+
+
+def iter_source_games(source: SourceInfo, limits: ReadLimits = TRUSTED) -> Iterator[SourceGame]:
     """Yield games one at a time with the number of file bytes consumed so far.
 
     python-chess logs every PGN error at ERROR level. During bulk import those
@@ -98,19 +149,21 @@ def iter_source_games(source: SourceInfo) -> Iterator[SourceGame]:
     previous_level = pgn_logger.level
     pgn_logger.setLevel(logging.CRITICAL)
     try:
-        yield from _iter_games(source)
+        yield from _iter_games(source, limits)
     finally:
         pgn_logger.setLevel(previous_level)
 
 
-def _iter_games(source: SourceInfo) -> Iterator[SourceGame]:
+def _iter_games(source: SourceInfo, limits: ReadLimits) -> Iterator[SourceGame]:
     with source.path.open("rb") as raw:
-        # max_window_size accepts the long-distance mode used by some archives.
-        binary = (
-            zstandard.ZstdDecompressor(max_window_size=2**31).stream_reader(raw)
+        # A large window accepts the long-distance mode used by some archives.
+        binary: Any = (
+            zstandard.ZstdDecompressor(max_window_size=limits.max_window_size).stream_reader(raw)
             if source.compressed
             else raw
         )
+        if limits.max_line_bytes:
+            binary = io.BufferedReader(_LineGuard(binary, limits.max_line_bytes))
         # errors="replace": real PGN files contain stray bytes in names and
         # comments; one bad byte must not abort a multi-gigabyte import.
         text = io.TextIOWrapper(binary, encoding="utf-8", errors="replace")

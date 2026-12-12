@@ -7,6 +7,7 @@
 import { useEffect, useState } from "react";
 
 import { api } from "../services/api";
+import { useSession } from "../services/session";
 import type { AnalysisResult, Colour, Engine } from "../types/api";
 import { formatCount, formatScore, limitLabel, whiteExpected } from "./logic";
 
@@ -33,6 +34,8 @@ function EvalBar({ white }: { white: number | null }) {
 }
 
 export function AnalysisPanel({ fen, turn, gameOver }: Props) {
+  const { isPublic, info } = useSession();
+  const maxLines = isPublic ? (info?.limits?.analysis_max_lines ?? 1) : 5;
   const [engines, setEngines] = useState<Engine[] | null>(null);
   const [engineId, setEngineId] = useState("");
   const [profileId, setProfileId] = useState("");
@@ -80,7 +83,9 @@ export function AnalysisPanel({ fen, turn, gameOver }: Props) {
 
   if (engines === null) return <p className="muted small">Loading engines…</p>;
   if (engines.length === 0) {
-    return (
+    return isPublic ? (
+      <p className="muted small">No engine is available on this server at the moment.</p>
+    ) : (
       <p className="muted small">
         No engine is registered. Install Stockfish, then register it on the <a href="#/engines">Engines</a> page.
       </p>
@@ -138,7 +143,7 @@ export function AnalysisPanel({ fen, turn, gameOver }: Props) {
           value={multipv}
           onChange={(e) => setMultipv(Number(e.target.value))}
         >
-          {[1, 2, 3, 4, 5].map((n) => (
+          {[1, 2, 3, 4, 5].filter((n) => n <= maxLines).map((n) => (
             <option key={n} value={n}>
               {n} {n === 1 ? "line" : "lines"}
             </option>

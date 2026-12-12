@@ -59,13 +59,27 @@ class _Base(BaseModel):
 
 
 class PgnParams(_Base):
+    """A PGN source: a file on the server (local mode, administrator) or an upload.
+
+    Exactly one of ``path`` and ``upload_id`` is given. For an upload the
+    service fills in the stored file's path before the job is queued, so the
+    job itself always reads ``path``; public responses never show it.
+    """
+
     kind: Literal["pgn"] = "pgn"
-    path: str = Field(min_length=1, max_length=1024)
+    path: str | None = Field(default=None, min_length=1, max_length=1024)
+    upload_id: str | None = Field(default=None, min_length=4, max_length=40)
     max_games: int | None = Field(default=None, ge=1)
     skip_opening_plies: int = Field(default=10, ge=0, le=200)
     max_per_game: int = Field(default=4, ge=1, le=50)
     min_gap_plies: int = Field(default=4, ge=1, le=100)
     seed: Seed = 0
+
+    @model_validator(mode="after")
+    def _one_source(self) -> PgnParams:
+        if self.path is None and self.upload_id is None:
+            raise ValueError("a PGN dataset needs a file path or an uploaded file")
+        return self
 
 
 class RandomParams(_Base):

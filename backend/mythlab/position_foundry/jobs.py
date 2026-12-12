@@ -53,7 +53,13 @@ from mythlab.position_foundry.service import (
     folder_size,
     stored_params,
 )
-from mythlab.position_foundry.sources import describe_source, iter_source_games, parse_fen_lines
+from mythlab.position_foundry.sources import (
+    TRUSTED,
+    ReadLimits,
+    describe_source,
+    iter_source_games,
+    parse_fen_lines,
+)
 from mythlab.position_foundry.transforms import derive_record
 from mythlab.position_foundry.writer import DatasetWriter, list_parts
 from mythlab.provenance import ownership_block, run_fingerprint
@@ -80,7 +86,11 @@ class Producer:
 # ------------------------------------------------------------------ producers
 
 
-def _pgn(params: PgnParams, stats: dict[str, Any], start: int) -> Producer:
+def _pgn(
+    params: PgnParams, stats: dict[str, Any], start: int, limits: ReadLimits = TRUSTED
+) -> Producer:
+    if params.path is None:  # the service always resolves uploads to a path
+        raise RuntimeError("The PGN source has no stored file path.")
     source = describe_source(Path(params.path))
     stats["input"] = {
         "file": source.path.name,
@@ -93,7 +103,7 @@ def _pgn(params: PgnParams, stats: dict[str, Any], start: int) -> Producer:
     )
 
     def units() -> Iterator[Unit]:
-        for item in iter_source_games(source):
+        for item in iter_source_games(source, limits):
             if params.max_games is not None and item.index >= params.max_games:
                 return
             if item.index < start:
@@ -233,7 +243,9 @@ def _producer(
 ) -> Producer:
     match params:
         case PgnParams():
-            return _pgn(params, stats, start)
+            # Uploaded files on the public server are untrusted input.
+            limits = ReadLimits() if settings.is_public and params.upload_id else TRUSTED
+            return _pgn(params, stats, start, limits)
         case RandomParams():
             return _random(params, start)
         case FenListParams():

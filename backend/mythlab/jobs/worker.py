@@ -105,6 +105,9 @@ class JobContext:
     memory_ceiling_mb: float = 1500.0
     stop: StopSignal = field(default_factory=StopSignal)
     peak_rss_mb: float = 0.0
+    # Public mode: a wall-clock limit per run for jobs owned by visitors.
+    max_seconds: float | None = None
+    _started: float = field(default_factory=time.monotonic)
     _last_beat: float = 0.0
     _cancel: bool = False
     _over_ceiling: bool = False
@@ -154,6 +157,11 @@ class JobContext:
     def stop_reason(self) -> str | None:
         if self.stop.is_set():
             return self.stop.reason or "The worker was asked to stop."
+        if self.max_seconds is not None and time.monotonic() - self._started > self.max_seconds:
+            return (
+                f"The job reached the maximum run time of {self.max_seconds / 60:.0f} minutes per run. "
+                "Progress up to the last checkpoint is kept; it can be resumed."
+            )
         if self._over_ceiling:
             return (
                 f"The worker exceeded its memory ceiling of {self.memory_ceiling_mb:.0f} MB "
@@ -293,12 +301,14 @@ def execute_job(
         job_type = job.type
         payload = json.loads(job.payload_json)
         checkpoint = json.loads(job.checkpoint_json) if job.checkpoint_json else {}
+        visitor_job = job.owner_id not in {"local", "public"}
     ctx = JobContext(
         factory=factory,
         job_id=job_id,
         checkpoint=checkpoint,
         memory_ceiling_mb=settings.worker_memory_ceiling_mb,
         stop=stop or StopSignal(),
+        max_seconds=settings.public_job_max_seconds if settings.is_public and visitor_job else None,
     )
     status, result, reason = "failed", None, None
     try:
@@ -332,6 +342,38 @@ def execute_job(
     return status
 
 
+MAINTENANCE_SECONDS = 600.0
+
+
+class Maintenance:
+    """Periodic housekeeping while the worker is idle (public mode only).
+
+    Deletes data whose grace period has ended, expired sessions and old quota
+    counters. Local mode never deletes anything, so this does nothing there.
+    """
+
+    def __init__(self) -> None:
+        self._last = 0.0
+
+    def run_if_due(self, factory: sessionmaker[Session], settings: Settings, log: Log) -> None:
+        if not settings.is_public or time.monotonic() - self._last < MAINTENANCE_SECONDS:
+            return
+        self._last = time.monotonic()
+        from mythlab.access.deletion import purge_due  # noqa: PLC0415
+        from mythlab.access.identity import purge_expired_sessions  # noqa: PLC0415
+        from mythlab.access.quotas import prune_old_usage  # noqa: PLC0415
+
+        try:
+            with session_scope(factory) as session:
+                report = purge_due(session, settings)
+                purge_expired_sessions(session)
+                prune_old_usage(session)
+            if report.purged:
+                log(f"Permanently deleted {len(report.purged)} object(s) after the grace period.")
+        except Exception as exc:  # housekeeping must never stop the worker
+            log(f"Maintenance failed and will be retried: {exc}")
+
+
 def _prepare(settings: Settings) -> sessionmaker[Session]:
     import mythlab.engines.checks  # noqa: PLC0415 - registers the engine check handlers
     import mythlab.position_foundry.jobs  # noqa: F401, PLC0415 - registers the Foundry handlers
@@ -356,6 +398,7 @@ def run_worker(
     factory = _prepare(settings)
     stop = StopSignal()
     processed = 0
+    maintenance = Maintenance()
     with single_worker_lock(settings):
         if parent_pid is not None:
             watch_parent(parent_pid, stop, log)
@@ -374,6 +417,7 @@ def run_worker(
                         if once:
                             break
                         write_worker_state(settings, None)
+                        maintenance.run_if_due(factory, settings, log)
                         stop.wait(poll_seconds)
                         continue
                     write_worker_state(settings, job_id)

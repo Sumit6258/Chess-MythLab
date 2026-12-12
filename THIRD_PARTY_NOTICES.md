@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-Chess MythLab is copyright © 2026 Sumit Suman. It uses the third-party components listed below. None of them is stored in this repository; they are installed from PyPI and npm, and the frontend build bundles the runtime frontend packages and fonts into `frontend/dist`. Versions are those verified for release 0.2.0; licence identifiers were taken from each package's published metadata.
+Chess MythLab is copyright © 2026 Sumit Suman. It uses the third-party components listed below. None of them is stored in this repository; they are installed from PyPI and npm, and the frontend build bundles the runtime frontend packages and fonts into `frontend/dist`. Versions are those pinned for the public deployment (release 0.3.1 candidate) in `backend/requirements/server.lock.txt`; licence identifiers were taken from each package's published metadata. The audit behind this list, including GPL distribution obligations, is in [docs/legal/THIRD_PARTY_AUDIT.md](docs/legal/THIRD_PARTY_AUDIT.md).
 
 ## Backend runtime (Python)
 
@@ -24,6 +24,7 @@ Chess MythLab is copyright © 2026 Sumit Suman. It uses the third-party componen
 | AnyIO | 4.16.0 | MIT |
 | h11 | 0.16.0 | MIT |
 | idna | 3.22 | BSD-3-Clause |
+| opentelemetry-api | 1.46.1 | Apache-2.0 (dependency of FastAPI; no exporter installed) |
 | MarkupSafe | 3.0.4 | BSD-3-Clause |
 | annotated-types | 0.8.0 | MIT |
 | annotated-doc | 0.0.7 | MIT |
@@ -53,8 +54,12 @@ Build and test tools (Vite, @vitejs/plugin-react, TypeScript, Vitest, jsdom, Tes
 
 | Component | Licence | Relationship |
 |---|---|---|
-| Stockfish | GPL-3.0 | Optional separate program installed by the user and run over UCI; not bundled |
-| Lichess open database | CC0 | Optional data source in later releases; not included |
+| Stockfish | GPL-3.0 | Optional separate program run over UCI. Locally it is installed by the user. On the public server it is installed in the server's private container image (Debian package 17-1) by the administrator; the image is not distributed |
+| Lichess open database | CC0 | Source of the curated public dataset; not included in the repository |
 | Syzygy tablebases | Freely downloadable | Optional, user-installed; not included |
+
+## Public server components
+
+The public server image (`deploy/docker/Dockerfile`) is built on the official `python:3.14-slim-trixie` image (Python under PSF-2.0, Debian packages under their own free licences, recorded in `/usr/share/doc/*/copyright` inside the image). Database replication (Litestream) and the Cloudflare Tunnel client (cloudflared), both Apache-2.0, run as separate containers published by their authors and are not part of the Chess MythLab image.
 
 The full licence texts are distributed with each package in its installed location (`site-packages` for Python, `node_modules` for npm).

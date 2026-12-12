@@ -2,6 +2,35 @@
 
 All notable changes to Chess MythLab are documented in this file. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+
+Public deployment (planned release 0.3.1). Implements Stages A and B of the approved deployment plan; no new research features.
+
+### Added
+
+- Deployment mode `CHESSMYTHLAB_MODE` (`local` by default, or `public`). Local mode keeps every earlier behaviour; public mode refuses to start without exact allowed origins, the frontend URL and the API URL.
+- GitHub sign-in for public mode: OAuth authorization code with PKCE, single-use state bound to the starting browser, server-side sessions whose cookie is Secure, HttpOnly and SameSite=Lax and stored only as a hash. Only the GitHub user number and login are kept. Implemented with the standard library; no new dependency.
+- Ownership: datasets and jobs carry an `owner_id`; visitors see curated content and their own, and another account's object answers 404. Curated datasets are read-only for visitors.
+- Limits: per-minute request limits, analysis limits per minute and per day, node, line and time caps per tier, per-account dataset, position, storage and upload limits, at most one running and three queued jobs per account, a run-time limit per visitor job, and round-robin job claiming across accounts. Every limit is a setting; engine limits start low.
+- PGN uploads (`POST /api/uploads`), streamed to the data directory with size, type and content checks, replacing server file paths in public mode. Uploads also work locally and move to `trash/` when removed.
+- Published engine profiles: the administrator chooses which reproducible profiles visitors may use (`mythlab engine publish`); registration, profile creation, checks, logs, diagnostics and storage status do not exist in public mode.
+- Permanent deletion in public mode after a seven-day grace period, for datasets, uploads and accounts, with a deletion ledger kept in the database and as a file in the data directory, reapplied at every start and after a restore so deleted data never returns. Account deletion signs the user out everywhere.
+- Dataset provenance (source, URL, licence, period, retrieval date, processing), required for curated public datasets and stored in `provenance.json`.
+- `GET /api/session`, `GET /api/ready`, account routes, and administrator commands: `mythlab admin bootstrap`, `mythlab engine publish|unpublish|published`, `mythlab deletions list|purge|reapply`, `mythlab users list|signout-all`, `mythlab capacity`.
+- Security headers, CORS for the configured origins only, origin and client-header checks on state-changing requests, a request-body size limit, redaction of server paths and internal errors, and no OpenAPI pages in public mode.
+- Container image (`deploy/docker/Dockerfile`) with hash-locked Python packages and Stockfish 17 from Debian, a Compose stack with Litestream and cloudflared, environment templates, and a manual Container workflow that builds and smoke-tests the image.
+- Frontend: configurable API address (`VITE_API_BASE`), sign-in and account page, privacy notice, PGN upload in the dataset form, curated badges and source details, read-only engine page and hidden administration on the public site, and Cloudflare Pages headers (`frontend/public/_headers`).
+- Root `LICENSE.md` with the existing "All rights reserved" notice, a link to the live site in the README, and a third-party licence audit (`docs/legal/THIRD_PARTY_AUDIT.md`).
+
+### Fixed
+
+- The frontend no longer treats an HTML page returned with status 200 as empty data. This is why requests to `/api/*` on the deployed site failed silently: the static host answered with its index page. The client now reports that the API is not reachable at that address.
+
+### Changed
+
+- When the public server runs `mythlab serve --worker`, the worker is restarted automatically if it exits unexpectedly.
+- Dataset creation and removal requests reject unknown fields.
+
 ## [0.3.0] - 2026-12-12
 
 Local engine infrastructure release (Phase 3).

@@ -1,0 +1,13 @@
+# Chess MythLab | Copyright © 2026 Sumit Suman. All rights reserved.
+# The API image needs only the backend source, its locked requirements and the
+# notices. Everything else (data, databases, secrets, the frontend) stays out.
+*
+!backend/app/
+!backend/mythlab/
+!backend/migrations/
+!backend/requirements/server.lock.txt
+!deploy/docker/entrypoint.sh
+!LICENSE.md
+!THIRD_PARTY_NOTICES.md
+**/__pycache__/
+**/*.pyc

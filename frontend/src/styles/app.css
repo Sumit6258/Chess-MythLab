@@ -100,6 +100,32 @@ h2 {
   font-size: 1.1rem;
 }
 
+.rail__account {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+  padding: var(--space-2);
+  border-top: 1px solid var(--graphite-600);
+  border-radius: var(--radius-control);
+  color: var(--ivory-300);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.rail__account:hover {
+  background: var(--graphite-800);
+  color: var(--ivory-100);
+}
+
+.footer__link {
+  color: var(--slate-400);
+}
+
+.footer__link:hover {
+  color: var(--ivory-100);
+}
+
 .main {
   padding: var(--space-6);
   min-width: 0;
@@ -516,6 +542,11 @@ h2 {
     display: none;
   }
 
+  .rail__account {
+    margin-top: 0;
+    border-top: 0;
+  }
+
   .main {
     padding: var(--space-3);
   }
@@ -653,6 +684,18 @@ a.button {
 
 .badge--failed {
   border-color: var(--error);
+}
+
+.badge--curated {
+  border-color: var(--teal-400);
+}
+
+.uploads {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-1);
 }
 
 .table--compact th,

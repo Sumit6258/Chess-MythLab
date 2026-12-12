@@ -94,7 +94,34 @@ Schema changes are made in `backend/mythlab/database/models.py` and captured in 
 
 ## 6. Continuous integration
 
-`.github/workflows/ci.yml` runs the backend checks (pytest, Ruff, mypy) and the frontend checks (type check, Vitest, build) on every push and pull request.
+`.github/workflows/ci.yml` runs the backend checks (pytest, Ruff, mypy) and the frontend checks (type check, Vitest, build) on every push and pull request. The backend suite includes `tests/test_public_mode.py`, which runs the application in public mode: cross-account isolation, gated routes, CORS and request checks, sign-in, limits, uploads, redaction, deletion and restore.
+
+`.github/workflows/container.yml` is started by hand from the Actions tab. It builds the public-server image and smoke-tests it (see [DEPLOYMENT.md](DEPLOYMENT.md)).
+
+## 7. Public mode during development
+
+Public mode can be run without Docker by setting, in `.env`:
+
+```
+CHESSMYTHLAB_MODE=public
+CHESSMYTHLAB_ALLOWED_ORIGINS=http://localhost:5173
+CHESSMYTHLAB_FRONTEND_URL=http://localhost:5173
+CHESSMYTHLAB_PUBLIC_API_URL=http://localhost:8000
+```
+
+Then start the API with `mythlab serve --worker`, prepare it once with `mythlab admin bootstrap` (registers `CHESSMYTHLAB_STOCKFISH_PATH` and publishes two profiles), and start the frontend with `VITE_API_BASE=http://localhost:8000 npm run dev`. Remove the lines to return to local mode; the database works in both.
+
+## 8. Locked server requirements
+
+The server image installs exactly the versions and SHA-256 hashes in `backend/requirements/server.lock.txt`. After changing dependencies in `pyproject.toml`, regenerate it and review the difference:
+
+```bash
+cd backend
+uv pip compile pyproject.toml --python-version 3.14 --python-platform x86_64-manylinux_2_28 \
+  --generate-hashes --no-header --output-file requirements/server.lock.txt
+```
+
+Every new package is added to docs/legal/THIRD_PARTY_AUDIT.md and THIRD_PARTY_NOTICES.md with its licence.
 
 ---
 

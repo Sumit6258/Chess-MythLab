@@ -2,6 +2,7 @@
 // Copyright © 2026 Sumit Suman. All rights reserved.
 import { useState } from "react";
 
+import { api } from "../services/api";
 import type { Dataset, DatasetKind } from "../types/api";
 import { type FormState, buildParams, initialForm } from "./logic";
 
@@ -27,27 +28,46 @@ const KINDS: { kind: DatasetKind; label: string; hint: string }[] = [
 interface Props {
   datasets: Dataset[];
   onSubmit: (name: string, params: Record<string, unknown>) => Promise<void>;
+  /** Public server: PGN files are uploaded instead of named by path. */
+  publicMode?: boolean;
 }
 
-export function CreateDatasetForm({ datasets, onSubmit }: Props) {
+const PUBLIC_PGN_HINT = "Upload a .pgn or .pgn.zst file and sample positions from its games.";
+
+export function CreateDatasetForm({ datasets, onSubmit, publicMode = false }: Props) {
   const [form, setForm] = useState<FormState>(initialForm);
+  const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const sources = datasets.filter((d) => d.available && d.status === "available");
   const set = (key: keyof FormState) => (e: { target: { value: string } }) =>
     setForm((f) => ({ ...f, [key]: e.target.value }));
 
+  const uploading = publicMode && form.kind === "pgn";
   const submit = async () => {
-    const built = buildParams(form);
-    if (built.error !== undefined) {
-      setError(built.error);
+    // Check every field before uploading, so a typo never costs an upload.
+    const checked = buildParams(form, uploading ? { uploadId: "pending", requireMaxGames: true } : {});
+    if (checked.error !== undefined) {
+      setError(checked.error);
+      return;
+    }
+    if (uploading && file === null) {
+      setError("Choose a .pgn or .pgn.zst file to upload.");
       return;
     }
     setError(null);
     setBusy(true);
     try {
-      await onSubmit(form.name.trim(), built.params);
+      let params = checked.params;
+      if (uploading && file !== null) {
+        const upload = await api.uploadPgn(file);
+        const built = buildParams(form, { uploadId: upload.id, requireMaxGames: true });
+        if (built.error !== undefined) throw new Error(built.error);
+        params = built.params;
+      }
+      await onSubmit(form.name.trim(), params);
       setForm((f) => ({ ...initialForm, kind: f.kind }));
+      setFile(null);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -82,13 +102,28 @@ export function CreateDatasetForm({ datasets, onSubmit }: Props) {
           </button>
         ))}
       </div>
-      <p className="muted small">{KINDS.find((k) => k.kind === form.kind)?.hint}</p>
+      <p className="muted small">{uploading ? PUBLIC_PGN_HINT : KINDS.find((k) => k.kind === form.kind)?.hint}</p>
       {field("name", "Name", { placeholder: "e.g. Club games 2026" })}
       {form.kind === "pgn" ? (
         <>
-          {field("path", "File path", { placeholder: "/Volumes/ChessData/chess-mythlab-data/imports/games.pgn.zst" })}
+          {uploading ? (
+            <div className="form-field">
+              <label className="label" htmlFor="f-file">
+                PGN file
+              </label>
+              <input
+                id="f-file"
+                className="input"
+                type="file"
+                accept=".pgn,.zst"
+                onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+              />
+            </div>
+          ) : (
+            field("path", "File path", { placeholder: "/Volumes/ChessData/chess-mythlab-data/imports/games.pgn.zst" })
+          )}
           <div className="form-grid">
-            {field("maxGames", "Max games (blank: all)", numeric)}
+            {field("maxGames", uploading ? "Max games" : "Max games (blank: all)", numeric)}
             {field("skipOpeningPlies", "Skip opening plies", numeric)}
             {field("perGame", "Positions per game", numeric)}
             {field("minGap", "Min gap (plies)", numeric)}
@@ -155,7 +190,7 @@ export function CreateDatasetForm({ datasets, onSubmit }: Props) {
         </p>
       ) : null}
       <button type="button" className="button button--primary" disabled={busy} onClick={() => void submit()}>
-        {busy ? "Queueing…" : "Create dataset"}
+        {busy ? (uploading ? "Uploading…" : "Queueing…") : "Create dataset"}
       </button>
     </div>
   );

@@ -14,7 +14,8 @@ import { StatsPanel } from "../foundry/StatsPanel";
 import { formatBytes } from "../foundry/logic";
 import { useJobs } from "../foundry/useJobs";
 import { api } from "../services/api";
-import type { Dataset, DatasetStats, PositionFilters, PositionRow } from "../types/api";
+import { useSession } from "../services/session";
+import type { Dataset, DatasetProvenance, DatasetStats, PositionFilters, PositionRow } from "../types/api";
 
 const EXPORT_LIMIT = 100000;
 
@@ -22,12 +23,14 @@ function DatasetList({
   datasets,
   selected,
   onSelect,
+  emptyText,
 }: {
   datasets: Dataset[];
   selected: string | null;
   onSelect: (id: string) => void;
+  emptyText: string;
 }) {
-  if (datasets.length === 0) return <p className="muted small">No datasets yet. Create one below.</p>;
+  if (datasets.length === 0) return <p className="muted small">{emptyText}</p>;
   return (
     <ul className="datasets">
       {datasets.map((d) => (
@@ -40,7 +43,9 @@ function DatasetList({
           >
             <span className="dataset__name">{d.name}</span>
             <span className="dataset__meta mono">
-              <span className={`badge badge--${d.status}`}>{d.status}</span> {d.kind} · {d.row_count.toLocaleString()}{" "}
+              <span className={`badge badge--${d.status}`}>{d.status}</span>{" "}
+              {d.owner === "public" ? <span className="badge badge--curated">curated</span> : null} {d.kind} ·{" "}
+              {d.row_count.toLocaleString()}{" "}
               positions
               {d.size_bytes ? ` · ${formatBytes(d.size_bytes)}` : ""}
             </span>
@@ -54,7 +59,16 @@ function DatasetList({
   );
 }
 
-function RemoveDataset({ dataset, onRemoved }: { dataset: Dataset; onRemoved: () => void }) {
+function RemoveDataset({
+  dataset,
+  onRemoved,
+  graceDays,
+}: {
+  dataset: Dataset;
+  onRemoved: () => void;
+  /** Public server: removal becomes permanent after this many days. */
+  graceDays: number | null;
+}) {
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -67,11 +81,18 @@ function RemoveDataset({ dataset, onRemoved }: { dataset: Dataset; onRemoved: ()
   }
   return (
     <div className="remove">
-      <p className="small">
-        The dataset folder moves to <span className="mono">trash/</span> inside the data directory. Nothing is deleted;
-        empty the trash folder manually to reclaim space. Type <strong className="mono">{dataset.name}</strong> to
-        confirm.
-      </p>
+      {graceDays === null ? (
+        <p className="small">
+          The dataset folder moves to <span className="mono">trash/</span> inside the data directory. Nothing is
+          deleted; empty the trash folder manually to reclaim space. Type <strong className="mono">{dataset.name}</strong>{" "}
+          to confirm.
+        </p>
+      ) : (
+        <p className="small">
+          The dataset disappears now and is deleted permanently after {graceDays} days. Type{" "}
+          <strong className="mono">{dataset.name}</strong> to confirm.
+        </p>
+      )}
       <div className="field-row">
         <label className="sr-only" htmlFor="confirm-remove">
           Dataset name
@@ -88,7 +109,7 @@ function RemoveDataset({ dataset, onRemoved }: { dataset: Dataset; onRemoved: ()
               .catch((err: unknown) => setError((err as Error).message));
           }}
         >
-          Move to trash
+          {graceDays === null ? "Move to trash" : "Remove"}
         </button>
         <button type="button" className="button button--quiet" onClick={() => setOpen(false)}>
           Keep
@@ -280,7 +301,72 @@ function PositionBrowser({ dataset }: { dataset: Dataset }) {
   );
 }
 
+function ProvenanceCard({ provenance }: { provenance: DatasetProvenance }) {
+  return (
+    <div className="card">
+      <h2 className="card__title">Source</h2>
+      <dl className="facts">
+        <dt>Source</dt>
+        <dd>
+          {provenance.source_url ? (
+            <a href={provenance.source_url} rel="noreferrer noopener" target="_blank">
+              {provenance.source_name}
+            </a>
+          ) : (
+            provenance.source_name
+          )}
+        </dd>
+        <dt>Licence</dt>
+        <dd className="mono">{provenance.licence}</dd>
+        {provenance.source_date ? (
+          <>
+            <dt>Period</dt>
+            <dd className="mono">{provenance.source_date}</dd>
+          </>
+        ) : null}
+        {provenance.retrieved_at ? (
+          <>
+            <dt>Retrieved</dt>
+            <dd className="mono">{provenance.retrieved_at}</dd>
+          </>
+        ) : null}
+        {provenance.processing ? (
+          <>
+            <dt>Processing</dt>
+            <dd>{provenance.processing}</dd>
+          </>
+        ) : null}
+        {provenance.notes ? (
+          <>
+            <dt>Notes</dt>
+            <dd>{provenance.notes}</dd>
+          </>
+        ) : null}
+      </dl>
+    </div>
+  );
+}
+
+function SignInCard() {
+  const { info } = useSession();
+  return (
+    <div className="card">
+      <h2 className="card__title">Build private datasets</h2>
+      <p className="muted small">
+        Curated datasets can be browsed and exported by anyone. Sign in with GitHub to create private datasets from
+        uploaded PGN files, FEN lists or random play.
+      </p>
+      {info?.sign_in_available ? (
+        <a className="button button--primary" href={api.signInUrl("/#/foundry")}>
+          Sign in with GitHub
+        </a>
+      ) : null}
+    </div>
+  );
+}
+
 export function FoundryPage() {
+  const session = useSession();
   const [datasets, setDatasets] = useState<Dataset[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [stats, setStats] = useState<DatasetStats | null>(null);
@@ -351,17 +437,27 @@ export function FoundryPage() {
         <div className="foundry__side">
           <div className="card">
             <h2 className="card__title">Datasets</h2>
-            <DatasetList datasets={datasets} selected={selectedId} onSelect={setSelectedId} />
+            <DatasetList
+              datasets={datasets}
+              selected={selectedId}
+              onSelect={setSelectedId}
+              emptyText={session.canCreate ? "No datasets yet. Create one below." : "No curated datasets yet."}
+            />
           </div>
-          <CreateDatasetForm
-            datasets={datasets}
-            onSubmit={async (name, params) => {
-              const res = await api.createDataset(name, params);
-              setSelectedId(res.dataset.id);
-              refreshDatasets();
-              setJobs(await api.jobs());
-            }}
-          />
+          {session.canCreate ? (
+            <CreateDatasetForm
+              datasets={datasets}
+              publicMode={session.isPublic}
+              onSubmit={async (name, params) => {
+                const res = await api.createDataset(name, params);
+                setSelectedId(res.dataset.id);
+                refreshDatasets();
+                setJobs(await api.jobs());
+              }}
+            />
+          ) : (
+            <SignInCard />
+          )}
         </div>
         <div className="foundry__main">
           {selected ? (
@@ -369,13 +465,16 @@ export function FoundryPage() {
               <div className="card">
                 <div className="card__head">
                   <h2 className="card__title">{selected.name}</h2>
-                  <RemoveDataset
-                    dataset={selected}
-                    onRemoved={() => {
-                      setSelectedId(null);
-                      refreshDatasets();
-                    }}
-                  />
+                  {!session.isPublic || selected.owner === "user" ? (
+                    <RemoveDataset
+                      dataset={selected}
+                      graceDays={session.isPublic ? (session.info?.privacy?.deletion_grace_days ?? 7) : null}
+                      onRemoved={() => {
+                        setSelectedId(null);
+                        refreshDatasets();
+                      }}
+                    />
+                  ) : null}
                 </div>
                 <p className="muted small mono">
                   {selected.id} · {selected.kind} · seed {selected.seed}
@@ -397,6 +496,7 @@ export function FoundryPage() {
                   <StatsPanel stats={stats} />
                 )}
               </div>
+              {selected.provenance ? <ProvenanceCard provenance={selected.provenance} /> : null}
               {browsable ? <PositionBrowser dataset={selected} /> : null}
             </>
           ) : (

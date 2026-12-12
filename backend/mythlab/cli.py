@@ -209,9 +209,33 @@ def _build_params(args: argparse.Namespace) -> Any:
             )
 
 
+def _provenance(args: argparse.Namespace, settings: Settings) -> Any:
+    """Source record for the dataset; required for curated datasets on a public server."""
+    from mythlab.position_foundry.service import DatasetError, DatasetProvenance  # noqa: PLC0415
+
+    given = {
+        "source_name": args.source_name,
+        "source_url": args.source_url,
+        "licence": args.licence,
+        "source_date": args.source_date,
+        "retrieved_at": args.retrieved_at,
+        "processing": args.processing,
+        "notes": args.notes,
+    }
+    if not any(given.values()):
+        if settings.is_public and args.foundry_command in {"pgn", "fen"}:
+            raise DatasetError(
+                "Curated public datasets need their source recorded: give at least "
+                "--source-name and --licence (see docs/setup/DEPLOYMENT.md)."
+            )
+        return None
+    return DatasetProvenance(**{k: v for k, v in given.items() if v is not None})
+
+
 def cmd_foundry(args: argparse.Namespace, settings: Settings) -> ExitCode:
     from pydantic import ValidationError  # noqa: PLC0415
 
+    from mythlab.access import default_owner  # noqa: PLC0415
     from mythlab.database import session_scope  # noqa: PLC0415
     from mythlab.jobs import run_job_now  # noqa: PLC0415
     from mythlab.position_foundry.service import DatasetError, create_dataset  # noqa: PLC0415
@@ -219,8 +243,16 @@ def cmd_foundry(args: argparse.Namespace, settings: Settings) -> ExitCode:
 
     try:
         params = _build_params(args)
+        provenance = _provenance(args, settings)
         with session_scope(_session_factory(settings)) as session:
-            dataset, job_id = create_dataset(session, settings, args.name, params)
+            dataset, job_id = create_dataset(
+                session,
+                settings,
+                args.name,
+                params,
+                owner_id=default_owner(settings.is_public),
+                provenance=provenance,
+            )
             dataset_id = dataset.id
     except (ValidationError, DatasetError, DataDirError, InsufficientSpaceError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -359,13 +391,18 @@ def cmd_datasets_remove(args: argparse.Namespace, settings: Settings) -> ExitCod
     except DatasetError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
+    if settings.is_public:
+        print(
+            f"Moved to {target}. Public mode deletes it permanently after "
+            f"{settings.deletion_grace_days} days."
+        )
+        return 0
     print(f"Moved to {target}. Delete it from the trash folder when it is no longer needed.")
     return 0
 
 
-def cmd_serve(args: argparse.Namespace, _settings: Settings) -> ExitCode:
+def cmd_serve(args: argparse.Namespace, settings: Settings) -> ExitCode:
     import signal  # noqa: PLC0415
-    import subprocess  # noqa: PLC0415
 
     import uvicorn  # noqa: PLC0415
 
@@ -378,21 +415,90 @@ def cmd_serve(args: argparse.Namespace, _settings: Settings) -> ExitCode:
     # handler turns the re-raised signal into a normal exit instead.
     signal.signal(signal.SIGTERM, stop_on_sigterm)
 
-    worker = None
-    if args.worker:
+    command = [sys.executable, "-m", "mythlab.cli", "worker", "--parent-pid", str(os.getpid())]
+    supervisor = _WorkerSupervisor(command, restart=settings.is_public) if args.worker else None
+    if supervisor is not None:
         # A separate process: generation is CPU-bound and must never block the API.
-        command = [sys.executable, "-m", "mythlab.cli", "worker", "--parent-pid", str(os.getpid())]
-        worker = subprocess.Popen(command)  # noqa: S603 - own interpreter and module, no user input
+        supervisor.start()
+    # Public mode: one API process (the request rate limiter lives in memory),
+    # no Server header, and no X-Forwarded-* trust; the client address comes
+    # from CF-Connecting-IP when CHESSMYTHLAB_TRUST_CLOUDFLARE_IP_HEADER is set.
+    extra: dict[str, Any] = (
+        {"server_header": False, "proxy_headers": False, "workers": 1} if settings.is_public else {}
+    )
     try:
-        uvicorn.run("app.main:app", host=args.host, port=args.port, reload=args.reload)
+        uvicorn.run("app.main:app", host=args.host, port=args.port, reload=args.reload, **extra)
     finally:
-        if worker is not None and worker.poll() is None:
-            worker.send_signal(signal.SIGTERM)  # graceful: checkpoint, mark interrupted, exit
-            try:
-                worker.wait(timeout=60)
-            except subprocess.TimeoutExpired:
-                worker.kill()
+        if supervisor is not None:
+            supervisor.stop()
     return 0
+
+
+class _WorkerSupervisor:
+    """Runs the worker beside the API and, on a public server, restarts it if it dies.
+
+    Local mode starts the worker once, as before. A public server has nobody
+    watching it, so an unexpected worker exit is restarted with a growing delay
+    (up to one minute). Stopping is graceful: SIGTERM lets the worker checkpoint
+    and mark its job interrupted, and it is killed only after 60 seconds.
+    """
+
+    def __init__(self, command: list[str], *, restart: bool) -> None:
+        import threading  # noqa: PLC0415
+
+        self._command = command
+        self._restart = restart
+        self._stopping = threading.Event()
+        self._lock = threading.Lock()
+        self._process: Any = None
+
+    def _spawn(self) -> None:
+        import subprocess  # noqa: PLC0415
+
+        with self._lock:
+            if not self._stopping.is_set():
+                self._process = subprocess.Popen(self._command)  # noqa: S603 - own interpreter and module
+
+    def start(self) -> None:
+        import threading  # noqa: PLC0415
+
+        self._spawn()
+        if self._restart:
+            threading.Thread(
+                target=self._watch, name="mythlab-worker-supervisor", daemon=True
+            ).start()
+
+    def _watch(self) -> None:
+        import time  # noqa: PLC0415
+
+        delay = 1.0
+        while not self._stopping.is_set():
+            process = self._process
+            started = time.monotonic()
+            code = process.wait() if process is not None else None
+            if self._stopping.is_set():
+                return
+            if time.monotonic() - started > 600:
+                delay = 1.0  # it ran fine for a while: treat this as a fresh failure
+            print(f"Worker exited with code {code}; restarting in {delay:.0f} s.", file=sys.stderr)
+            if self._stopping.wait(delay):
+                return
+            delay = min(delay * 2, 60.0)
+            self._spawn()
+
+    def stop(self) -> None:
+        import signal  # noqa: PLC0415
+        import subprocess  # noqa: PLC0415
+
+        with self._lock:
+            self._stopping.set()
+            process = self._process
+        if process is not None and process.poll() is None:
+            process.send_signal(signal.SIGTERM)  # graceful: checkpoint, mark interrupted, exit
+            try:
+                process.wait(timeout=60)
+            except subprocess.TimeoutExpired:
+                process.kill()
 
 
 # ------------------------------------------------------------------ parser
@@ -459,6 +565,14 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 - declarative pa
         p.add_argument(
             "--now", action="store_true", help="run the job in this process instead of the worker"
         )
+        source = p.add_argument_group("provenance (required for curated public datasets)")
+        source.add_argument("--source-name", default=None, help="e.g. 'Lichess open database'")
+        source.add_argument("--source-url", default=None)
+        source.add_argument("--licence", default=None, help="SPDX identifier, e.g. CC0-1.0")
+        source.add_argument("--source-date", default=None, help="period covered, e.g. 2026-11")
+        source.add_argument("--retrieved-at", default=None, help="download date, e.g. 2026-12-14")
+        source.add_argument("--processing", default=None, help="what was done to the source")
+        source.add_argument("--notes", default=None)
         if name == "pgn":
             p.add_argument("path")
             p.add_argument("--max-games", type=int, default=None)
@@ -516,9 +630,11 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 - declarative pa
     p.add_argument("--yes", action="store_true", help="confirm")
     p.set_defaults(func=cmd_datasets_remove)
 
+    from mythlab.cli_admin import add_admin_commands  # noqa: PLC0415
     from mythlab.cli_engine import add_engine_commands  # noqa: PLC0415
 
     add_engine_commands(sub)
+    add_admin_commands(sub)
 
     p = sub.add_parser("serve", help="run the API server")
     p.add_argument("--host", default="127.0.0.1")

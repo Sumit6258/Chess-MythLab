@@ -317,3 +317,7 @@ def add_engine_commands(sub: Any) -> None:  # noqa: PLR0915 - declarative parser
     p.add_argument("engine_id")
     p.add_argument("--lines", type=int, default=50)
     p.set_defaults(func=cmd_log)
+
+    from mythlab.cli_admin import add_publish_commands  # noqa: PLC0415
+
+    add_publish_commands(engine)

@@ -1,0 +1,59 @@
+// Chess MythLab
+// Copyright © 2026 Sumit Suman. All rights reserved.
+// Privacy notice for the public server. The retention periods shown come from
+// the server's own configuration, so the notice always matches what it does.
+
+import { useSession } from "../services/session";
+
+export function PrivacyPage() {
+  const { info } = useSession();
+  const grace = info?.privacy?.deletion_grace_days ?? 7;
+  const backups = info?.privacy?.backup_retention_days ?? 30;
+  const sessionDays = info?.privacy?.session_days ?? 14;
+  return (
+    <div className="page page--narrow">
+      <h1 className="page__title">Privacy</h1>
+      <p className="lede">What Chess MythLab stores, why, and for how long.</p>
+      <div className="card prose">
+        <h2 className="card__title">Without an account</h2>
+        <p>
+          Chess MythLab adds no tracking and no third-party analytics. To enforce fair-use limits, the server counts
+          requests per network address. Addresses are stored only as salted one-way hashes, and the counters are
+          discarded after a few days. Cloudflare, which delivers the site and carries its traffic, processes network
+          addresses as part of doing so.
+        </p>
+        <h2 className="card__title">With a GitHub account</h2>
+        <p>
+          Signing in stores the GitHub user number and login name, and the time of signing in. No email address, no
+          GitHub access token and no other profile data is kept. Sign-in sets one cookie, which holds a random session
+          identifier, is sent only to the Chess MythLab API and expires after {sessionDays} days without use.
+        </p>
+        <p>
+          Content created while signed in (datasets, uploaded PGN files, job history) is private to that account. Curated public
+          datasets are visible to everyone.
+        </p>
+        <h2 className="card__title">Deletion</h2>
+        <p>
+          Removing a dataset or an uploaded file, or deleting an account, hides it immediately. It is then deleted
+          permanently from the live service after {grace} days. Deleting an account signs it out everywhere at once;
+          signing in again within those {grace} days allows cancelling.
+        </p>
+        <p>
+          For disaster recovery the server keeps backups, encrypted at rest, for up to {backups} days. Deleted data can remain in
+          a backup until that backup expires, so it is gone from all copies at most {grace + backups} days after the
+          request. Every deletion is recorded in a deletion ledger, which is applied again whenever a backup is
+          restored, so deleted data is never brought back into service.
+        </p>
+        <h2 className="card__title">Engine analyses</h2>
+        <p>
+          Positions submitted for analysis are sent to the server, analysed and returned. They are not stored, except in short
+          technical logs used to diagnose engine failures.
+        </p>
+        <p className="muted small">
+          Chess MythLab is operated by Sumit Suman. Questions about personal data: use the contact details in the project's
+          SECURITY.md or SUPPORT.md on GitHub.
+        </p>
+      </div>
+    </div>
+  );
+}

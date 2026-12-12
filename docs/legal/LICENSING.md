@@ -16,21 +16,23 @@ Chess MythLab depends on third-party software that is installed separately throu
 
 | Component | Licence | How Chess MythLab uses it |
 |---|---|---|
-| python-chess (`chess` on PyPI) | GPL-3.0-or-later | Imported as a library by the backend; installed by the user from PyPI, not distributed in this repository |
-| Stockfish (optional) | GPL-3.0 | A separate program, installed by the user and run as a subprocess over the UCI protocol; never bundled |
+| python-chess (`chess` on PyPI) | GPL-3.0-or-later | Imported as a library by the backend; installed from PyPI, not distributed in this repository |
+| Stockfish (optional) | GPL-3.0 | A separate program run as a subprocess over the UCI protocol; installed by the user locally, and by the administrator in the public server's private image |
 
 Consequences for this project:
 
 - The repository contains only Chess MythLab's own source code. It does not include or redistribute python-chess or Stockfish.
-- Any future binary or container distribution that bundles python-chess would have to comply with the GPL for the combined work. No such distribution exists.
+- The public server runs from a container image that contains python-chess and Stockfish. It is built for the owner's own server and kept in a private registry; it is not distributed to anyone. Publishing it would require compliance with the GPL for the combined work, so it stays private.
 - Communication with Stockfish happens through standard input and output with a separate process.
 - Running the application as a network service is not distribution under GPL-3.0; neither component uses the AGPL.
+
+The full audit of third-party components, with versions and obligations, is in [THIRD_PARTY_AUDIT.md](THIRD_PARTY_AUDIT.md).
 
 ### Data
 
 | Source | Licence | State |
 |---|---|---|
-| Lichess open database (games, evaluations, puzzles) | CC0 | Not included; optional downloads in later phases |
+| Lichess open database (games, evaluations, puzzles) | CC0 | Not included in the repository; the curated dataset on the public server is built from it, with its source recorded |
 | Syzygy endgame tablebases | Freely downloadable | Not included; optional, user-installed |
 
 No datasets or model checkpoints are distributed with this repository. See [DATA_AND_MODELS.md](../research/DATA_AND_MODELS.md).

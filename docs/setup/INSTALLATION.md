@@ -76,6 +76,8 @@ npm run build                     # writes frontend/dist
 
 To keep the npm cache on the external drive: `npm config set cache /path/on/external/drive/caches/npm`.
 
+The local build talks to the API on its own origin. A build for a separately hosted API, such as the public site, sets `VITE_API_BASE` to the API's origin at build time (see [DEPLOYMENT.md](DEPLOYMENT.md)).
+
 ## 6. Run
 
 From `backend/` with the virtual environment active:

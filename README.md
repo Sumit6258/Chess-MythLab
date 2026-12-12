@@ -4,6 +4,8 @@
 
 **Don't just believe chess principles. Test them.**
 
+**Live site:** [https://chess.sumitsuman.com](https://chess.sumitsuman.com)
+
 Chess MythLab is a computational laboratory for chess. Its goal is to turn widely repeated chess wisdom, such as "the bishop pair is better than two knights" or "a knight on the rim is dim", into controlled, reproducible experiments, and to report what the evidence supports, what it contradicts and what it cannot yet decide, always together with the conditions under which it was measured.
 
 It is not a playing site, a trainer or an engine wrapper. Chess engines are optional external instruments; the experiment design, statistics and machine-learning components are developed as part of the project.
@@ -119,7 +121,7 @@ The backend suite includes rules tests for edge cases, Hypothesis property tests
 - **Traceable numbers.** Every result will be linked to a locked specification, dataset manifests, engine identity, seeds and code version.
 - **Engine evaluations are not proof.** Findings will be labelled by evidence level (engine belief, engine play, tablebase result, human game outcomes), and these levels are never pooled.
 - **No universal verdicts.** Classifications state the conditions tested: supported, contradicted, no meaningful difference, inconclusive, or insufficient samples.
-- **Local by design.** No external AI services, no telemetry and no runtime network calls; models are trained and run on the local machine.
+- **Local by design.** No external AI services and no telemetry; models are trained and run on the local machine. A local installation makes no runtime network calls. The public site at chess.sumitsuman.com runs the same code in public mode, which adds GitHub sign-in (the only outbound call it makes), per-account isolation and usage limits.
 - **Modest hardware.** The reference target is 8 GB of RAM, CPU only, limited internal storage and an external drive for bulk data.
 
 ## Documentation
@@ -135,7 +137,8 @@ The backend suite includes rules tests for edge cases, Hypothesis property tests
 | [Roadmap](docs/ROADMAP.md) | Milestones and phase plan |
 | [Design system](docs/design/DESIGN_SYSTEM.md) and [wireframes](docs/design/WIREFRAMES.md) | Visual identity and layouts |
 | [Installation](docs/setup/INSTALLATION.md) and [development](docs/setup/DEVELOPMENT.md) | Set-up, commands, tests, conventions |
-| [Licensing](docs/legal/LICENSING.md) | Copyright status and third-party licences |
+| [Public mode](docs/architecture/PUBLIC_MODE.md) and [deployment](docs/setup/DEPLOYMENT.md) | How the public site works and how it is deployed, backed up and restored |
+| [Licensing](docs/legal/LICENSING.md) and [third-party audit](docs/legal/THIRD_PARTY_AUDIT.md) | Copyright status, third-party licences and distribution obligations |
 
 ## Contributing, support and security
 
@@ -147,7 +150,7 @@ Citation metadata is provided in [CITATION.cff](CITATION.cff).
 
 ## Licence
 
-Copyright © 2026 Sumit Suman. All rights reserved. The repository is published for reading and evaluation; no licence to reuse, modify or redistribute the code is granted. Third-party components remain under their own licences; see [docs/legal/LICENSING.md](docs/legal/LICENSING.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Copyright © 2026 Sumit Suman. All rights reserved. The repository is published for reading and evaluation; no licence to reuse, modify or redistribute the code is granted. See [LICENSE.md](LICENSE.md). Third-party components remain under their own licences; see [docs/legal/LICENSING.md](docs/legal/LICENSING.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Author
 

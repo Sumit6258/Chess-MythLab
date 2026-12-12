@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { ApiError, api } from "../services/api";
+import { useSession } from "../services/session";
 import type { Diagnostics } from "../types/api";
 
 export function formatBytes(value: number | null | undefined): string {
@@ -15,6 +16,18 @@ export function formatBytes(value: number | null | undefined): string {
 }
 
 export function SystemPage() {
+  const { isPublic } = useSession();
+  return isPublic ? (
+    <div className="page page--narrow">
+      <h1 className="page__title">System</h1>
+      <p className="muted">Machine diagnostics are available only in a local installation.</p>
+    </div>
+  ) : (
+    <LocalSystem />
+  );
+}
+
+function LocalSystem() {
   const [report, setReport] = useState<Diagnostics | null>(null);
   const [error, setError] = useState<string | null>(null);
 

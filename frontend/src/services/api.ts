@@ -1,9 +1,16 @@
 // Chess MythLab
 // Copyright © 2026 Sumit Suman. All rights reserved.
-// Thin typed client for the local API. All chess rules live on the server.
+// Thin typed client for the Chess MythLab API. All chess rules live on the server.
+//
+// Where the API lives: in local use the frontend and API share an origin (or
+// the Vite dev proxy), so paths stay relative. A deployed frontend is built
+// with VITE_API_BASE set to the API's own origin, for example
+// https://api.chess.sumitsuman.com, and every request goes there with
+// credentials so the sign-in cookie is sent.
 
 import type {
   About,
+  AccountInfo,
   ApiErrorDetail,
   BoardStateResponse,
   Dataset,
@@ -21,7 +28,17 @@ import type {
   PositionFilters,
   PositionPage,
   ProfileSpec,
+  SessionInfo,
+  Upload,
 } from "../types/api";
+
+/** The API origin baked in at build time; empty means "same origin as the page". */
+export const API_BASE: string = (import.meta.env.VITE_API_BASE ?? "").replace(/\/+$/, "");
+
+/** Absolute URL for an API path, for links the browser opens itself (downloads, sign-in). */
+export function apiUrl(path: string): string {
+  return `${API_BASE}${path}`;
+}
 
 /** Build a query string, dropping unset and false values. */
 export function toQuery(params: Record<string, string | number | boolean | undefined | null>): string {
@@ -65,23 +82,64 @@ export function toErrorDetail(body: unknown): ApiErrorDetail {
   return { message: "Unexpected response from the server." };
 }
 
-async function request<T>(path: string, init?: RequestInit, signal?: AbortSignal): Promise<T> {
-  let response: Response;
-  try {
-    response = await fetch(path, {
-      ...init,
-      signal,
-      headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
-    });
-  } catch (error) {
-    if ((error as Error).name === "AbortError") throw error;
-    throw new ApiError(0, {
-      type: "network_error",
-      message: "Cannot reach the Chess MythLab API. Start it with 'mythlab serve'.",
+const UNREACHABLE = API_BASE
+  ? "Cannot reach the Chess MythLab server. Check the connection and try again shortly."
+  : "Cannot reach the Chess MythLab API. Start it with 'mythlab serve'.";
+
+/**
+ * Parse a response body as JSON, refusing anything else.
+ *
+ * A static host that does not know a path often answers with its index.html
+ * and status 200. Treating that page as data used to fail silently (empty
+ * pages, no error); now it is a clear error instead.
+ */
+async function readJson(response: Response): Promise<unknown> {
+  if (response.status === 204) return null;
+  const type = response.headers.get("content-type") ?? "";
+  const text = await response.text();
+  if (type.includes("text/html") || /^\s*</.test(text)) {
+    throw new ApiError(response.status, {
+      type: "not_api",
+      message: "The API address returned a web page instead of data. The API is not reachable at this address.",
     });
   }
-  const body: unknown = await response.json().catch(() => null);
-  if (!response.ok) throw new ApiError(response.status, toErrorDetail(body));
+  if (!text) return null;
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    throw new ApiError(response.status, { type: "bad_response", message: "The server returned an unreadable answer." });
+  }
+}
+
+async function request<T>(path: string, init?: RequestInit, signal?: AbortSignal): Promise<T> {
+  const method = (init?.method ?? "GET").toUpperCase();
+  const headers: Record<string, string> = { ...((init?.headers as Record<string, string> | undefined) ?? {}) };
+  if (init?.body !== undefined && !("Content-Type" in headers)) headers["Content-Type"] = "application/json";
+  // Marks requests made by this application; the public API refuses
+  // state-changing requests without it (cross-site request protection).
+  if (method !== "GET") headers["X-MythLab-Client"] = "web";
+  let response: Response;
+  try {
+    response = await fetch(apiUrl(path), { ...init, method, signal, headers, credentials: "include" });
+  } catch (error) {
+    if ((error as Error).name === "AbortError") throw error;
+    throw new ApiError(0, { type: "network_error", message: UNREACHABLE });
+  }
+  let body: unknown;
+  try {
+    body = await readJson(response);
+  } catch (error) {
+    if (!response.ok && error instanceof ApiError && error.detail.type === "bad_response") {
+      throw new ApiError(response.status, { message: `Request failed with status ${response.status}.` });
+    }
+    throw error;
+  }
+  if (!response.ok) {
+    const detail = toErrorDetail(body);
+    const retry = response.headers.get("retry-after");
+    if (response.status === 429 && retry && detail.retry_after === undefined) detail.retry_after = Number(retry);
+    throw new ApiError(response.status, detail);
+  }
   return body as T;
 }
 
@@ -143,7 +201,7 @@ export const api = {
     return request<PositionPage>(`${ds(id)}/positions?${toQuery({ ...filters, after, limit })}`, undefined, signal);
   },
   exportUrl(id: string, filters: PositionFilters, format: "fen" | "csv", limit: number) {
-    return `${ds(id)}/export?${toQuery({ ...filters, format, limit })}`;
+    return apiUrl(`${ds(id)}/export?${toQuery({ ...filters, format, limit })}`);
   },
   jobs(signal?: AbortSignal) {
     return request<JobsResponse>("/api/jobs", undefined, signal);
@@ -183,5 +241,40 @@ export const api = {
   },
   resumeJob(id: string) {
     return request<Job>(`/api/jobs/${encodeURIComponent(id)}/resume`, { method: "POST" });
+  },
+  session(signal?: AbortSignal) {
+    return request<SessionInfo>("/api/session", undefined, signal);
+  },
+  /** Where the browser goes to sign in; the API redirects back to `returnTo` afterwards. */
+  signInUrl(returnTo: string) {
+    return apiUrl(`/api/auth/github/start?${new URLSearchParams({ return_to: returnTo }).toString()}`);
+  },
+  signOut() {
+    return request<null>("/api/auth/logout", { method: "POST" });
+  },
+  account(signal?: AbortSignal) {
+    return request<AccountInfo>("/api/account", undefined, signal);
+  },
+  deleteAccount(confirmLogin: string) {
+    return request<{ status: string; permanent_deletion_at: string }>("/api/account/delete", {
+      method: "POST",
+      body: JSON.stringify({ confirm_login: confirmLogin }),
+    });
+  },
+  cancelAccountDeletion() {
+    return request<{ user: SessionInfo["user"] }>("/api/account/cancel-deletion", { method: "POST" });
+  },
+  uploads(signal?: AbortSignal) {
+    return request<Upload[]>("/api/uploads", undefined, signal);
+  },
+  uploadPgn(file: File) {
+    return request<Upload>(`/api/uploads?${new URLSearchParams({ filename: file.name }).toString()}`, {
+      method: "POST",
+      body: file,
+      headers: { "Content-Type": "application/octet-stream" },
+    });
+  },
+  removeUpload(id: string) {
+    return request<{ removed: string }>(`/api/uploads/${encodeURIComponent(id)}/remove`, { method: "POST" });
   },
 };

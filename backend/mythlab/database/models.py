@@ -3,9 +3,15 @@
 """ORM models.
 
 Tables: the data-directory registry (migration 0001), datasets and jobs
-(migration 0002), engines, engine profiles and engine checks (migration 0003).
-Later phases add experiments, runs, trials and models, each through a new
-Alembic migration (see docs/architecture/DATA_MODEL.md).
+(migration 0002), engines, engine profiles and engine checks (migration 0003),
+and identity, ownership, quotas, uploads, published profiles and the deletion
+ledger used by public mode (migration 0004). Later phases add experiments,
+runs, trials and models, each through a new Alembic migration (see
+docs/architecture/DATA_MODEL.md).
+
+Ownership: ``owner_id`` on user-owned rows is ``"local"`` for everything made
+in local mode, ``"public"`` for curated content made by the administrator in
+public mode, or a ``users.id`` value for content made by a signed-in user.
 """
 
 from __future__ import annotations
@@ -74,6 +80,10 @@ class DatasetRecord(Base):
     job_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    owner_id: Mapped[str] = mapped_column(String(40), index=True, default="local")
+    # Where the input came from (name, URL, licence, date, processing notes).
+    # Required for curated public datasets; optional locally.
+    provenance_json: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class JobRecord(Base):
@@ -105,6 +115,7 @@ class JobRecord(Base):
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    owner_id: Mapped[str] = mapped_column(String(40), index=True, default="local")
 
 
 class EngineRecord(Base):
@@ -192,3 +203,113 @@ class EngineCheckRecord(Base):
     summary: Mapped[str] = mapped_column(String(300))
     result_json: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+# ---------------------------------------------------------------- public mode (0004)
+
+
+class UserRecord(Base):
+    """A person signed in with GitHub. Only what sign-in needs is stored."""
+
+    __tablename__ = "users"
+    __table_args__ = (UniqueConstraint("github_id", name="uq_users_github_id"),)
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    github_id: Mapped[int] = mapped_column(BigInteger)
+    login: Mapped[str] = mapped_column(String(100))
+    status: Mapped[str] = mapped_column(String(20), index=True)  # active | pending_deletion
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_login_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    deletion_requested_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class SessionRecord(Base):
+    """A sign-in session. Only the SHA-256 of the cookie value is stored."""
+
+    __tablename__ = "sessions"
+
+    id_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[str] = mapped_column(
+        String(40), ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class OAuthStateRecord(Base):
+    """A pending sign-in: single use, short-lived, bound to the starting browser."""
+
+    __tablename__ = "oauth_states"
+
+    state_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    binding_hash: Mapped[str] = mapped_column(String(64))
+    code_verifier: Mapped[str] = mapped_column(String(128))
+    return_to: Mapped[str] = mapped_column(String(300))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
+class QuotaUsageRecord(Base):
+    """A counter for one subject, metric and time window (minute or UTC day)."""
+
+    __tablename__ = "quota_usage"
+
+    subject: Mapped[str] = mapped_column(String(80), primary_key=True)
+    metric: Mapped[str] = mapped_column(String(40), primary_key=True)
+    window_start: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), primary_key=True, index=True
+    )
+    count: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class UploadRecord(Base):
+    """A PGN file uploaded by a user, stored under the data directory."""
+
+    __tablename__ = "uploads"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    owner_id: Mapped[str] = mapped_column(String(40), index=True)
+    filename: Mapped[str] = mapped_column(String(200))
+    data_dir_id: Mapped[str] = mapped_column(String(40), ForeignKey("data_dirs.id"))
+    relpath: Mapped[str] = mapped_column(String(300))
+    size_bytes: Mapped[int] = mapped_column(BigInteger)
+    sha256: Mapped[str] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(20), index=True)  # available | removed
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class PublishedProfileRecord(Base):
+    """An engine profile the administrator made available to public visitors.
+
+    Kept in its own table so that engine profiles themselves stay immutable.
+    """
+
+    __tablename__ = "published_profiles"
+
+    profile_id: Mapped[str] = mapped_column(
+        String(40), ForeignKey("engine_profiles.id"), primary_key=True
+    )
+    min_tier: Mapped[str] = mapped_column(String(20))  # anonymous | signed_in
+    published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class DeletionLedgerRecord(Base):
+    """One permanent-deletion request. Entries are never removed.
+
+    The ledger holds identifiers and times only, no content. It is what keeps
+    deleted data deleted after a backup is restored: see mythlab/access/deletion.py.
+    """
+
+    __tablename__ = "deletion_ledger"
+    __table_args__ = (UniqueConstraint("object_type", "object_id", name="uq_deletion_object"),)
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    object_type: Mapped[str] = mapped_column(String(20))  # dataset | upload | user
+    object_id: Mapped[str] = mapped_column(String(40))
+    owner_id: Mapped[str] = mapped_column(String(40), index=True)
+    requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    purge_after: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    purged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

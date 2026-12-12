@@ -1,0 +1,55 @@
+# Chess MythLab | Copyright © 2026 Sumit Suman. All rights reserved.
+#
+# Builds the public-server image and runs it once against throwaway folders:
+# migrations, engine registration, readiness and one real analysis. Nothing is
+# pushed: publishing to the private registry is added with the deploy workflow
+# (Stage C), after the owner approves it. Run by hand from the Actions tab.
+name: Container
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    name: Build and smoke-test the API image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: docker build -f deploy/docker/Dockerfile -t chess-mythlab-api:ci .
+      - name: Start
+        run: |
+          mkdir -p srv/var srv/data
+          sudo chown -R 10001:10001 srv
+          docker run --rm -v "$PWD/srv/data:/srv/mythlab/data" -v "$PWD/srv/var:/srv/mythlab/var" \
+            -e CHESSMYTHLAB_ALLOWED_ORIGINS=http://localhost:5173 \
+            -e CHESSMYTHLAB_FRONTEND_URL=http://localhost:5173 \
+            -e CHESSMYTHLAB_PUBLIC_API_URL=http://localhost:8000 \
+            chess-mythlab-api:ci storage init --allow-same-device
+          docker run -d --name api -p 127.0.0.1:8000:8000 --read-only --tmpfs /tmp \
+            -v "$PWD/srv/data:/srv/mythlab/data" -v "$PWD/srv/var:/srv/mythlab/var" \
+            -e CHESSMYTHLAB_ALLOWED_ORIGINS=http://localhost:5173 \
+            -e CHESSMYTHLAB_FRONTEND_URL=http://localhost:5173 \
+            -e CHESSMYTHLAB_PUBLIC_API_URL=http://localhost:8000 \
+            chess-mythlab-api:ci
+      - name: Check readiness and analysis
+        run: |
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:8000/api/ready && break
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:8000/api/ready
+          read -r ENGINE PROFILE < <(curl -fsS http://127.0.0.1:8000/api/engines | \
+            python3 -c "import json,sys; e=json.load(sys.stdin)[0]; print(e['id'], e['profiles'][0]['id'])")
+          curl -fsS -X POST "http://127.0.0.1:8000/api/engines/$ENGINE/analyse" \
+            -H "Origin: http://localhost:5173" -H "X-MythLab-Client: web" -H "Content-Type: application/json" \
+            -d "{\"fen\":\"8/5pk1/6p1/3R4/5P2/6PK/r7/8 b - - 0 45\",\"profile_id\":\"$PROFILE\"}"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/api/system/diagnostics)" = 404
+      - name: Stop gracefully
+        if: always()
+        run: |
+          docker logs api || true
+          docker stop --time 75 api || true

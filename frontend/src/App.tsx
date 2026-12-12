@@ -4,12 +4,15 @@ import { useEffect, useState } from "react";
 
 import { AppShell, type Route } from "./components/AppShell";
 import { AboutPage } from "./pages/AboutPage";
+import { AccountPage } from "./pages/AccountPage";
 import { EnginesPage } from "./pages/EnginesPage";
 import { ExplorerPage } from "./pages/ExplorerPage";
 import { FoundryPage } from "./pages/FoundryPage";
+import { PrivacyPage } from "./pages/PrivacyPage";
 import { SystemPage } from "./pages/SystemPage";
+import { SessionProvider } from "./services/session";
 
-const ROUTES: readonly Route[] = ["explorer", "foundry", "engines", "system", "about"];
+const ROUTES: readonly Route[] = ["explorer", "foundry", "engines", "system", "about", "account", "privacy"];
 
 /** Hash routing (#/explorer) keeps the built app servable as static files with no server rewrites. */
 export function routeFromHash(hash: string): Route {
@@ -25,6 +28,13 @@ export function fenFromHash(hash: string): string | null {
   return fen?.trim() ? fen.trim() : null;
 }
 
+/** The outcome code the API adds after sign-in, e.g. #/account?signin=failed. */
+export function noticeFromHash(hash: string): string | null {
+  const query = hash.split("?")[1];
+  if (!query) return null;
+  return new URLSearchParams(query).get("signin");
+}
+
 export function App() {
   const [hash, setHash] = useState(() => window.location.hash);
 
@@ -37,12 +47,16 @@ export function App() {
   const route = routeFromHash(hash);
   const initialFen = fenFromHash(hash);
   return (
-    <AppShell route={route}>
-      {route === "explorer" ? <ExplorerPage key={initialFen ?? "start"} initialFen={initialFen} /> : null}
-      {route === "foundry" ? <FoundryPage /> : null}
-      {route === "engines" ? <EnginesPage /> : null}
-      {route === "system" ? <SystemPage /> : null}
-      {route === "about" ? <AboutPage /> : null}
-    </AppShell>
+    <SessionProvider>
+      <AppShell route={route}>
+        {route === "explorer" ? <ExplorerPage key={initialFen ?? "start"} initialFen={initialFen} /> : null}
+        {route === "foundry" ? <FoundryPage /> : null}
+        {route === "engines" ? <EnginesPage /> : null}
+        {route === "system" ? <SystemPage /> : null}
+        {route === "about" ? <AboutPage /> : null}
+        {route === "account" ? <AccountPage notice={noticeFromHash(hash)} /> : null}
+        {route === "privacy" ? <PrivacyPage /> : null}
+      </AppShell>
+    </SessionProvider>
   );
 }

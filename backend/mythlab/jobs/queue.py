@@ -18,6 +18,11 @@ recorded in ``status_reason``.
 Claiming is a conditional UPDATE (``WHERE status = 'queued'``) with a row-count
 check, so two workers could never take the same job even if the single-worker
 lock were bypassed.
+
+Fairness: when jobs from several owners are waiting, the owner whose last job
+started longest ago goes first (round robin); one owner's jobs keep their
+order. With a single owner, as in local mode, this is plain first come, first
+served.
 """
 
 from __future__ import annotations
@@ -28,7 +33,7 @@ import time
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Session
 
@@ -63,7 +68,9 @@ def aware(value: datetime | None) -> datetime | None:
     return value if value.tzinfo else value.replace(tzinfo=UTC)
 
 
-def enqueue(session: Session, job_type: str, payload: dict[str, Any]) -> JobRecord:
+def enqueue(
+    session: Session, job_type: str, payload: dict[str, Any], *, owner_id: str = "local"
+) -> JobRecord:
     job = JobRecord(
         id=new_id("job"),
         type=job_type,
@@ -73,6 +80,7 @@ def enqueue(session: Session, job_type: str, payload: dict[str, Any]) -> JobReco
         cancel_requested=False,
         attempt=0,
         created_at=now(),
+        owner_id=owner_id,
     )
     session.add(job)
     session.flush()
@@ -83,10 +91,13 @@ def get_job(session: Session, job_id: str) -> JobRecord | None:
     return session.get(JobRecord, job_id)
 
 
-def list_jobs(session: Session, limit: int = 50) -> list[JobRecord]:
-    return list(
-        session.scalars(select(JobRecord).order_by(JobRecord.created_at.desc()).limit(limit))
-    )
+def list_jobs(
+    session: Session, limit: int = 50, *, owners: list[str] | None = None
+) -> list[JobRecord]:
+    stmt = select(JobRecord).order_by(JobRecord.created_at.desc()).limit(limit)
+    if owners is not None:
+        stmt = stmt.where(JobRecord.owner_id.in_(owners))
+    return list(session.scalars(stmt))
 
 
 def request_cancel(session: Session, job_id: str) -> JobRecord:
@@ -117,11 +128,41 @@ def request_resume(session: Session, job_id: str) -> JobRecord:
     return job
 
 
+def _fair_order(session: Session) -> list[str]:
+    queued = session.execute(
+        select(JobRecord.id, JobRecord.owner_id)
+        .where(JobRecord.status == "queued")
+        .order_by(JobRecord.created_at)
+    ).all()
+    owners = {owner for _, owner in queued}
+    if len(owners) <= 1:
+        return [job_id for job_id, _ in queued]
+    last_start = {
+        owner: aware(started)
+        for owner, started in session.execute(
+            select(JobRecord.owner_id, func.max(JobRecord.started_at))
+            .where(JobRecord.owner_id.in_(owners))
+            .group_by(JobRecord.owner_id)
+        ).all()
+    }
+    floor = datetime.min.replace(tzinfo=UTC)
+    ranked = sorted(
+        enumerate(queued), key=lambda item: (last_start.get(item[1][1]) or floor, item[0])
+    )
+    return [job_id for _, (job_id, _) in ranked]
+
+
 def claim(session: Session, job_id: str | None = None) -> JobRecord | None:
-    """Claim a specific queued job, or the oldest one. Commits on success."""
-    stmt = select(JobRecord.id).where(JobRecord.status == "queued")
-    stmt = stmt.where(JobRecord.id == job_id) if job_id else stmt.order_by(JobRecord.created_at)
-    for candidate in session.scalars(stmt).all():
+    """Claim a specific queued job, or the next one in fair order. Commits on success."""
+    if job_id:
+        candidates = list(
+            session.scalars(
+                select(JobRecord.id).where(JobRecord.status == "queued", JobRecord.id == job_id)
+            )
+        )
+    else:
+        candidates = _fair_order(session)
+    for candidate in candidates:
         result = session.execute(
             update(JobRecord)
             .where(JobRecord.id == candidate, JobRecord.status == "queued")
