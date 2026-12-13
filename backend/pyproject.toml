@@ -31,6 +31,7 @@ dependencies = [
     "psutil>=7.2,<8",
     "polars>=2.2,<3",              # Parquet datasets and lazy queries
     "zstandard>=0.26,<1",          # streaming .pgn.zst input
+    "pyyaml>=6.0.3,<7",            # experiment templates and the compiler vocabulary
 ]
 
 [project.optional-dependencies]
@@ -41,6 +42,7 @@ dev = [
     "ruff>=0.17",
     "mypy>=2.4",
     "types-psutil>=7.2",
+    "types-pyyaml>=6.0",
 ]
 
 [project.scripts]

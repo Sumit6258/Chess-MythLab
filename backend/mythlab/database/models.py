@@ -9,6 +9,9 @@ ledger used by public mode (migration 0004). Later phases add experiments,
 runs, trials and models, each through a new Alembic migration (see
 docs/architecture/DATA_MODEL.md).
 
+The worker's liveness row (migration 0005) lets any process, in any
+container, tell whether the background worker is running.
+
 Ownership: ``owner_id`` on user-owned rows is ``"local"`` for everything made
 in local mode, ``"public"`` for curated content made by the administrator in
 public mode, or a ``users.id`` value for content made by a signed-in user.
@@ -313,3 +316,102 @@ class DeletionLedgerRecord(Base):
     purge_after: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     purged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class WorkerHeartbeatRecord(Base):
+    """Liveness of the single background worker (migration 0005)."""
+
+    __tablename__ = "worker_heartbeats"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    hostname: Mapped[str] = mapped_column(String(255), default="")
+    pid: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    current_job_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    stopped: Mapped[bool] = mapped_column(Boolean, default=False)
+    version: Mapped[str] = mapped_column(String(40), default="")
+
+
+# ---------------------------------------------------------------- experiments (0006)
+
+
+class ExperimentLockedError(RuntimeError):
+    """A locked experiment, or its stored positions, were about to be changed."""
+
+
+class ExperimentRecord(Base):
+    """One version of an experiment. Drafts are editable; locked versions are frozen.
+
+    ``id`` is ``<hypothesis_id>.v<version>``, for example ``MYTH-0001.v2``.
+    Changing a locked experiment means a new version with ``parent_version_id``.
+    """
+
+    __tablename__ = "experiments"
+    __table_args__ = (UniqueConstraint("hypothesis_id", "version", name="uq_experiment_version"),)
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    hypothesis_id: Mapped[str] = mapped_column(String(20), index=True)
+    version: Mapped[int] = mapped_column(Integer)
+    owner_id: Mapped[str] = mapped_column(String(40), index=True)
+    title: Mapped[str] = mapped_column(String(200))
+    template_id: Mapped[str] = mapped_column(String(80))
+    template_version: Mapped[int] = mapped_column(Integer)
+    question_text: Mapped[str] = mapped_column(Text, default="")
+    spec_json: Mapped[str] = mapped_column(Text)
+    spec_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    status: Mapped[str] = mapped_column(String(20), index=True)  # draft | locked
+    unit_count: Mapped[int] = mapped_column(Integer, default=0)
+    lock_report_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    parent_version_id: Mapped[str | None] = mapped_column(
+        String(40), ForeignKey("experiments.id"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    locked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ExperimentPositionRecord(Base):
+    """The exact positions of a locked experiment: every unit and every arm.
+
+    A copy, so the experiment stays inspectable and verifiable even when the
+    data directory is disconnected. Rows are written once, at lock time.
+    """
+
+    __tablename__ = "experiment_positions"
+    __table_args__ = (
+        UniqueConstraint("experiment_id", "pair_id", "arm", name="uq_experiment_unit_arm"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    experiment_id: Mapped[str] = mapped_column(
+        String(40), ForeignKey("experiments.id", ondelete="CASCADE"), index=True
+    )
+    pair_id: Mapped[str] = mapped_column(String(20))
+    arm: Mapped[str] = mapped_column(String(16))
+    position_id: Mapped[str] = mapped_column(String(40))
+    fen: Mapped[str] = mapped_column(String(120))
+    group_id: Mapped[str] = mapped_column(String(80))
+    origin: Mapped[str] = mapped_column(String(20))  # game_derived | constructed
+    features_json: Mapped[str] = mapped_column(Text)
+
+
+def _was_locked(target: ExperimentRecord) -> bool:
+    history = inspect(target).attrs.status.history
+    previous = [*history.deleted, *history.unchanged]
+    return "locked" in previous
+
+
+@event.listens_for(ExperimentRecord, "before_update")
+def _forbid_locked_changes(_mapper: Any, _connection: Any, target: ExperimentRecord) -> None:
+    if _was_locked(target):
+        raise ExperimentLockedError(
+            f"{target.id} is locked and cannot be changed. Create a new version instead."
+        )
+
+
+@event.listens_for(ExperimentPositionRecord, "before_update")
+def _forbid_position_changes(
+    _mapper: Any, _connection: Any, target: ExperimentPositionRecord
+) -> None:
+    raise ExperimentLockedError("Stored experiment positions are never changed.")

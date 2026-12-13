@@ -1230,3 +1230,107 @@ a.button {
   flex: 0 1 240px;
   width: auto;
 }
+
+/* ---------------------------------------------------------------- experiments (Phase 4) */
+
+.badge--locked {
+  border-color: var(--ivory-300);
+}
+
+.facts__pair {
+  display: contents;
+}
+
+.question {
+  font-family: var(--font-serif);
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  margin: var(--space-2) 0;
+}
+
+.concept {
+  background: none;
+  color: inherit;
+  padding: 0 1px;
+  border-bottom: 2px solid;
+}
+
+.concept--known {
+  border-color: var(--teal-400);
+}
+
+.concept--unknown {
+  border-color: var(--evidence-inconclusive);
+  border-bottom-style: dashed;
+}
+
+.compiled {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.unsupported {
+  margin: 0;
+  padding-left: var(--space-4);
+}
+
+.fieldset {
+  border: 0;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+}
+
+.fieldset .label {
+  padding: 0;
+}
+
+.plain {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.link-button {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--teal-400);
+  cursor: pointer;
+  text-decoration: underline;
+  font: inherit;
+}
+
+.unit {
+  border-top: 1px solid var(--graphite-600);
+  padding-top: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.unit__head {
+  margin: 0 0 var(--space-2);
+  color: var(--slate-400);
+}
+
+.unit__arms {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: var(--space-3);
+}
+
+.arm {
+  margin: 0;
+  min-width: 0;
+}
+
+.arm__label {
+  margin-bottom: var(--space-1);
+}
+
+.arm__board {
+  max-width: 260px;
+}
+
+.arm__caption {
+  margin: var(--space-1) 0 0;
+}

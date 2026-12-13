@@ -1,0 +1,82 @@
+# Chess MythLab | Copyright © 2026 Sumit Suman. All rights reserved.
+#
+# The Myth Compiler's vocabulary: every phrase it understands, the concept it
+# stands for and what that concept sets. Matching is case-insensitive on whole
+# words, longest phrase first. A phrase not listed here is reported back as
+# unsupported; it is never guessed. Documented in docs/research/VOCABULARY.md.
+version: 1
+entries:
+  - concept: bishop_pair
+    phrases: [bishop pair, pair of bishops, two bishops, both bishops, the bishops]
+    sets: {template: minor_piece_pair_substitution, arm: BB}
+    definition: One side has bishops on both square colours (methodology section 4).
+  - concept: two_knights
+    phrases: [two knights, pair of knights, knight pair, both knights]
+    sets: {template: minor_piece_pair_substitution, arm: NN}
+    definition: Both bishops of the pair replaced by knights on the same squares.
+  - concept: bishop_and_knight
+    phrases: [bishop and knight, knight and bishop, bishop plus knight]
+    sets: {template: minor_piece_pair_substitution, arm: BN}
+    definition: One bishop of the pair, chosen at random from the seed, replaced by a knight.
+  - concept: knight_on_rim
+    phrases: [knight on the rim, knights on the rim, knight on the edge, knights on the edge, rim knight, rim knights, on the rim, on the edge, edge of the board]
+    sets: {template: knight_rim_relocation, arm: RIM}
+    definition: A knight on the a- or h-file or on the first or eighth rank.
+  - concept: knight_in_centre
+    phrases: [in the centre, in the center, central knight, central knights, centralised knight, centralized knight, centralised, centralized]
+    sets: {template: knight_rim_relocation, arm: CENTRE}
+    definition: The same knight on the nearest valid square of c3 to f6.
+  - concept: open
+    phrases: [open positions, open position, open games, open game, open]
+    sets: {parameter: openness, value: open}
+    definition: Openness index of at least 0.60 (methodology section 4).
+  - concept: semi_open
+    phrases: [semi-open positions, semi-open, semi open, half-open]
+    sets: {parameter: openness, value: semi_open}
+    definition: Openness index from 0.35 to 0.60.
+  - concept: closed
+    phrases: [closed positions, closed position, closed, blocked positions, blocked]
+    sets: {parameter: openness, value: closed}
+    definition: Openness index below 0.35.
+  - concept: opening
+    phrases: [openings, opening]
+    sets: {parameter: phase, value: opening}
+    definition: Phase of at least 0.8 (most non-pawn material still on the board).
+  - concept: middlegame
+    phrases: [middlegames, middlegame, middle game, middle games]
+    sets: {parameter: phase, value: middlegame}
+    definition: Phase from 0.3 to 0.8.
+  - concept: endgame
+    phrases: [endgames, endgame, endings, ending, end game]
+    sets: {parameter: phase, value: endgame}
+    definition: Phase below 0.3.
+  - concept: quiet
+    phrases: [quiet positions, quiet position, quiet, calm positions]
+    sets: {parameter: quiet, value: true}
+    definition: Quiet test version 2 (no check, no winning capture, no promotion).
+  - concept: with_queens
+    phrases: [with queens, queens on the board, queens on]
+    sets: {parameter: queens, value: present}
+    definition: At least one queen on the board.
+  - concept: without_queens
+    phrases: [without queens, no queens, queenless, queens off, queens traded, queens exchanged]
+    sets: {parameter: queens, value: absent}
+    definition: No queens on the board.
+  - concept: better
+    phrases: [outperform, outperforms, better than, stronger than, worth more than, superior to, beat, beats, better, stronger]
+    sets: {direction: greater}
+    definition: The first arm is claimed to score higher than the second.
+  - concept: worse
+    phrases: [worse than, weaker than, worth less than, inferior to, worse, weaker, dim, bad]
+    sets: {direction: less}
+    definition: The first arm is claimed to score lower than the second.
+  - concept: different
+    phrases: [differ from, different from, any difference, differ, different]
+    sets: {direction: two_sided}
+    definition: A difference in either direction.
+# Words that carry no testable content and are never reported as unsupported.
+ignore: [a, an, the, does, do, did, is, are, was, were, be, been, really, actually, always, usually, generally,
+  often, in, "on", of, at, to, for, than, and, or, with, it, its, that, this, these, those, there, when, where,
+  whether, which, what, who, how, more, most, much, very, "true", myth, principle, chess, position, positions,
+  game, games, side, sides, player, players, piece, pieces, against, versus, vs, compared, other, one, two,
+  if, as, by, from, has, have, having, still, then, so, test, can, could, would, should, will, hold, holds]

@@ -1,0 +1,262 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/account",
+    "kind": "fetch"
+  },
+  {
+    "method": "POST",
+    "path": "/api/account/cancel-deletion",
+    "kind": "fetch"
+  },
+  {
+    "method": "POST",
+    "path": "/api/account/delete",
+    "kind": "fetch"
+  },
+  {
+    "method": "GET",
+    "path": "/api/auth/github/start",
+    "kind": "navigation"
+  },
+  {
+    "method": "POST",
+    "path": "/api/auth/logout",
+    "kind": "fetch"
+  },
+  {
+    "method": "GET",
+    "path": "/api/board/features",
+    "kind": "fetch"
+  },
+  {
+    "method": "POST",
+    "path": "/api/board/pgn/export",
+    "kind": "fetch"
+  },
+  {
+    "method": "POST",
+    "path": "/api/board/pgn/import",
+    "kind": "fetch"
+  },
+  {
+    "method": "POST",
+    "path": "/api/board/state",
+    "kind": "fetch"
+  },
+  {
+    "method": "GET",
+    "path": "/api/compiler/evaluators",
+    "kind": "fetch"
+  },
+  {
+    "method": "POST",
+    "path": "/api/compiler/parse",
+    "kind": "fetch"
+  },
+  {
+    "method": "GET",
+    "path": "/api/datasets",
+    "kind": "fetch"
+  },
+  {
+    "method": "POST",
+    "path": "/api/datasets",
+    "kind": "fetch"
+  },
+  {
+    "method": "GET",
+    "path": "/api/datasets/{id}",
+    "kind": "fetch"
+  },
+  {
+    "method": "GET",
+    "path": "/api/datasets/{id}/export",
+    "kind": "navigation"
+  },
+  {
+    "method": "GET",
+    "path": "/api/datasets/{id}/positions",
+    "kind": "fetch"
+  },
+  {
+    "method": "POST",
+    "path": "/api/datasets/{id}/remove",
+    "kind": "fetch"
+  },
+  {
+    "method": "GET",
+    "path": "/api/datasets/{id}/stats",
+    "kind": "fetch"
+  },
+  {
+    "method": "GET",
+    "path": "/api/engines",
+    "kind": "fetch"
+  },
+  {
+    "method": "POST",
+    "path": "/api/engines",
+    "kind": "fetch"
+  },
+  {
+    "method": "GET",
+    "path": "/api/engines/{id}",
+    "kind": "fetch"
+  },
+  {
+    "method": "POST",
+    "path": "/api/engines/{id}/analyse",
+    "kind": "fetch"
+  },
+  {
+    "method": "POST",
+    "path": "/api/engines/{id}/checks",
+    "kind": "fetch"
+  },
+  {
+    "method": "GET",
+    "path": "/api/engines/{id}/log",
+    "kind": "fetch"
+  },
+  {
+    "method": "POST",
+    "path": "/api/engines/{id}/profiles",
+    "kind": "fetch"
+  },
+  {
+    "method": "POST",
+    "path": "/api/engines/{id}/retire",
+    "kind": "fetch"
+  },
+  {
+    "method": "GET",
+    "path": "/api/engines/candidates",
+    "kind": "fetch"
+  },
+  {
+    "method": "GET",
+    "path": "/api/experiments",
+    "kind": "fetch"
+  },
+  {
+    "method": "POST",
+    "path": "/api/experiments",
+    "kind": "fetch"
+  },
+  {
+    "method": "GET",
+    "path": "/api/experiments/{id}",
+    "kind": "fetch"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/experiments/{id}",
+    "kind": "fetch"
+  },
+  {
+    "method": "GET",
+    "path": "/api/experiments/{id}/count",
+    "kind": "fetch"
+  },
+  {
+    "method": "GET",
+    "path": "/api/experiments/{id}/history",
+    "kind": "fetch"
+  },
+  {
+    "method": "POST",
+    "path": "/api/experiments/{id}/lock",
+    "kind": "fetch"
+  },
+  {
+    "method": "GET",
+    "path": "/api/experiments/{id}/positions",
+    "kind": "fetch"
+  },
+  {
+    "method": "GET",
+    "path": "/api/experiments/{id}/preview",
+    "kind": "fetch"
+  },
+  {
+    "method": "POST",
+    "path": "/api/experiments/{id}/remove",
+    "kind": "fetch"
+  },
+  {
+    "method": "GET",
+    "path": "/api/experiments/{id}/spec",
+    "kind": "navigation"
+  },
+  {
+    "method": "POST",
+    "path": "/api/experiments/{id}/verify",
+    "kind": "fetch"
+  },
+  {
+    "method": "POST",
+    "path": "/api/experiments/{id}/versions",
+    "kind": "fetch"
+  },
+  {
+    "method": "GET",
+    "path": "/api/jobs",
+    "kind": "fetch"
+  },
+  {
+    "method": "GET",
+    "path": "/api/jobs/{id}",
+    "kind": "fetch"
+  },
+  {
+    "method": "POST",
+    "path": "/api/jobs/{id}/cancel",
+    "kind": "fetch"
+  },
+  {
+    "method": "POST",
+    "path": "/api/jobs/{id}/resume",
+    "kind": "fetch"
+  },
+  {
+    "method": "GET",
+    "path": "/api/session",
+    "kind": "fetch"
+  },
+  {
+    "method": "GET",
+    "path": "/api/system/about",
+    "kind": "fetch"
+  },
+  {
+    "method": "GET",
+    "path": "/api/system/diagnostics",
+    "kind": "fetch"
+  },
+  {
+    "method": "GET",
+    "path": "/api/templates",
+    "kind": "fetch"
+  },
+  {
+    "method": "GET",
+    "path": "/api/uploads",
+    "kind": "fetch"
+  },
+  {
+    "method": "POST",
+    "path": "/api/uploads",
+    "kind": "fetch"
+  },
+  {
+    "method": "POST",
+    "path": "/api/uploads/{id}/remove",
+    "kind": "fetch"
+  },
+  {
+    "method": "GET",
+    "path": "/api/vocabulary",
+    "kind": "fetch"
+  }
+]

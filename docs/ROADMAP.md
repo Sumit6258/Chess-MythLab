@@ -25,8 +25,8 @@ Outside the MVP: MythNet, engine-versus-engine matches, natural-language compila
 | 1 | Foundation and visual chessboard | Diagnostics, storage contract, chess core, metadata database, board API, explorer UI | none | Complete (0.1.0) |
 | 2 | Position Foundry | Streaming PGN import, filters, deduplication, Parquet datasets, job worker, position browser | data directory initialised on the external drive | Complete (0.2.0) |
 | 3 | Local engine infrastructure | UCI adapter, immutable engine profiles, benchmark, determinism check, analysis | a locally installed UCI engine | Complete (0.3.0) |
-| 3.1 | Public deployment | Public mode (sign-in, ownership, limits, gating, deletion), container image, deployment and restore procedure | owner approval of hosting (Stage C) | Stages A and B implemented; awaiting review |
-| 4 | Experiment builder and Myth Compiler | Templates, specification validation, locking and versioning, history | none | Planned |
+| 3.1 | Public deployment | Public mode (sign-in, ownership, limits, gating, deletion), container image, deployment and restore procedure | owner approval of hosting (Stage C) | Stages A and B and deployment readiness implemented; provisioning awaits owner approval |
+| 4 | Experiment builder and Myth Compiler | Templates, specification validation, locking and versioning, history | none | Implemented; awaiting review |
 | 5 | Simulation Arena | Paired evaluation runs with resume and cancel; colour-swapped game pairs | none | Planned |
 | 6 | Evidence Engine | Statistics, classification, sensitivity analysis, counterexamples, report view | none | Planned |
 | 7 | MythNet | Baselines, MLP, training pipeline, model cards | storage guard passes for the PyTorch install | Planned |
@@ -108,6 +108,8 @@ Findings that shaped the implementation:
 5. Persistence, versioning and history
 
 Exit criteria: a locked specification cannot be modified; unknown variables are rejected.
+
+State: implemented. A locked experiment is refused by the ORM and by SQLite triggers; unknown fields are rejected at every level of the spec and in every request body; `mythlab experiment verify` redraws a locked experiment and matches its hash and every stored position (tests in `backend/tests/test_compiler.py` and `test_api_experiments.py`). Arm previews use the boards; end-to-end browser tests stay in Phase 8.
 
 ## Phase 5: Simulation Arena
 

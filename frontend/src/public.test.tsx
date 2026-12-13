@@ -31,6 +31,8 @@ const LIMITS: PublicLimits = {
   analysis_max_lines: 1,
   datasets: 3,
   positions_per_dataset: 50000,
+  experiments: 10,
+  units_per_experiment: 2000,
   storage_bytes: 200 * 1024 * 1024,
   upload_bytes: 25 * 1024 * 1024,
   queued_jobs: 3,

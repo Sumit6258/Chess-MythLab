@@ -16,6 +16,9 @@ from mythlab.database.models import (
     EngineCheckRecord,
     EngineProfileRecord,
     EngineRecord,
+    ExperimentLockedError,
+    ExperimentPositionRecord,
+    ExperimentRecord,
     JobRecord,
     OAuthStateRecord,
     ProfileImmutableError,
@@ -24,6 +27,7 @@ from mythlab.database.models import (
     SessionRecord,
     UploadRecord,
     UserRecord,
+    WorkerHeartbeatRecord,
 )
 from mythlab.database.registry import record_data_dir
 
@@ -35,6 +39,9 @@ __all__ = [
     "EngineCheckRecord",
     "EngineProfileRecord",
     "EngineRecord",
+    "ExperimentLockedError",
+    "ExperimentPositionRecord",
+    "ExperimentRecord",
     "JobRecord",
     "OAuthStateRecord",
     "ProfileImmutableError",
@@ -43,6 +50,7 @@ __all__ = [
     "SessionRecord",
     "UploadRecord",
     "UserRecord",
+    "WorkerHeartbeatRecord",
     "make_engine",
     "make_session_factory",
     "record_data_dir",

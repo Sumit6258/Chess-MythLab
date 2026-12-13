@@ -6,13 +6,14 @@ import { AppShell, type Route } from "./components/AppShell";
 import { AboutPage } from "./pages/AboutPage";
 import { AccountPage } from "./pages/AccountPage";
 import { EnginesPage } from "./pages/EnginesPage";
+import { ExperimentsPage } from "./pages/ExperimentsPage";
 import { ExplorerPage } from "./pages/ExplorerPage";
 import { FoundryPage } from "./pages/FoundryPage";
 import { PrivacyPage } from "./pages/PrivacyPage";
 import { SystemPage } from "./pages/SystemPage";
 import { SessionProvider } from "./services/session";
 
-const ROUTES: readonly Route[] = ["explorer", "foundry", "engines", "system", "about", "account", "privacy"];
+const ROUTES: readonly Route[] = ["explorer", "foundry", "experiments", "engines", "system", "about", "account", "privacy"];
 
 /** Hash routing (#/explorer) keeps the built app servable as static files with no server rewrites. */
 export function routeFromHash(hash: string): Route {
@@ -51,6 +52,7 @@ export function App() {
       <AppShell route={route}>
         {route === "explorer" ? <ExplorerPage key={initialFen ?? "start"} initialFen={initialFen} /> : null}
         {route === "foundry" ? <FoundryPage /> : null}
+        {route === "experiments" ? <ExperimentsPage /> : null}
         {route === "engines" ? <EnginesPage /> : null}
         {route === "system" ? <SystemPage /> : null}
         {route === "about" ? <AboutPage /> : null}

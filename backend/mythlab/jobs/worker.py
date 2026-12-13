@@ -31,17 +31,17 @@ import traceback
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
-from pathlib import Path
 from types import FrameType
 from typing import Any
 
 import psutil
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
 from mythlab.config import Settings
 from mythlab.database import make_engine, make_session_factory, session_scope, upgrade_database
 from mythlab.database.models import JobRecord
+from mythlab.jobs import heartbeat
 from mythlab.jobs.queue import claim, mark_stale_jobs, now
 
 try:
@@ -50,7 +50,6 @@ except ImportError:  # pragma: no cover - Windows has no fcntl
     fcntl = None  # type: ignore[assignment]
 
 HEARTBEAT_SECONDS = 2.0
-WORKER_ALIVE_SECONDS = 10.0
 Log = Callable[[str], None]
 
 
@@ -144,6 +143,7 @@ class JobContext:
             job.heartbeat_at = now()
             job.peak_rss_mb = round(self.peak_rss_mb, 1)
             self._cancel = job.cancel_requested
+            heartbeat.beat(session, self.job_id)
 
     def save_checkpoint(self, checkpoint: dict[str, Any]) -> None:
         """Persist resume state immediately (never throttled)."""
@@ -180,45 +180,42 @@ class JobContext:
 
 # ------------------------------------------------------------------ worker identity
 
+_FACTORIES: dict[str, sessionmaker[Session]] = {}
 
-def _state_path(settings: Settings) -> Path:
-    return settings.db_path.parent / "worker.json"
+
+def _factory_for(settings: Settings) -> sessionmaker[Session]:
+    key = str(settings.db_path)
+    found = _FACTORIES.get(key)
+    if found is None:
+        found = _FACTORIES[key] = make_session_factory(make_engine(settings))
+    return found
 
 
 def write_worker_state(
-    settings: Settings, current_job: str | None, *, stopped: bool = False
+    settings: Settings,
+    current_job: str | None,
+    *,
+    stopped: bool = False,
+    factory: sessionmaker[Session] | None = None,
 ) -> None:
-    path = _state_path(settings)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(
-        json.dumps(
-            {
-                "pid": os.getpid(),
-                "updated_at": datetime.now(UTC).isoformat(),
-                "current_job": current_job,
-                "stopped": stopped,
-            }
-        )
-    )
-    tmp.replace(path)
+    """Record the worker's state in the database (throttled; see ``heartbeat``)."""
+    with session_scope(factory or _factory_for(settings)) as session:
+        heartbeat.beat(session, current_job, stopped=stopped, force=stopped)
 
 
-def worker_status(settings: Settings) -> dict[str, Any]:
-    """Whether a worker is alive, from its state file, its age and the process table."""
+def worker_status(
+    settings: Settings, factory: sessionmaker[Session] | None = None
+) -> dict[str, Any]:
+    """Whether a worker is alive, from its heartbeat row in the database.
+
+    Works from any process or container that can read the database; the
+    process table is consulted only when the worker ran on this same host.
+    """
     try:
-        state = json.loads(_state_path(settings).read_text())
-        updated = datetime.fromisoformat(state["updated_at"])
-        pid = int(state["pid"])
-    except (OSError, ValueError, KeyError, TypeError):
-        return {"alive": False, "pid": None, "current_job": None}
-    fresh = (datetime.now(UTC) - updated).total_seconds() < WORKER_ALIVE_SECONDS
-    alive = fresh and not state.get("stopped", False) and psutil.pid_exists(pid)
-    return {
-        "alive": alive,
-        "pid": pid if alive else None,
-        "current_job": state.get("current_job") if alive else None,
-    }
+        with (factory or _factory_for(settings))() as session:
+            return heartbeat.status(session)
+    except SQLAlchemyError:  # database not created or not migrated yet
+        return {"alive": False, "pid": None, "current_job": None, "heartbeat_at": None}
 
 
 @contextmanager
@@ -375,6 +372,7 @@ class Maintenance:
 
 
 def _prepare(settings: Settings) -> sessionmaker[Session]:
+    import mythlab.compiler.jobs  # noqa: PLC0415 - registers the experiment handlers
     import mythlab.engines.checks  # noqa: PLC0415 - registers the engine check handlers
     import mythlab.position_foundry.jobs  # noqa: F401, PLC0415 - registers the Foundry handlers
 
@@ -402,8 +400,10 @@ def run_worker(
     with single_worker_lock(settings):
         if parent_pid is not None:
             watch_parent(parent_pid, stop, log)
+        heartbeat.throttle.reset()
         with session_scope(factory) as session:
             stale = mark_stale_jobs(session)
+            heartbeat.beat(session, None, force=True)
         if stale:
             log(f"Marked {stale} job(s) left running by a previous worker as interrupted.")
         signals = graceful_signals(stop, log) if handle_signals else nullcontext()
@@ -416,17 +416,17 @@ def run_worker(
                     if job_id is None:
                         if once:
                             break
-                        write_worker_state(settings, None)
+                        write_worker_state(settings, None, factory=factory)
                         maintenance.run_if_due(factory, settings, log)
                         stop.wait(poll_seconds)
                         continue
-                    write_worker_state(settings, job_id)
+                    write_worker_state(settings, job_id, factory=factory)
                     log(f"Running {job_id}...")
                     status = execute_job(factory, settings, job_id, stop)
                     processed += 1
                     log(f"{job_id}: {status}")
             finally:
-                write_worker_state(settings, None, stopped=True)
+                write_worker_state(settings, None, stopped=True, factory=factory)
     return processed
 
 
@@ -443,7 +443,7 @@ def run_job_now(
         signals = graceful_signals(stop, log) if handle_signals else nullcontext()
         with signals:
             try:
-                write_worker_state(settings, job_id)
+                write_worker_state(settings, job_id, factory=factory)
                 return execute_job(factory, settings, job_id, stop)
             finally:
-                write_worker_state(settings, None, stopped=True)
+                write_worker_state(settings, None, stopped=True, factory=factory)

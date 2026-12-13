@@ -9,7 +9,7 @@ Audit of every third-party component used by Chess MythLab, made for the public 
 - Python runtime packages: the exact set and versions in `backend/requirements/server.lock.txt`, resolved from `backend/pyproject.toml` and locked with SHA-256 hashes. Licences were read from each installed package's metadata (`License-Expression`, licence classifiers and bundled licence files).
 - Frontend packages: the production bundle's dependencies from `frontend/package-lock.json`, unchanged since release 0.2.0.
 - Server image: the base image, Debian packages and programs installed by `deploy/docker/Dockerfile`, and the separate images in `deploy/docker-compose.yml`.
-- Dependency changes in this release: none added to the application. `opentelemetry-api` was already installed as a dependency of FastAPI and is now listed. Authlib, approved for sign-in, was not needed: the two GitHub calls use the Python standard library, which avoids four further packages (Authlib, cryptography, cffi, joserfc). PyYAML and Playwright, approved for Phase 4, are not added yet.
+- Dependency changes: Stages A and B added none to the application. `opentelemetry-api` was already installed as a dependency of FastAPI and is now listed. Authlib, approved for sign-in, was not needed: the two GitHub calls use the Python standard library, which avoids four further packages (Authlib, cryptography, cffi, joserfc). Phase 4 adds PyYAML 6.0.4 (MIT), approved for the experiment templates and vocabulary, pinned with hashes in the lock file; its type stubs (`types-pyyaml`, Apache-2.0) are a development tool only. Playwright, approved for browser tests, is not added: end-to-end browser tests are scheduled for Phase 8, behind the storage guard for one browser.
 
 ## 2. Python runtime packages (pinned)
 
@@ -33,6 +33,7 @@ Audit of every third-party component used by Chess MythLab, made for the public 
 | pydantic-core | 2.50.5 | MIT | |
 | pydantic-settings | 2.16.4 | MIT | |
 | python-dotenv | 1.2.4 | BSD-3-Clause | |
+| pyyaml | 6.0.4 | MIT | Experiment templates and the compiler vocabulary; read with `yaml.safe_load` only |
 | sqlalchemy | 2.1.10 | MIT | |
 | starlette | 1.10.0 | BSD-3-Clause | |
 | typing-extensions | 4.16.0 | PSF-2.0 | |
@@ -55,6 +56,7 @@ Unchanged: React, React DOM and scheduler (MIT), react-chessboard (MIT, includin
 | Stockfish (Debian package) | 17-1 | GPL-3.0 | Separate program, started as a subprocess over UCI; see section 5 |
 | Litestream (`litestream/litestream`) | pinned in `deploy/.env` | Apache-2.0 | Separate container from its publisher; not part of the Chess MythLab image |
 | cloudflared (`cloudflare/cloudflared`) | pinned in `deploy/.env` | Apache-2.0 | Separate container from its publisher; not part of the Chess MythLab image |
+| rclone (`rclone/rclone`) | 1.76.1, pinned in `deploy/.env` | MIT | Separate container for the nightly backup; not part of the Chess MythLab image. CI installs the same version, checksum-verified, for the backup drill |
 
 ## 5. GPL components and distribution
 
@@ -80,8 +82,7 @@ Therefore (owner decision 12): the image is kept in a private GitHub Container R
 
 | Package | Licence | Planned use |
 |---|---|---|
-| PyYAML | MIT | Phase 4 experiment templates |
-| @playwright/test | Apache-2.0 | Phase 4 browser tests (development only, not bundled) |
+| @playwright/test | Apache-2.0 | End-to-end browser tests, Phase 8 (development only, not bundled) |
 | Authlib | BSD-3-Clause | Not needed (section 1); available if the owner prefers it to the standard-library implementation |
 
 Each will be pinned and checked the same way when it is added.

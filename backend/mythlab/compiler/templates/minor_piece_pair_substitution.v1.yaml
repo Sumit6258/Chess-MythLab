@@ -1,0 +1,57 @@
+# Chess MythLab | Copyright © 2026 Sumit Suman. All rights reserved.
+# Template: the bishop pair versus two knights (methodology section 10, template 1).
+id: minor_piece_pair_substitution
+version: 1
+title: Bishop pair versus two knights
+principle: The bishop pair is stronger than two knights, especially in open positions.
+description: >-
+  Real positions where one side has the bishop pair and the other has bishop and
+  knight. Each unit is the original position (BB) plus two constructed variants
+  on the same squares: one bishop replaced by a knight (BN, chosen at random from
+  the seed) and both bishops replaced (NN). Differences within a unit measure the
+  piece swap with everything else on the board held fixed.
+owner: The side with the bishop pair.
+parameters:
+  compare:
+    label: Arms to compare
+    values: [BB_vs_NN, BB_vs_BN, BN_vs_NN]
+    default: BB_vs_NN
+  direction:
+    label: Claimed direction
+    values: [greater, less, two_sided]
+    default: greater
+  openness:
+    label: Position type
+    values: [any, open, semi_open, closed]
+    default: open
+  phase:
+    label: Game phase
+    values: [any, opening, middlegame, endgame]
+    default: middlegame
+  queens:
+    label: Queens
+    values: [any, present, absent]
+    default: any
+  quiet:
+    label: Quiet positions only
+    values: [true, false]
+    default: true
+  eval_window_cp:
+    label: Balanced positions only (engine evaluation within plus or minus, centipawns; applied in Phase 5)
+    values: [none, 100, 150, 250]
+    default: 150
+arms:
+  - id: BB
+    label: Bishop pair (original position)
+    transform: null
+  - id: BN
+    label: Bishop and knight
+    transform: {type: replace_piece, piece: B, with: N, select: one_of_pair, rule: seeded_random}
+  - id: NN
+    label: Two knights
+    transform: {type: replace_piece, piece: B, with: N, select: both}
+claim_statement: "Arm {a} scores {direction_words} arm {b} for the side that owns the pieces"
+fixed_filters:
+  owner_has_bishop_pair: true
+  opponent_minor_pieces: {exactly: {B: 1, N: 1}}
+constructed_position_checks: [legal, side_not_to_move_not_in_check, no_hanging_substituted_piece]

@@ -330,6 +330,9 @@ def _purge_user(session: Session, settings: Settings, user_id: str) -> None:
         _purge_dataset(session, settings, dataset_id)
     for upload_id in upload_ids:
         _purge_upload(session, settings, upload_id)
+    from mythlab.compiler.service import purge_owner  # noqa: PLC0415 - avoids an import cycle
+
+    purge_owner(session, user_id)
     root = _data_root(settings)
     if root is not None and (root / "uploads" / user_id).exists():
         _remove_tree(root / "uploads" / user_id, root)

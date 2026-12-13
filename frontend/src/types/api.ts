@@ -411,6 +411,8 @@ export interface PublicLimits {
   analysis_max_lines: number;
   datasets: number;
   positions_per_dataset: number;
+  experiments: number;
+  units_per_experiment: number;
   storage_bytes: number;
   upload_bytes: number;
   queued_jobs: number;
@@ -449,4 +451,209 @@ export interface AccountInfo {
   limits: PublicLimits;
   usage: { datasets: number; storage_bytes: number; analyses_today: number; job_runs_today: number };
   uploads: Upload[];
+}
+
+// ------------------------------------------------------------------ Experiments (Phase 4)
+
+export type ParameterValue = string | number | boolean;
+
+export interface TemplateParameter {
+  label: string;
+  values: ParameterValue[];
+  default: ParameterValue;
+}
+
+export interface TemplateArm {
+  id: string;
+  label: string;
+  transform: Record<string, unknown> | null;
+}
+
+export interface ExperimentTemplate {
+  id: string;
+  version: number;
+  title: string;
+  principle: string;
+  description: string;
+  owner: string;
+  parameters: Record<string, TemplateParameter>;
+  arms: TemplateArm[];
+  compare: string[] | null;
+  claim_statement: string;
+  fixed_filters: Record<string, unknown>;
+  constructed_position_checks: string[];
+  origins: string[];
+}
+
+export interface VocabularyEntry {
+  concept: string;
+  phrases: string[];
+  sets: Record<string, ParameterValue | null>;
+  definition: string;
+}
+
+export interface Vocabulary {
+  version: number;
+  entries: VocabularyEntry[];
+  ignore: string[];
+}
+
+export interface ConceptMatch {
+  phrase: string;
+  start: number;
+  end: number;
+  concept: string;
+  definition: string;
+  sets: Record<string, ParameterValue | null>;
+}
+
+export interface UnsupportedPhrase {
+  phrase: string;
+  start: number;
+  end: number;
+  suggestions: string[];
+}
+
+export interface ParseResult {
+  text: string;
+  template: string | null;
+  parameters: Record<string, ParameterValue>;
+  claim: { direction: string | null; first_arm: string } | null;
+  concepts: ConceptMatch[];
+  unsupported: UnsupportedPhrase[];
+  messages: string[];
+}
+
+export interface Evaluator {
+  profile_id: string;
+  name: string;
+  engine: string | null;
+  limit: string;
+  usable: boolean;
+  reason: string | null;
+}
+
+/** The stored spec. Validated on the server; the builder edits the decision settings. */
+export interface ExperimentSpec {
+  spec_version: number;
+  hypothesis_id: string;
+  title: string;
+  question: string;
+  template: string;
+  template_version: number;
+  claim: { statement: string; direction: "greater" | "less" | "two_sided"; compare: [string, string] };
+  design: string;
+  arms: TemplateArm[];
+  population: {
+    datasets: string[];
+    origin: string[];
+    filters: Record<string, unknown>;
+    constructed_position_checks: string[];
+  };
+  evaluator: { kind: "engine"; engine_profile_id: string };
+  metric: { primary: string; secondary: string[] };
+  sample: { n_units: number; seed: number; max_units_per_group: number };
+  decision: {
+    interval: number;
+    rope: [number, number];
+    allow_asymmetric_rope?: boolean;
+    min_units: number;
+    subgroups: string[];
+    multiple_comparisons: string;
+  };
+}
+
+export interface LockReport {
+  counts: Record<string, number>;
+  rejected: Record<string, number>;
+  candidates_examined: number;
+  units_requested: number;
+  units_drawn: number;
+  exhausted_population: boolean;
+  evaluator: { engine?: string; profile?: string };
+}
+
+export interface Experiment {
+  id: string;
+  hypothesis_id: string;
+  version: number;
+  title: string;
+  template: string;
+  template_version: number;
+  question: string;
+  status: "draft" | "locked";
+  owner: "local" | "public" | "user";
+  spec_sha256: string | null;
+  unit_count: number;
+  parent_version_id: string | null;
+  created_at: string;
+  updated_at: string;
+  locked_at: string | null;
+  lock_report: LockReport | null;
+  spec?: ExperimentSpec;
+}
+
+export interface CreateExperimentBody {
+  template_id: string;
+  template_version?: number | null;
+  parameters: Record<string, ParameterValue>;
+  title?: string | null;
+  question: string;
+  datasets: string[];
+  origins: string[];
+  engine_profile_id: string;
+  n_units: number;
+  seed: number;
+  max_units_per_group: number;
+}
+
+export interface PopulationCount {
+  rows_scanned: number;
+  after_stored_column_filters: number;
+  eligible: number;
+  groups: number;
+  max_units_given_group_limit: number;
+  n_units_requested: number;
+  deferred_filters: string[];
+  note: string;
+}
+
+export interface UnitArm {
+  fen: string;
+  position_id: string;
+  changed: Record<string, string>;
+}
+
+export interface PreviewUnit {
+  pair_id: string;
+  position_id: string;
+  dataset_id: string;
+  group_id: string;
+  origin: string;
+  owner: "w" | "b";
+  arms: Record<string, UnitArm>;
+  features: Record<string, number | string | boolean>;
+}
+
+export interface PreviewResult {
+  units: PreviewUnit[];
+  rejected_so_far: Record<string, number>;
+  candidates_examined: number;
+  counts: Record<string, number>;
+  arms: string[];
+}
+
+export interface StoredPosition {
+  pair_id: string;
+  arm: string;
+  position_id: string;
+  fen: string;
+  group_id: string;
+  origin: string;
+  features: Record<string, unknown>;
+}
+
+export interface StoredPositionPage {
+  rows: StoredPosition[];
+  next_after: number | null;
 }

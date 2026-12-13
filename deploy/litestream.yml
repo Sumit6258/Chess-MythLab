@@ -13,6 +13,11 @@ snapshot:
   interval: 24h
   retention: 720h
 
+# Push changes every 10 seconds instead of every second. The worker writes a
+# heartbeat every 10 seconds, so a 1-second interval would mean far more R2
+# write operations for no real gain; a 10-second recovery point is plenty.
+sync-interval: 10s
+
 dbs:
   - path: /srv/mythlab/var/mythlab.db
     replica:

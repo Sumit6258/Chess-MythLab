@@ -12,15 +12,16 @@ It is not a playing site, a trainer or an engine wrapper. Chess engines are opti
 
 ## Project status
 
-**Version 0.3.0: local engine release.** The chess core, storage layer, diagnostics, an interactive position explorer, the Position Foundry for reproducible position datasets, and local UCI engine integration (registry, immutable profiles, benchmark, determinism check and capped analysis) are implemented and tested. The rest of the experiment pipeline (Myth Compiler, Simulation Arena, Evidence Engine, MythNet) is designed and documented but not yet implemented, and no experimental findings exist yet.
+**Version 0.3.0 plus unreleased work: experiment builder.** The chess core, storage layer, diagnostics, an interactive position explorer, the Position Foundry for reproducible position datasets, local UCI engine integration (registry, immutable profiles, benchmark, determinism check and capped analysis), and the experiment builder with the Myth Compiler (templates, question parsing, validated specifications, locking, versioning and verification) are implemented and tested. Locked experiments are not evaluated yet: the Simulation Arena, Evidence Engine and MythNet are designed and documented but not implemented, and no experimental findings exist yet.
 
-| Available in 0.3.0 | In development |
+| Available | In development |
 |---|---|
-| Interactive board with complete chess rules | Experiment builder and Myth Compiler |
-| FEN and PGN import and export | Simulation Arena and Evidence Engine |
+| Interactive board with complete chess rules | Simulation Arena (evaluating locked experiments) |
+| FEN and PGN import and export | Evidence Engine (statistics and classification) |
 | Position identity and feature extraction | MythNet, a locally trained evaluation model |
 | Position Foundry: reproducible, resumable position datasets | |
 | Local engines: registry, profiles, benchmark, determinism check, analysis | |
+| Experiment builder and Myth Compiler: templates, locking, versions, verification | |
 | Hardware and storage diagnostics, external-drive storage with crash-safe writes | |
 
 ## Features
@@ -45,6 +46,13 @@ It is not a playing site, a trainer or an engine wrapper. Chess engines are opti
 - Every search starts from a cleared engine state; crashed or hung engines are restarted once; no engine process is ever left running, even after a forced quit
 - A benchmark measures speed and memory on the machine in use, and a determinism check verifies that a profile returns the same move and score on repeated runs, including from a fresh process
 - Capped analysis with up to five lines and the engine's own win/draw/loss figures, in the Explorer, the API and the command line
+
+**Experiment builder and Myth Compiler** (`backend/mythlab/compiler`)
+- Questions in plain words are mapped to a template through a documented vocabulary; phrases outside it are reported, never guessed
+- Two templates: bishop pair versus bishop and knight versus two knights on the same squares, and a rim knight moved to the nearest valid central square
+- Strict, versioned specifications: unknown fields are rejected at every level, and the canonical JSON is hashed when the experiment is locked
+- Live population counts and arm previews on boards; every constructed position must be legal, leave the side not to move out of check and not leave the substituted piece hanging
+- Locking draws every unit deterministically from the seed and stores the spec and positions permanently; a locked experiment cannot be changed, only followed by a new version, and `mythlab experiment verify` redraws it and checks every stored position
 
 **Chess core** (`backend/mythlab/chess`)
 - python-chess as the single rules authority; the browser holds no chess rules
@@ -132,6 +140,7 @@ The backend suite includes rules tests for edge cases, Hypothesis property tests
 | [Hardware and storage](docs/architecture/HARDWARE_AND_STORAGE.md) | Reference hardware, resource budgets, macOS behaviour, diagnostics |
 | [Data model](docs/architecture/DATA_MODEL.md) | Identifiers, database tables, dataset schemas, experiment specification |
 | [Experiment methodology](docs/research/EXPERIMENT_METHODOLOGY.md) | Designs, metrics, statistics, decision rule, reproducibility |
+| [Myth Compiler vocabulary](docs/research/VOCABULARY.md) | Every phrase the question parser understands and what it sets |
 | [Datasets and models](docs/research/DATA_AND_MODELS.md) | Current state, data sources, manifest and model-card requirements |
 | [Prior work](docs/research/PRIOR_WORK.md) | Research and tools this project relates to |
 | [Roadmap](docs/ROADMAP.md) | Milestones and phase plan |

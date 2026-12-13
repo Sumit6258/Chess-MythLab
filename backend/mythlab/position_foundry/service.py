@@ -339,6 +339,13 @@ def remove_dataset(session: Session, settings: Settings, dataset_id: str) -> Pat
         job = session.get(JobRecord, dataset.job_id)
         if job is not None and job.status in ACTIVE:
             raise DatasetError("The dataset's job is still queued or running; cancel it first.")
+    from mythlab.compiler.service import locked_experiments_using  # noqa: PLC0415 - import cycle
+
+    if users := locked_experiments_using(session, dataset.id):
+        raise DatasetError(
+            f"Locked experiment(s) {', '.join(users)} use this dataset and need it to be verified. "
+            "Locked experiments are a permanent record, so the dataset stays."
+        )
     folder = dataset_dir_or_raise(settings, dataset)
     status = require_ready(settings)
     assert status.path is not None

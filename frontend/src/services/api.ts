@@ -22,8 +22,18 @@ import type {
   EngineCandidate,
   EngineProfile,
   FeaturesResponse,
+  CreateExperimentBody,
+  Evaluator,
+  Experiment,
+  ExperimentSpec,
+  ExperimentTemplate,
   Job,
   JobsResponse,
+  ParseResult,
+  PopulationCount,
+  PreviewResult,
+  StoredPositionPage,
+  Vocabulary,
   PgnImportResponse,
   PositionFilters,
   PositionPage,
@@ -52,6 +62,7 @@ export function toQuery(params: Record<string, string | number | boolean | undef
 
 const ds = (id: string) => `/api/datasets/${encodeURIComponent(id)}`;
 const eng = (id: string) => `/api/engines/${encodeURIComponent(id)}`;
+const exp = (id: string) => `/api/experiments/${encodeURIComponent(id)}`;
 
 export class ApiError extends Error {
   readonly status: number;
@@ -276,5 +287,65 @@ export const api = {
   },
   removeUpload(id: string) {
     return request<{ removed: string }>(`/api/uploads/${encodeURIComponent(id)}/remove`, { method: "POST" });
+  },
+  templates(signal?: AbortSignal) {
+    return request<ExperimentTemplate[]>("/api/templates", undefined, signal);
+  },
+  vocabulary(signal?: AbortSignal) {
+    return request<Vocabulary>("/api/vocabulary", undefined, signal);
+  },
+  parseQuestion(text: string, signal?: AbortSignal) {
+    return request<ParseResult>("/api/compiler/parse", { method: "POST", body: JSON.stringify({ text }) }, signal);
+  },
+  evaluators(signal?: AbortSignal) {
+    return request<Evaluator[]>("/api/compiler/evaluators", undefined, signal);
+  },
+  experiments(signal?: AbortSignal) {
+    return request<Experiment[]>("/api/experiments", undefined, signal);
+  },
+  experiment(id: string, signal?: AbortSignal) {
+    return request<Experiment>(exp(id), undefined, signal);
+  },
+  createExperiment(body: CreateExperimentBody) {
+    return request<{ experiment: Experiment }>("/api/experiments", { method: "POST", body: JSON.stringify(body) });
+  },
+  updateExperiment(id: string, spec: ExperimentSpec) {
+    return request<Experiment>(exp(id), { method: "PUT", body: JSON.stringify({ spec }) });
+  },
+  experimentHistory(id: string, signal?: AbortSignal) {
+    return request<Experiment[]>(`${exp(id)}/history`, undefined, signal);
+  },
+  experimentCount(id: string, signal?: AbortSignal) {
+    return request<PopulationCount>(`${exp(id)}/count`, undefined, signal);
+  },
+  experimentPreview(id: string, n = 6, signal?: AbortSignal) {
+    return request<PreviewResult>(`${exp(id)}/preview?${toQuery({ n })}`, undefined, signal);
+  },
+  lockExperiment(id: string, confirmId: string) {
+    return request<{ job_id: string }>(`${exp(id)}/lock`, {
+      method: "POST",
+      body: JSON.stringify({ confirm_id: confirmId }),
+    });
+  },
+  verifyExperiment(id: string) {
+    return request<{ job_id: string }>(`${exp(id)}/verify`, { method: "POST" });
+  },
+  newExperimentVersion(id: string) {
+    return request<{ experiment: Experiment }>(`${exp(id)}/versions`, { method: "POST" });
+  },
+  removeExperiment(id: string, confirmId: string) {
+    return request<{ removed: string }>(`${exp(id)}/remove`, {
+      method: "POST",
+      body: JSON.stringify({ confirm_id: confirmId }),
+    });
+  },
+  experimentPositions(id: string, after = 0, limit = 60, signal?: AbortSignal) {
+    return request<StoredPositionPage>(`${exp(id)}/positions?${toQuery({ after, limit })}`, undefined, signal);
+  },
+  experimentSpecUrl(id: string) {
+    return apiUrl(`${exp(id)}/spec`);
+  },
+  job(id: string, signal?: AbortSignal) {
+    return request<Job>(`/api/jobs/${encodeURIComponent(id)}`, undefined, signal);
   },
 };

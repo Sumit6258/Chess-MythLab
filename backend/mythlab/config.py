@@ -124,6 +124,10 @@ class Settings(BaseSettings):
     analysis_public_timeout_seconds: float = Field(default=10.0, ge=1.0, le=600.0)
     user_max_datasets: int = Field(default=3, ge=0, le=1_000)
     user_max_dataset_positions: int = Field(default=50_000, ge=100, le=10_000_000)
+    # Experiments (Phase 4). Locking draws every unit and runs the position
+    # checks, so the sample size per experiment is capped for visitors.
+    user_max_experiments: int = Field(default=10, ge=0, le=1_000)
+    user_max_experiment_units: int = Field(default=2_000, ge=10, le=20_000)
     user_storage_bytes: int = Field(default=200 * 1024**2, ge=1024**2, le=1024**4)
     user_upload_bytes: int = Field(default=25 * 1024**2, ge=64 * 1024, le=1024**3)
     user_queued_jobs: int = Field(default=3, ge=0, le=100)
@@ -134,6 +138,10 @@ class Settings(BaseSettings):
     # Stated in the privacy notice: how long backups that may still contain
     # deleted data are kept before they expire.
     backup_retention_days: int = Field(default=30, ge=1, le=3650)
+    # When above zero, /api/ready reports "backup": false if the newest nightly
+    # database snapshot is older than this, so the uptime monitor notices a
+    # failed backup. Enable it after the first nightly run (DEPLOYMENT.md).
+    backup_max_age_hours: float = Field(default=0.0, ge=0.0, le=24 * 30)
 
     @property
     def database_url(self) -> str:

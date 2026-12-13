@@ -1,16 +1,17 @@
 # Chess MythLab | Copyright © 2026 Sumit Suman. All rights reserved.
 #
-# Public server stack: the API with its worker, continuous database backup,
-# and the Cloudflare Tunnel that carries traffic in. No port is published on
-# the host; Cloudflare reaches the API only through the tunnel.
+# Public server stack on one VM:
+#   api          FastAPI (uvicorn), one process; reached only through the tunnel
+#   worker       background jobs; liveness in the database (worker_heartbeats)
+#   litestream   continuous replication of the SQLite database to R2
+#   cloudflared  Cloudflare Tunnel; no port is published on the host
+#   backup       rclone for the nightly backup (profile "backup", run by a timer)
 #
-# Prepare on the server (see docs/setup/DEPLOYMENT.md):
-#   /srv/mythlab/var    database, locks, logs   (owned by uid 10001)
-#   /srv/mythlab/data   data directory          (owned by uid 10001)
-#   deploy/mythlab.env, deploy/litestream.env, deploy/cloudflared.env  (secrets, not in Git)
-#
-# Image tags are pinned in deploy/.env (MYTHLAB_TAG, LITESTREAM_TAG,
-# CLOUDFLARED_TAG). Pin by digest before the first production deploy.
+# Prepare on the server (docs/setup/DEPLOYMENT.md):
+#   /srv/mythlab/var    database, locks, logs, local snapshots  (owned by uid 10001)
+#   /srv/mythlab/data   data directory                          (owned by uid 10001)
+#   deploy/.env                      image references, pinned by digest
+#   deploy/mythlab.env, litestream.env, cloudflared.env, backup.env   secrets (chmod 600)
 
 name: chess-mythlab
 
@@ -22,42 +23,96 @@ x-hardening: &hardening
     driver: json-file
     options: { max-size: "10m", max-file: "5" }
 
+x-app: &app
+  <<: *hardening
+  image: ${MYTHLAB_IMAGE_REF:?set MYTHLAB_IMAGE_REF in deploy/.env}
+  init: true                     # reaps engine processes if anything is ever orphaned
+  env_file: [./mythlab.env]
+  volumes:
+    - ${MYTHLAB_VAR_DIR:-/srv/mythlab/var}:/srv/mythlab/var
+    - ${MYTHLAB_DATA_DIR:-/srv/mythlab/data}:/srv/mythlab/data
+  read_only: true
+  tmpfs: ["/tmp:size=64m"]
+  pids_limit: 256
+
 services:
-  app:
-    <<: *hardening
-    image: ${MYTHLAB_IMAGE:-ghcr.io/sumit6258/chess-mythlab-api}:${MYTHLAB_TAG:?set MYTHLAB_TAG in deploy/.env}
-    build:
-      context: ..
-      dockerfile: deploy/docker/Dockerfile
-    init: true                 # reaps engine processes if anything is ever orphaned
-    env_file: [./mythlab.env]
-    volumes:
-      - ${MYTHLAB_VAR_DIR:-/srv/mythlab/var}:/srv/mythlab/var
-      - ${MYTHLAB_DATA_DIR:-/srv/mythlab/data}:/srv/mythlab/data
-    read_only: true
-    tmpfs: ["/tmp:size=64m"]
+  api:
+    <<: *app
+    command: ["server"]
     expose: ["8000"]
-    mem_limit: 2500m           # API, worker, one Stockfish process, headroom
-    cpus: 1.8
-    pids_limit: 256
-    stop_grace_period: 75s     # the worker checkpoints and stops within 60 s
+    mem_limit: 1200m             # API plus one capped Stockfish search
+    cpus: 1.0
+    stop_grace_period: 20s
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 40s
+      retries: 3
+
+  worker:
+    <<: *app
+    command: ["worker"]
+    depends_on:
+      api: { condition: service_healthy }   # migrations and engine bootstrap first
+    mem_limit: 1500m             # CHESSMYTHLAB_WORKER_MEMORY_CEILING_MB=1200 plus headroom
+    cpus: 1.0
+    stop_grace_period: 75s       # finishes the current unit, checkpoints, stops within 60 s
+    healthcheck:
+      test: ["CMD", "mythlab", "worker-health"]
+      interval: 30s
+      timeout: 10s
+      start_period: 30s
+      retries: 3
 
   litestream:
     <<: *hardening
-    image: litestream/litestream:${LITESTREAM_TAG:?set LITESTREAM_TAG in deploy/.env}
+    image: ${LITESTREAM_IMAGE_REF:?set LITESTREAM_IMAGE_REF in deploy/.env}
     command: ["replicate", "-config", "/etc/litestream.yml"]
     user: "10001:10001"
     env_file: [./litestream.env]
     volumes:
       - ${MYTHLAB_VAR_DIR:-/srv/mythlab/var}:/srv/mythlab/var
       - ./litestream.yml:/etc/litestream.yml:ro
-    depends_on: [app]
+    depends_on: [api]
     mem_limit: 256m
 
   cloudflared:
     <<: *hardening
-    image: cloudflare/cloudflared:${CLOUDFLARED_TAG:?set CLOUDFLARED_TAG in deploy/.env}
+    image: ${CLOUDFLARED_IMAGE_REF:?set CLOUDFLARED_IMAGE_REF in deploy/.env}
     command: ["tunnel", "--no-autoupdate", "run"]
     env_file: [./cloudflared.env]   # TUNNEL_TOKEN=...
-    depends_on: [app]
+    depends_on:
+      api: { condition: service_healthy }
     mem_limit: 256m
+
+  # Nightly backup transport. Not started by "up"; deploy/backup/nightly.sh runs it.
+  # Read-only: it can copy data out, never change it.
+  backup:
+    image: ${RCLONE_IMAGE_REF:?set RCLONE_IMAGE_REF in deploy/.env}
+    profiles: ["backup"]
+    user: "10001:10001"
+    env_file: [./backup.env]
+    environment: { RCLONE_CONFIG: /tmp/rclone.conf, HOME: /tmp }
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    read_only: true
+    tmpfs: ["/tmp:size=64m"]
+    volumes:
+      - ${MYTHLAB_DATA_DIR:-/srv/mythlab/data}:/srv/mythlab/data:ro
+      - ${MYTHLAB_VAR_DIR:-/srv/mythlab/var}/backups:/srv/mythlab/var/backups:ro
+
+  # Restore transport: the same image with write access. Used only by
+  # deploy/backup/restore.sh while the stack is stopped.
+  backup-restore:
+    image: ${RCLONE_IMAGE_REF:?set RCLONE_IMAGE_REF in deploy/.env}
+    profiles: ["restore"]
+    user: "10001:10001"
+    env_file: [./backup.env]
+    environment: { RCLONE_CONFIG: /tmp/rclone.conf, HOME: /tmp }
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    tmpfs: ["/tmp:size=64m"]
+    volumes:
+      - ${MYTHLAB_DATA_DIR:-/srv/mythlab/data}:/srv/mythlab/data
+      - ${MYTHLAB_VAR_DIR:-/srv/mythlab/var}/backups:/srv/mythlab/var/backups

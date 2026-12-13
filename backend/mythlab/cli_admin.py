@@ -311,6 +311,144 @@ def cmd_capacity(args: argparse.Namespace, settings: Settings) -> ExitCode:
     return 0
 
 
+# ------------------------------------------------------------------ backups
+
+
+def _snapshot_dir(settings: Settings, given: str | None) -> Path:
+    return Path(given) if given else settings.db_path.parent / "backups"
+
+
+def cmd_backup_db(args: argparse.Namespace, settings: Settings) -> ExitCode:
+    from mythlab.backup import BackupError, snapshot_database  # noqa: PLC0415
+
+    try:
+        snap = snapshot_database(settings.db_path, _snapshot_dir(settings, args.output))
+    except BackupError as exc:
+        return _fail(exc)
+    print(
+        f"{snap.path}  sha256 {snap.sha256}  {snap.size_bytes:,} bytes ({snap.raw_bytes:,} uncompressed)"
+    )
+    return 0
+
+
+def cmd_backup_verify(args: argparse.Namespace, _settings: Settings) -> ExitCode:
+    from mythlab.backup import BackupError, verify_snapshot  # noqa: PLC0415
+
+    try:
+        report = verify_snapshot(Path(args.snapshot))
+    except BackupError as exc:
+        return _fail(exc)
+    print(json.dumps(report, indent=2))
+    return 0
+
+
+def cmd_backup_restore(args: argparse.Namespace, settings: Settings) -> ExitCode:
+    from mythlab.backup import BackupError, restore_snapshot  # noqa: PLC0415
+
+    target = Path(args.to) if args.to else settings.db_path
+    try:
+        restore_snapshot(Path(args.snapshot), target, force=args.force)
+    except BackupError as exc:
+        return _fail(exc)
+    print(
+        f"Restored {args.snapshot} to {target}. Next: apply the deletion ledger "
+        "(mythlab deletions reapply) before starting the services."
+    )
+    return 0
+
+
+def _data_root(settings: Settings, given: str | None) -> Path:
+    if given:
+        return Path(given)
+    if settings.data_dir is None:
+        raise SystemExit("error: no data directory configured (CHESSMYTHLAB_DATA_DIR)")
+    return Path(settings.data_dir)
+
+
+def cmd_backup_manifest(args: argparse.Namespace, settings: Settings) -> ExitCode:
+    from datetime import UTC, datetime  # noqa: PLC0415
+
+    from mythlab.backup import BackupError, write_manifest  # noqa: PLC0415
+
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    output = (
+        Path(args.output)
+        if args.output
+        else _snapshot_dir(settings, None) / f"data-manifest-{stamp}.sha256"
+    )
+    try:
+        count = write_manifest(_data_root(settings, args.root), output)
+    except BackupError as exc:
+        return _fail(exc)
+    print(f"{output}  {count} files")
+    return 0
+
+
+def cmd_backup_verify_data(args: argparse.Namespace, settings: Settings) -> ExitCode:
+    from mythlab.backup import BackupError, verify_manifest  # noqa: PLC0415
+
+    try:
+        report = verify_manifest(_data_root(settings, args.root), Path(args.manifest))
+    except BackupError as exc:
+        return _fail(exc)
+    print(
+        f"Checked {report.checked} files: {len(report.missing)} missing, {len(report.mismatched)} changed."
+    )
+    for name in report.missing[:20]:
+        print(f"  missing  {name}")
+    for name in report.mismatched[:20]:
+        print(f"  changed  {name}")
+    return 0 if report.ok else 1
+
+
+def cmd_backup_prune(args: argparse.Namespace, settings: Settings) -> ExitCode:
+    from mythlab.backup import prune_local  # noqa: PLC0415
+
+    removed = prune_local(_snapshot_dir(settings, args.dir), args.keep_days)
+    print(f"Removed {len(removed)} local snapshot file(s) older than {args.keep_days} days.")
+    return 0
+
+
+def cmd_backup_status(args: argparse.Namespace, settings: Settings) -> ExitCode:
+    from mythlab.backup import latest_snapshot_age_hours  # noqa: PLC0415
+
+    age = latest_snapshot_age_hours(_snapshot_dir(settings, args.dir))
+    if age is None:
+        print("No database snapshot found.", file=sys.stderr)
+        return 1
+    print(f"Newest database snapshot: {age:.1f} hours old.")
+    return 0 if age <= args.max_age_hours else 1
+
+
+# ------------------------------------------------------------------ PGN sampling
+
+
+def cmd_pgn_sample(args: argparse.Namespace, _settings: Settings) -> ExitCode:
+    from mythlab.position_foundry.pgn_sample import sample_pgn  # noqa: PLC0415
+    from mythlab.position_foundry.sources import SourceError  # noqa: PLC0415
+
+    try:
+        if args.input == "-":
+            report = sample_pgn(
+                sys.stdin.buffer, Path(args.output), games=args.games, source_url=args.source_url
+            )
+        else:
+            with Path(args.input).open("rb") as handle:
+                report = sample_pgn(
+                    handle, Path(args.output), games=args.games, source_url=args.source_url
+                )
+    except (SourceError, OSError) as exc:
+        return _fail(exc)
+    print(
+        f"Wrote {report.games_written:,} complete games ({report.output_bytes:,} bytes, sha256 "
+        f"{report.output_sha256}); skipped {report.games_skipped} {report.skipped_reasons or ''}. "
+        f"Report: {args.output}.sample.json"
+    )
+    if report.reached_end_of_input and report.games_written < args.games:
+        print(f"The input ended after {report.games_written:,} valid games.", file=sys.stderr)
+    return 0
+
+
 # ------------------------------------------------------------------ parser
 
 
@@ -342,6 +480,53 @@ def add_admin_commands(sub: Any) -> None:
     users.add_parser("signout-all", help="end every sign-in session").set_defaults(
         func=cmd_users_signout_all
     )
+
+    backup = sub.add_parser(
+        "backup", help="verifiable database and data-directory backups"
+    ).add_subparsers(dest="backup_command", required=True)
+    p = backup.add_parser("db", help="consistent, verified, compressed database snapshot")
+    p.add_argument("--output", default=None, help="folder (default: backups/ beside the database)")
+    p.set_defaults(func=cmd_backup_db)
+    p = backup.add_parser("verify", help="check a snapshot's hash and integrity")
+    p.add_argument("snapshot")
+    p.set_defaults(func=cmd_backup_verify)
+    p = backup.add_parser(
+        "restore-db", help="install a verified snapshot as the database (services stopped)"
+    )
+    p.add_argument("snapshot")
+    p.add_argument("--to", default=None, help="target database path (default: the configured one)")
+    p.add_argument(
+        "--force", action="store_true", help="replace an existing database (kept as .replaced-*)"
+    )
+    p.set_defaults(func=cmd_backup_restore)
+    p = backup.add_parser("manifest", help="SHA-256 manifest of the data directory")
+    p.add_argument("--root", default=None)
+    p.add_argument("--output", default=None)
+    p.set_defaults(func=cmd_backup_manifest)
+    p = backup.add_parser("verify-data", help="check a data directory against a manifest")
+    p.add_argument("manifest")
+    p.add_argument("--root", default=None)
+    p.set_defaults(func=cmd_backup_verify_data)
+    p = backup.add_parser("prune", help="remove old local snapshot files (never user data)")
+    p.add_argument("--dir", default=None)
+    p.add_argument("--keep-days", type=int, default=7)
+    p.set_defaults(func=cmd_backup_prune)
+    p = backup.add_parser("status", help="exit 0 if the newest snapshot is recent enough")
+    p.add_argument("--dir", default=None)
+    p.add_argument("--max-age-hours", type=float, default=30.0)
+    p.set_defaults(func=cmd_backup_status)
+
+    pgn = sub.add_parser("pgn", help="PGN utilities").add_subparsers(
+        dest="pgn_command", required=True
+    )
+    p = pgn.add_parser(
+        "sample", help="first N complete, valid games of a PGN stream (.pgn or .pgn.zst)"
+    )
+    p.add_argument("--games", type=int, required=True)
+    p.add_argument("--output", required=True)
+    p.add_argument("--input", default="-", help="file, or - for standard input (default)")
+    p.add_argument("--source-url", default=None, help="recorded in the sample report")
+    p.set_defaults(func=cmd_pgn_sample)
 
     p = sub.add_parser("capacity", help="measure analysis cost on this server and suggest quotas")
     p.add_argument("--rounds", type=int, default=3, help="repetitions of the reference positions")

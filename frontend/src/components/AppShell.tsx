@@ -5,12 +5,13 @@ import type { ReactNode } from "react";
 import { api } from "../services/api";
 import { useSession } from "../services/session";
 
-export type Route = "explorer" | "foundry" | "engines" | "system" | "about" | "account" | "privacy";
+export type Route = "explorer" | "foundry" | "experiments" | "engines" | "system" | "about" | "account" | "privacy";
 
 // Only sections that exist are listed. Later sections appear when they are built.
 const NAV: { route: Route; label: string; glyph: string; localOnly?: boolean }[] = [
   { route: "explorer", label: "Explorer", glyph: "♞" },
   { route: "foundry", label: "Position Foundry", glyph: "▦" },
+  { route: "experiments", label: "Experiments", glyph: "⚗" },
   { route: "engines", label: "Engines", glyph: "⚙" },
   { route: "system", label: "System", glyph: "◉", localOnly: true },
   { route: "about", label: "About", glyph: "ⓘ" },

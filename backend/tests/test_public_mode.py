@@ -852,7 +852,7 @@ def test_visitor_jobs_have_a_time_limit() -> None:
 def test_readiness_reports_checks_without_details(app: FastAPI) -> None:
     res = client(app).get("/api/ready")
     assert res.status_code == 503  # no worker, no engine in this test
-    assert set(res.json()["checks"]) == {"database", "engine", "storage", "worker"}
+    assert set(res.json()["checks"]) == {"database", "disk", "engine", "storage", "worker"}
     assert res.json()["checks"]["database"] is True
 
 

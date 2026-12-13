@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 
 from app.deps import SessionDep, SettingsDep
 from app.redaction import job_for_public
@@ -54,10 +54,12 @@ def _require(session: SessionDep, job_id: str, principal: Principal) -> JobRecor
 
 
 @router.get("")
-def jobs(session: SessionDep, settings: SettingsDep, principal: PrincipalDep) -> dict[str, Any]:
+def jobs(
+    request: Request, session: SessionDep, settings: SettingsDep, principal: PrincipalDep
+) -> dict[str, Any]:
     owners = _owners(principal)
     found = [] if owners == [] else list_jobs(session, owners=owners)
-    worker = worker_status(settings)
+    worker = worker_status(settings, request.app.state.session_factory)
     if settings.is_public:
         worker = {"alive": worker["alive"], "pid": None, "current_job": None}
     return {"worker": worker, "jobs": [_out(settings, j) for j in found]}

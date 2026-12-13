@@ -243,13 +243,27 @@ Turns a hypothesis into a validated `ExperimentSpec` (Pydantic model, schema in 
 - The compiler never invents variables. If a phrase maps to nothing in the vocabulary, it is reported as unsupported.
 - A spec is **locked** (hashed and frozen) before it can run. Editing a locked spec creates a new version. This is the software equivalent of pre-registration.
 
+Implemented in Phase 4:
+
+| Module | Role |
+|---|---|
+| `spec.py` | `ExperimentSpec` v1, canonical JSON and SHA-256 |
+| `templates.py`, `templates/*.yaml` | the two templates and `build_spec`, which turns parameters into filters and the claim |
+| `vocabulary.yaml`, `vocabulary.py`, `extract.py` | rule-based question parsing ([VOCABULARY.md](../research/VOCABULARY.md)) |
+| `population.py` | the filter registry, Polars filters on stored columns, counts and the deterministic draw |
+| `transforms.py` | piece replacement and rim-knight relocation with the constructed-position checks |
+| `service.py` | drafts, versions, counts, previews, locking, verification, purge |
+| `jobs.py` | the `experiment.lock` and `experiment.verify` worker jobs |
+
+The draw orders eligible positions by `sha256(seed:position_id)`, skips positions beyond the per-game limit, and builds every arm of a unit; a unit is kept only if all its variants pass the checks. Because the order depends only on the spec and the dataset contents, a redraw reproduces the stored units exactly, which is what `verify` checks. Locking and verification run in the worker with progress and cancellation and write nothing until the draw is complete. The HTTP layer is `backend/app/api/experiments.py`; the command line is `mythlab experiment`.
+
 ### 4.6 `mythlab.simulation` and `mythlab.jobs`
 
 Simulation designs are plugins with one interface: `plan(spec) -> iterator of work items` and `execute(item) -> result row`. Work items have deterministic keys (`pair_id`, `arm`, `colour`), so a resumed run skips keys already stored. Results are appended in small batches inside SQLite transactions, which makes progress durable.
 
 Job table fields: `status`, `progress_done`, `progress_total`, `cancel_requested`, `heartbeat_at`, `attempt`. The worker checks `cancel_requested` between items and updates `heartbeat_at` every few seconds. On start-up, any job whose heartbeat is stale is marked `interrupted` and can be resumed.
 
-Implemented in 0.2.0 (`mythlab/jobs`): jobs are claimed with a conditional `UPDATE`, so two workers can never take the same job, and a file lock (`worker.lock`) allows only one worker per database. The worker samples its own resident memory between units and stops the job as `interrupted` if it passes `CHESSMYTHLAB_WORKER_MEMORY_CEILING_MB` (1,500 MB by default). The first SIGINT, SIGTERM or SIGHUP finishes the current unit, checkpoints and exits; a second signal exits at once. A worker started by `mythlab serve --worker` also watches its parent process and stops gracefully if the server disappears. Database migrations take a file lock, so the API and the worker can start against a fresh database at the same time.
+Implemented in 0.2.0 (`mythlab/jobs`): jobs are claimed with a conditional `UPDATE`, so two workers can never take the same job, and a file lock (`worker.lock`) allows only one worker per database. The worker samples its own resident memory between units and stops the job as `interrupted` if it passes `CHESSMYTHLAB_WORKER_MEMORY_CEILING_MB` (1,500 MB by default). The first SIGINT, SIGTERM or SIGHUP finishes the current unit, checkpoints and exits; a second signal exits at once. A worker started by `mythlab serve --worker` also watches its parent process and stops gracefully if the server disappears. Since migration 0005 the worker records its liveness in the database (`worker_heartbeats`, written at most every 10 seconds unless its state changes), so a process in another container, such as the public server's API, can tell whether it is alive; `mythlab worker-health` reads the same row. Database migrations take a file lock, so the API and the worker can start against a fresh database at the same time.
 
 ### 4.7 `mythlab.evidence` (Evidence Engine)
 

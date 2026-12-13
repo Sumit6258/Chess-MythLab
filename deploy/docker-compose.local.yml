@@ -1,21 +1,31 @@
 # Chess MythLab | Copyright © 2026 Sumit Suman. All rights reserved.
 #
-# Local rehearsal of the public stack, without backups or the tunnel:
+# Local rehearsal of the public stack (API and worker), without backups or the tunnel:
 #   docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.local.yml \
-#     --env-file deploy/local.env up --build app
+#     --env-file deploy/local.env up --build api worker
 # The API listens on http://127.0.0.1:8000 only. See docs/setup/DEPLOYMENT.md.
 
+x-local-app: &local-app
+  env_file: !reset []
+  environment:
+    CHESSMYTHLAB_MODE: public
+    CHESSMYTHLAB_ALLOWED_ORIGINS: http://localhost:5173
+    CHESSMYTHLAB_FRONTEND_URL: http://localhost:5173
+    CHESSMYTHLAB_PUBLIC_API_URL: http://localhost:8000
+  volumes: !override
+    - ./local-var:/srv/mythlab/var
+    - ./local-data:/srv/mythlab/data
+
 services:
-  app:
-    image: chess-mythlab-api:local
-    env_file: !reset []
-    environment:
-      CHESSMYTHLAB_ALLOWED_ORIGINS: http://localhost:5173
-      CHESSMYTHLAB_FRONTEND_URL: http://localhost:5173
-      CHESSMYTHLAB_PUBLIC_API_URL: http://localhost:8000
+  api:
+    <<: *local-app
+    build:
+      context: ..
+      dockerfile: deploy/docker/Dockerfile
     ports: ["127.0.0.1:8000:8000"]
-    volumes: !override
-      - ./local-var:/srv/mythlab/var
-      - ./local-data:/srv/mythlab/data
+  worker:
+    <<: *local-app
   litestream: !reset null
   cloudflared: !reset null
+  backup: !reset null
+  backup-restore: !reset null

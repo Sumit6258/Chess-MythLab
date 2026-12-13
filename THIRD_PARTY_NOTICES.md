@@ -20,6 +20,7 @@ Chess MythLab is copyright © 2026 Sumit Suman. It uses the third-party componen
 | zstandard (python-zstandard) | 0.26.0 | BSD-3-Clause; includes the Zstandard C library, BSD-3-Clause |
 | psutil | 7.2.2 | BSD-3-Clause |
 | python-dotenv | 1.2.4 | BSD-3-Clause |
+| PyYAML | 6.0.4 | MIT |
 | click | 8.5.1 | BSD-3-Clause |
 | AnyIO | 4.16.0 | MIT |
 | h11 | 0.16.0 | MIT |
@@ -31,7 +32,7 @@ Chess MythLab is copyright © 2026 Sumit Suman. It uses the third-party componen
 | typing-extensions | 4.16.0 | PSF-2.0 |
 | typing-inspection | 0.4.5 | MIT |
 
-Development tools (pytest, Hypothesis, httpx2, Ruff, mypy, types-psutil) are used only for testing and are not part of the application.
+Development tools (pytest, Hypothesis, httpx2, Ruff, mypy, types-psutil, types-pyyaml) are used only for testing and are not part of the application.
 
 ## Frontend (bundled into the production build)
 
@@ -60,6 +61,6 @@ Build and test tools (Vite, @vitejs/plugin-react, TypeScript, Vitest, jsdom, Tes
 
 ## Public server components
 
-The public server image (`deploy/docker/Dockerfile`) is built on the official `python:3.14-slim-trixie` image (Python under PSF-2.0, Debian packages under their own free licences, recorded in `/usr/share/doc/*/copyright` inside the image). Database replication (Litestream) and the Cloudflare Tunnel client (cloudflared), both Apache-2.0, run as separate containers published by their authors and are not part of the Chess MythLab image.
+The public server image (`deploy/docker/Dockerfile`) is built on the official `python:3.14-slim-trixie` image (Python under PSF-2.0, Debian packages under their own free licences, recorded in `/usr/share/doc/*/copyright` inside the image). Database replication (Litestream, Apache-2.0), the Cloudflare Tunnel client (cloudflared, Apache-2.0) and the backup transfer tool (rclone, MIT) run as separate containers published by their authors and are not part of the Chess MythLab image.
 
 The full licence texts are distributed with each package in its installed location (`site-packages` for Python, `node_modules` for npm).

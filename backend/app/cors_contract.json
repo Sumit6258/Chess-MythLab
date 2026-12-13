@@ -1,0 +1,8 @@
+{
+  "_comment": "Chess MythLab | Copyright © 2026 Sumit Suman. All rights reserved. The cross-origin contract between the frontend and the public API. app/main.py configures CORS from this file; frontend/src/services/cors.contract.test.ts checks every API call against it; backend/tests/test_api_contract.py checks every call against the real routes and preflight responses.",
+  "methods": ["GET", "POST", "PUT"],
+  "request_headers": ["Content-Type", "X-MythLab-Client"],
+  "exposed_headers": ["Retry-After", "Content-Disposition"],
+  "credentials": true,
+  "max_age_seconds": 600
+}

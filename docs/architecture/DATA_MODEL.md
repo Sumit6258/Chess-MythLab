@@ -147,9 +147,11 @@ Profiles are immutable from creation: a `before_update` listener rejects every c
 
 ### Experiments
 
-**`experiments`**: `id` (`MYTH-0001`), `version`, `title`, `template_id`, `template_version`, `question_text`, `spec_json`, `spec_sha256`, `status` (`draft`, `locked`, `running`, `completed`, `failed`, `cancelled`), `created_at`, `locked_at`, `parent_version_id`
+**`experiments`** (implemented, migration 0006): `id` (`MYTH-0001.v1`), `hypothesis_id` (`MYTH-0001`; indexed), `version` (unique with `hypothesis_id`), `owner_id` (indexed), `title`, `template_id`, `template_version`, `question_text`, `spec_json` (canonical JSON), `spec_sha256` (set at lock), `status` (`draft`, `locked`; Phase 5 adds run states in its own table), `unit_count`, `lock_report_json` (counts, rejections, units drawn, evaluator), `parent_version_id` (FK to `experiments`), `created_at`, `updated_at`, `locked_at`
 
-**`experiment_positions`**: `experiment_id`, `position_id`, `fen`, `arm`, `pair_id`, `group_id`, `origin`, `features_json`. A copy of the exact positions used, so reports work when the HDD is disconnected.
+**`experiment_positions`** (implemented, migration 0006): `id`, `experiment_id` (FK, cascade), `pair_id` (`U00001`), `arm`, `position_id`, `fen`, `group_id`, `origin` (the dataset origin for the original arm, `constructed` for variants), `features_json` (owner, dataset, changed squares, phase, openness, quiet, material signature). Unique on (`experiment_id`, `pair_id`, `arm`). A copy of the exact positions used, so reports work when the data drive is disconnected.
+
+A locked experiment never changes. A SQLAlchemy `before_update` listener refuses any change to a row whose stored status is `locked` and any change to a stored position; three SQLite triggers refuse the same through raw SQL (`experiments_locked_are_immutable`, `experiment_positions_are_immutable`, `experiment_positions_only_while_draft`). Locking inserts the positions first and sets the status last, in one transaction. Deletion is allowed only for drafts and for account deletion in public mode. A dataset that a locked experiment uses cannot be removed.
 
 **`runs`**: `id`, `experiment_id`, `experiment_version`, `engine_profile_id` (nullable), `model_id` (nullable), `evaluator_kind` (`engine`, `tablebase`, `mythnet`), `seed`, `status`, `started_at`, `finished_at`, `fingerprint_json` (code version, library versions, OS, engine identity), `notes`
 
@@ -165,6 +167,8 @@ Unique index on (`run_id`, `item_key`). The worker inserts with "insert or ignor
 ### Jobs
 
 **`jobs`** (implemented): `id`, `type`, `payload_json`, `status` (`queued`, `running`, `completed`, `failed`, `cancelled`, `interrupted`; indexed), `progress_done`, `progress_total`, `progress_unit`, `progress_note`, `cancel_requested`, `attempt`, `checkpoint_json`, `result_json`, `status_reason`, `peak_rss_mb`, `created_at`, `started_at`, `heartbeat_at`, `finished_at`
+
+**`worker_heartbeats`** (implemented, migration 0005): `worker_id` (primary key; one worker, `main`), `hostname`, `pid`, `heartbeat_at`, `current_job_id`, `stopped`, `version`. Written by the worker at most every 10 seconds, read by `/api/ready`, `/api/jobs` and `mythlab worker-health`.
 
 `checkpoint_json` holds the job handler's resume state; for dataset generation it is the number of fully written units. `status_reason` explains every non-successful end in plain words, for example which signal stopped the worker or that the memory ceiling was reached. Interrupted, cancelled and failed jobs can be resumed.
 
@@ -245,11 +249,18 @@ decision:
 
 Validation rules enforced by Pydantic validators:
 
-- Every arm ID referenced in `claim.compare` exists.
-- Every filter key is a known feature with a documented definition; unknown keys are an error, not ignored.
-- `rope` is symmetric unless `allow_asymmetric_rope: true` is set explicitly.
-- A spec with `evaluator.kind: engine` must reference an existing, immutable engine profile.
-- `spec_sha256` is computed over the canonical JSON form (sorted keys) at lock time.
+Validation rules (implemented in `backend/mythlab/compiler/spec.py`):
+
+- Unknown fields are an error at every level, including inside arms, transforms and filters.
+- Arm IDs are unique, exactly one arm has no transform (the original position), and every arm ID in `claim.compare` exists.
+- Every filter key is registered in `backend/mythlab/compiler/population.py` with a definition and a value check; unknown keys are an error, not ignored. Filters marked as evaluation filters (`abs_eval_cp_max`) are stored now and applied in Phase 5.
+- `constructed_position_checks` includes `legal`; `population.datasets` lists no dataset twice.
+- `rope` contains zero and is symmetric unless `allow_asymmetric_rope: true` is set explicitly; `min_units` is at most `n_units`.
+- A spec created from a template must keep the template's arms, fixed filters, checks and allowed origins (`check_against_template`).
+- The engine profile is checked when locking, not when parsing: it must exist, be visible to the caller, belong to an active engine, be reproducible (node or depth limit) and have a passed determinism check.
+- `spec_sha256` is the SHA-256 of the canonical JSON form (sorted keys, no spaces) and is stored at lock time.
+
+Template parameters (`openness`, `phase`, `queens`, `quiet`, `eval_window_cp`, `compare`, `direction`) are not part of the spec; `build_spec` turns them into filters and the claim. The vocabulary that maps questions to them is in [VOCABULARY.md](../research/VOCABULARY.md).
 
 ---
 

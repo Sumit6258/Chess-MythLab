@@ -8,6 +8,7 @@ This guide covers the code layout, quality checks and conventions used in Chess 
 backend/
   mythlab/            core library (no web imports)
     chess/            validation, position identity, replay, PGN, features
+    compiler/         Myth Compiler: spec, templates, vocabulary, population, transforms, locking jobs
     database/         SQLAlchemy models, sessions, migrations runner
     diagnostics/      hardware and environment report
     engines/          UCI sessions, registry, profiles, engine slot, logs, checks, analysis
@@ -17,6 +18,7 @@ backend/
     storage/          data-directory contract, atomic writes, guards, doctor
     cli.py            `mythlab` command
     cli_engine.py     `mythlab engine` commands
+    cli_experiment.py `mythlab experiment` commands
     config.py         typed settings (CHESSMYTHLAB_* variables)
   app/                FastAPI adapters: routes, schemas, dependencies
   migrations/         Alembic environment and revisions
@@ -25,8 +27,9 @@ frontend/
   src/chessboard/     Specimen Board, move list, promotion picker, pure game logic
   src/components/     application shell, feature card
   src/engines/        Engines page parts, Explorer analysis panel, pure engine helpers
+  src/experiments/    experiment builder parts, arm boards, job watcher, pure builder logic
   src/foundry/        Position Foundry components, form and filter logic, shared job poller
-  src/pages/          Explorer, Position Foundry, Engines, System, About
+  src/pages/          Explorer, Position Foundry, Experiments, Engines, System, About, Account, Privacy
   src/services/       typed API client
   src/styles/         design tokens and styles
 docs/                 architecture, research, design and setup documents
@@ -61,6 +64,8 @@ Test design:
 - `test_api_engines.py` exercises the engine routes, including the busy (409), changed-binary (409) and crashed-engine (502) responses.
 - `test_engines_real.py` repeats key checks against a real engine: a mate in one, a determinism check, MultiPV ranking and the SIGKILL orphan test. It uses `CHESSMYTHLAB_TEST_ENGINE` if set, otherwise the usual install locations, and is skipped when no engine is found.
 - `test_api_foundry.py` exercises the dataset and job routes, including rejection of unknown filter names and the typed-name confirmation for removal.
+- `test_compiler.py` covers the experiment spec (unknown fields at every level, invalid values, a stable hash), templates, the vocabulary (table-driven questions, unsupported phrases, consistency), transforms (only the intended squares change, seeded choices, nearest valid square, and a Hypothesis test that every accepted variant is legal), population counts against an independent count from the stored FENs, the deterministic draw, locking, verification (including a tampered position), versions, draft removal, the dataset guard and the account purge. Locked experiments are tested against both the ORM listener and the SQLite triggers.
+- `test_api_experiments.py` exercises the experiment routes and jobs end to end, an interrupted lock that leaves the draft unchanged and then resumes, a draft changed after the lock request, the `mythlab experiment` command line, and public mode: isolation between accounts, limits, unpublished profiles and account deletion. `tests/compiler_fixtures.py` builds seeded FEN datasets and a profile with a recorded determinism check.
 - `test_storage.py::TestInspect::test_not_writable` is skipped when tests run as root, because root ignores file permissions.
 
 ## 3. Frontend checks

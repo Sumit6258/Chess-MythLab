@@ -1,0 +1,50 @@
+# Chess MythLab | Copyright © 2026 Sumit Suman. All rights reserved.
+# Template: "a knight on the rim is dim" (methodology section 10, bonus template).
+id: knight_rim_relocation
+version: 1
+title: Knight on the rim versus knight in the centre
+principle: A knight on the rim is dim.
+description: >-
+  Real positions where the side to move has a knight on the edge of the board.
+  Each unit is the original position (RIM) plus one constructed variant (CENTRE)
+  in which that knight (chosen at random from the seed if there are several)
+  stands on the nearest empty central square (c3 to f6) that passes every
+  validity check.
+owner: The side to move.
+parameters:
+  direction:
+    label: Claimed direction
+    values: [less, greater, two_sided]
+    default: less
+  openness:
+    label: Position type
+    values: [any, open, semi_open, closed]
+    default: any
+  phase:
+    label: Game phase
+    values: [any, opening, middlegame, endgame]
+    default: middlegame
+  queens:
+    label: Queens
+    values: [any, present, absent]
+    default: any
+  quiet:
+    label: Quiet positions only
+    values: [true, false]
+    default: true
+  eval_window_cp:
+    label: Balanced positions only (engine evaluation within plus or minus, centipawns; applied in Phase 5)
+    values: [none, 100, 150, 250]
+    default: 150
+arms:
+  - id: RIM
+    label: Knight on the rim (original position)
+    transform: null
+  - id: CENTRE
+    label: Knight moved to the nearest valid central square
+    transform: {type: relocate_piece, piece: N, from_region: rim, to_region: centre, rule: nearest_valid}
+compare: [RIM, CENTRE]
+claim_statement: "Arm {a} scores {direction_words} arm {b} for the side to move"
+fixed_filters:
+  owner_knight_on_rim: true
+constructed_position_checks: [legal, side_not_to_move_not_in_check, no_hanging_substituted_piece]

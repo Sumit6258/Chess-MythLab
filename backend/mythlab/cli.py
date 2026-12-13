@@ -171,6 +171,21 @@ def cmd_worker(args: argparse.Namespace, settings: Settings) -> ExitCode:
     return 0
 
 
+def cmd_worker_health(_args: argparse.Namespace, settings: Settings) -> ExitCode:
+    """Exit 0 when the worker's database heartbeat is fresh (container health check)."""
+    from mythlab.jobs import worker_status  # noqa: PLC0415
+
+    status = worker_status(settings)
+    if status["alive"]:
+        print(f"Worker alive (pid {status['pid']}, job {status['current_job'] or 'none'}).")
+        return 0
+    print(
+        f"Worker not alive (last heartbeat {status.get('heartbeat_at') or 'never'}).",
+        file=sys.stderr,
+    )
+    return 1
+
+
 def _build_params(args: argparse.Namespace) -> Any:
     from mythlab.position_foundry.params import (  # noqa: PLC0415
         FenListParams,
@@ -630,11 +645,17 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 - declarative pa
     p.add_argument("--yes", action="store_true", help="confirm")
     p.set_defaults(func=cmd_datasets_remove)
 
+    sub.add_parser(
+        "worker-health", help="exit 0 if the background worker is alive (health checks)"
+    ).set_defaults(func=cmd_worker_health)
+
     from mythlab.cli_admin import add_admin_commands  # noqa: PLC0415
     from mythlab.cli_engine import add_engine_commands  # noqa: PLC0415
+    from mythlab.cli_experiment import add_experiment_commands  # noqa: PLC0415
 
     add_engine_commands(sub)
     add_admin_commands(sub)
+    add_experiment_commands(sub)
 
     p = sub.add_parser("serve", help="run the API server")
     p.add_argument("--host", default="127.0.0.1")

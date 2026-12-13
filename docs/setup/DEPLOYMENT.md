@@ -2,170 +2,323 @@
 
 Copyright © 2026 Sumit Suman. All rights reserved.
 
-How the public site at <https://chess.sumitsuman.com> is deployed, backed up, restored and upgraded. The architecture and its security controls are described in [PUBLIC_MODE.md](../architecture/PUBLIC_MODE.md).
+How the public site at <https://chess.sumitsuman.com> is deployed, secured, backed up, restored and upgraded. The architecture and its security controls are in [PUBLIC_MODE.md](../architecture/PUBLIC_MODE.md).
 
-Status: the code and configuration for this procedure exist (release 0.3.1 candidate). No server, account or paid resource has been created. Sections 2 onwards are carried out by the owner in Stage C, after approval; every account, payment method, OAuth application and credential belongs to the owner and stays with the owner.
+Status: every file this procedure uses exists and is tested (sections 2, 9 and 11 also run in CI). No server, account or paid resource has been created. Sections 3 onwards are carried out by the owner in Stage C, after approval; every account, payment method, OAuth application and credential belongs to the owner.
 
-## 1. Local rehearsal (optional, no cost)
+Commands prefixed with `$` run on the owner's computer; commands without a prefix run on the server as the admin user (with `sudo` where shown). On the server, `docker compose` commands run in `/opt/chess-mythlab/deploy`.
 
-The public stack can be rehearsed on a development machine with Docker Desktop (about 2 GB of memory while running). The everyday workflow does not need Docker.
+## 1. What runs
+
+| Service | Image | Memory limit | Role |
+|---|---|---|---|
+| `api` | Chess MythLab (private GHCR) | 1,200 MB | FastAPI, one process; runs capped Stockfish searches |
+| `worker` | the same image | 1,500 MB | Background jobs; liveness in the database |
+| `litestream` | `litestream/litestream` | 256 MB | Continuous database replication to R2 |
+| `cloudflared` | `cloudflare/cloudflared` | 256 MB | Cloudflare Tunnel; the only way in |
+| `backup` | `rclone/rclone` | (runs nightly) | Nightly data and snapshot copy to R2 |
+
+Server: 2 vCPU, 4 GB memory, 80 GB disk, Ubuntu 24.04 LTS. The limits above total 3.2 GB, leaving room for the operating system. The API and worker share `/srv/mythlab/var` (database, locks, logs, local snapshots) and `/srv/mythlab/data` (data directory). No port is published on the host.
+
+## 2. Local rehearsal (no cost)
 
 ```bash
-# From the repository root
-docker build -f deploy/docker/Dockerfile -t chess-mythlab-api:local .
-cp deploy/local.env.example deploy/local.env
-mkdir -p deploy/local-var deploy/local-data
-COMPOSE="docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.local.yml --env-file deploy/local.env"
-$COMPOSE run --rm app storage init --allow-same-device
-$COMPOSE up app
+$ docker build -f deploy/docker/Dockerfile -t chess-mythlab-api:local .
+$ cp deploy/local.env.example deploy/local.env
+$ mkdir -p deploy/local-var deploy/local-data
+$ COMPOSE="docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.local.yml --env-file deploy/local.env"
+$ $COMPOSE run --rm api storage init --allow-same-device
+$ $COMPOSE up api worker
+$ curl http://127.0.0.1:8000/api/ready
+$ cd frontend && VITE_API_BASE=http://localhost:8000 npm run dev
 ```
 
-The API answers on <http://127.0.0.1:8000> in public mode: `curl http://127.0.0.1:8000/api/ready` should report every check as `true`. To use it from the frontend:
+On Linux, give the local folders to uid 10001 first: `sudo chown -R 10001:10001 deploy/local-var deploy/local-data`. Sign-in needs a GitHub OAuth app with callback `http://localhost:8000/api/auth/github/callback`; everything else works without one.
 
-```bash
-cd frontend
-VITE_API_BASE=http://localhost:8000 npm run dev
-```
+CI covers the same ground: the **Container** workflow (started by hand) builds the image, runs the API and worker as separate containers, checks readiness, an analysis, gating and worker recovery; the **backup-drill** job in CI runs a nightly backup and a full restore with the pinned rclone on every push.
 
-GitHub sign-in needs a GitHub OAuth application whose callback is `http://localhost:8000/api/auth/github/callback`; without one, everything except sign-in works. On Linux, give the two local folders to uid 10001 first (`sudo chown -R 10001:10001 deploy/local-var deploy/local-data`).
+## 3. Accounts the owner creates
 
-The **Container** workflow in GitHub Actions (`.github/workflows/container.yml`, started by hand) builds the same image and runs a smoke test: migrations, engine registration, readiness, one analysis and route gating. It pushes nothing.
-
-## 2. Accounts and secrets the owner creates
-
-| Item | Purpose | Notes |
+| Item | Purpose | Cost |
 |---|---|---|
-| DigitalOcean account, Basic droplet 2 vCPU / 4 GB / 80 GB, Bangalore | The server | About $24 a month; set a billing alert at $30 (an alert, not a cap) |
-| Cloudflare Tunnel `chess-mythlab` | Carries API traffic to the server | Public hostname `api.chess.sumitsuman.com` → service `http://app:8000`; token goes into `deploy/cloudflared.env` |
-| Cloudflare R2 bucket `chess-mythlab-backups` and an API token limited to that bucket | Database replication, nightly data copy | Token goes into `deploy/litestream.env`; add a lifecycle rule that expires objects after 30 days in the data-copy prefix |
-| GitHub OAuth application | Sign-in | Homepage `https://chess.sumitsuman.com`; callback `https://api.chess.sumitsuman.com/api/auth/github/callback`; no scopes; client ID and secret go into `deploy/mythlab.env` |
-| GitHub Container Registry package `chess-mythlab-api`, private | Stores the image | Never made public (licensing: [THIRD_PARTY_AUDIT.md](../legal/THIRD_PARTY_AUDIT.md)) |
-| Uptime monitor (free tier) | Alerts when `/api/ready` fails | Check `https://api.chess.sumitsuman.com/api/ready` every 5 minutes |
+| DigitalOcean: Basic droplet, 2 vCPU / 4 GB / 80 GB SSD, Bangalore (BLR1), Ubuntu 24.04, Monitoring enabled | The server | About $24 a month; billing alert at $30 (an alert, not a cap) |
+| Cloudflare Tunnel `chess-mythlab` | Carries API traffic | Free |
+| Cloudflare R2 bucket `chess-mythlab-backups`, two API tokens each limited to Object Read & Write on that bucket (one for Litestream, one for rclone) | Backups | Free within 10 GB-month storage; then $0.015 per GB-month, no egress fees |
+| GitHub OAuth app | Sign-in | Free |
+| GitHub Container Registry package `chess-mythlab-api`, private | Image storage | Free within the account's included package storage |
+| Uptime monitor (free tier) on `https://api.chess.sumitsuman.com/api/ready` | Alerts | Free |
 
-Secrets live only in the three `deploy/*.env` files on the server (mode 600, owner `root`), in the owner's password manager, and, for the deploy workflow added in Stage C, in GitHub Actions secrets. They are never committed: `.gitignore` excludes `deploy/*.env`.
+Secrets live only in `deploy/*.env` on the server (mode 600), in the owner's password manager and, for publishing, in GitHub's own token. `.gitignore` excludes `deploy/*.env`.
 
-## 3. Prepare the server
+## 4. Container registry (private)
 
-On a fresh Ubuntu 24.04 droplet:
+A package first created by a workflow inherits the repository's visibility, and this repository is public. So the owner creates the package once, privately, from their own computer, and the release workflow only ever pushes to that existing private package.
+
+1. Create a classic personal access token with only `write:packages`, valid 7 days.
+2. Push a first image; a package created this way, without a repository link, is private:
+   ```bash
+   $ echo "$TOKEN" | docker login ghcr.io -u Sumit6258 --password-stdin
+   $ docker build -f deploy/docker/Dockerfile -t ghcr.io/sumit6258/chess-mythlab-api:bootstrap .
+   $ docker push ghcr.io/sumit6258/chess-mythlab-api:bootstrap
+   ```
+3. On GitHub, open the package: confirm **Private**; under **Manage Actions access** add the `Chess-MythLab` repository with the **Write** role. Delete the token.
+4. Release: set `__version__` in `backend/mythlab/__init__.py`, commit, then tag and push (`git tag v0.3.1 && git push origin v0.3.1`). The **Release image** workflow refuses to run unless the package is private, refuses to overwrite an existing version, and prints the line `MYTHLAB_IMAGE_REF=ghcr.io/sumit6258/chess-mythlab-api:0.3.1@sha256:...` for the server.
+5. For the server, create a classic token with only `read:packages` (90 days, renewed by the owner).
+
+## 5. Prepare the server
+
+### 5.1 Admin user and SSH
+
+Create the droplet with the owner's SSH key (no password). Then, as root, the only time root is used:
 
 ```bash
-# Firewall: SSH only. The tunnel is outbound; no web port is opened.
-ufw default deny incoming && ufw allow OpenSSH && ufw enable
-# Docker Engine and the compose plugin from Docker's apt repository (docs.docker.com/engine/install/ubuntu)
-apt-get install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin zstd
-# Folders for the database and the data directory, owned by the container user
-install -d -o 10001 -g 10001 -m 750 /srv/mythlab/var /srv/mythlab/data
-# The deploy folder: compose file, Litestream config and the env templates
-git clone https://github.com/Sumit6258/chess-mythlab.git /opt/chess-mythlab
+adduser --disabled-password --gecos "" sumit
+usermod -aG sudo sumit
+install -d -m 700 -o sumit -g sumit /home/sumit/.ssh
+install -m 600 -o sumit -g sumit /root/.ssh/authorized_keys /home/sumit/.ssh/authorized_keys
+passwd sumit        # a long password, needed for sudo only; SSH never accepts passwords
+```
+
+Harden SSH. Keep the current session open until a new login as `sumit` works:
+
+```bash
+sudo tee /etc/ssh/sshd_config.d/60-mythlab.conf >/dev/null <<'EOF'
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes
+AuthenticationMethods publickey
+AllowUsers sumit
+MaxAuthTries 3
+LoginGraceTime 30
+X11Forwarding no
+AllowAgentForwarding no
+AllowTcpForwarding no
+EOF
+sudo sshd -t && sudo systemctl reload ssh
+$ ssh sumit@<droplet ip>     # in a second terminal, before closing the first
+```
+
+### 5.2 Firewalls
+
+```bash
+sudo ufw default deny incoming
+sudo ufw default allow outgoing
+sudo ufw limit OpenSSH        # allows SSH, rate-limits repeated connections
+sudo ufw enable
+sudo ufw status verbose
+```
+
+In the DigitalOcean control panel, also create a Cloud Firewall for the droplet: inbound TCP 22 only; outbound all. The tunnel is outbound, so no web port is ever opened. Docker's published ports would bypass ufw, which is why the Compose file publishes none.
+
+### 5.3 Automatic security updates
+
+```bash
+sudo apt-get update && sudo apt-get install -y unattended-upgrades
+sudo dpkg-reconfigure -f noninteractive unattended-upgrades
+sudo tee /etc/apt/apt.conf.d/52mythlab-reboot >/dev/null <<'EOF'
+Unattended-Upgrade::Automatic-Reboot "true";
+Unattended-Upgrade::Automatic-Reboot-Time "03:30";
+EOF
+sudo unattended-upgrade --dry-run --debug | tail -n 5
+```
+
+Security updates install daily; when a kernel update needs it, the server reboots at 03:30 UTC and the stack restarts itself (`restart: unless-stopped`). Docker packages are upgraded by hand (section 12).
+
+### 5.4 Docker Engine (official repository)
+
+```bash
+sudo apt remove $(dpkg --get-selections docker.io docker-compose docker-compose-v2 docker-doc podman-docker containerd runc | cut -f1)
+sudo apt update
+sudo apt install -y ca-certificates curl
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+sudo tee /etc/apt/sources.list.d/docker.sources >/dev/null <<EOF
+Types: deb
+URIs: https://download.docker.com/linux/ubuntu
+Suites: $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}")
+Components: stable
+Architectures: $(dpkg --print-architecture)
+Signed-By: /etc/apt/keyrings/docker.asc
+EOF
+sudo apt update
+sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+sudo systemctl status docker --no-pager
+sudo docker run --rm hello-world
+sudo usermod -aG docker sumit       # log out and in again to use docker without sudo
+```
+
+The first command reports nothing to remove on a fresh droplet. Membership of the `docker` group is equivalent to root; only `sumit` is added.
+
+### 5.5 Logs, folders and configuration
+
+```bash
+sudo tee /etc/systemd/journald.conf.d/60-mythlab.conf >/dev/null <<'EOF'
+[Journal]
+SystemMaxUse=500M
+EOF
+sudo systemctl restart systemd-journald
+sudo install -d -o 10001 -g 10001 -m 750 /srv/mythlab/var /srv/mythlab/data /srv/mythlab/var/backups
+sudo git clone https://github.com/Sumit6258/Chess-MythLab.git /opt/chess-mythlab
+sudo chown -R sumit:sumit /opt/chess-mythlab
 cd /opt/chess-mythlab/deploy
-for f in mythlab litestream cloudflared; do cp $f.env.example $f.env; chmod 600 $f.env; done
+for f in mythlab litestream cloudflared backup; do cp $f.env.example $f.env; chmod 600 $f.env; done
 cp versions.env.example .env
 ```
 
-Fill in the three env files and `deploy/.env` (image tags). Pin each image by digest (`name:tag@sha256:...`) before the first production start.
-
-## 4. Build and ship the image
-
-The image is built from a tagged commit and pushed to the private registry (the push workflow is added in Stage C):
+Fill in the four env files. Put the release workflow's `MYTHLAB_IMAGE_REF` line into `.env`, then pin the third-party images to digests:
 
 ```bash
-docker build -f deploy/docker/Dockerfile -t ghcr.io/sumit6258/chess-mythlab-api:0.3.1 .
-docker push ghcr.io/sumit6258/chess-mythlab-api:0.3.1
+echo "$READ_TOKEN" | docker login ghcr.io -u Sumit6258 --password-stdin
+./pin-images.sh
+cat .env
 ```
 
-On the server, log in to GHCR with a token that can only read packages: `docker login ghcr.io -u Sumit6258`.
-
-## 5. First start
+## 6. First start
 
 ```bash
-cd /opt/chess-mythlab/deploy
-docker compose run --rm app storage init --allow-same-device   # once: marks the data directory
+docker compose pull
+docker compose run --rm api storage init --allow-same-device   # once: marks the data directory
 docker compose up -d
-docker compose logs app | head -20                             # bootstrap: engine and public profiles
-docker compose exec app python -c \
-  "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/api/ready').read().decode())"
+docker compose ps                                              # api and worker become "healthy"
+docker compose logs api | head -n 20                           # bootstrap: engine and public profiles
+docker compose exec api python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/api/ready').read().decode())"
 ```
 
-`mythlab admin bootstrap` runs at every start. It registers `/usr/games/stockfish` (idempotent, by SHA-256) and creates and publishes two profiles: `public-quick` for everyone and `public-standard` for signed-in visitors, at the node caps in `mythlab.env`. Then verify the engine and measure the server:
+`mythlab admin bootstrap` runs at every API start: it registers `/usr/games/stockfish` (idempotent, by SHA-256) and creates and publishes `public-quick` (everyone) and `public-standard` (signed-in visitors) at the node caps in `mythlab.env`. Then check reproducibility and measure the server:
 
 ```bash
-docker compose exec app mythlab engine list
-docker compose exec app mythlab engine check <engine id> --profile <public-standard profile id> --now
-docker compose exec app mythlab capacity --rounds 3
+docker compose exec api mythlab engine list
+docker compose exec api mythlab engine published
+docker compose exec api mythlab engine check <engine id> --profile <public-quick profile id>
+docker compose exec api mythlab engine check <engine id> --profile <public-standard profile id>
+docker compose exec api mythlab jobs list                      # wait for the check to complete
+docker compose exec api mythlab engine show <engine id>        # both determinism checks must pass
+docker compose exec api mythlab capacity --rounds 3
 ```
 
-The determinism check must pass. Set the daily analysis quotas in `mythlab.env` from the `capacity` report (divide the tier totals by the expected number of visitors a day), then `docker compose up -d` to apply them.
+The checks are queued for the worker (the worker holds the job lock, so `--now` would refuse). Experiments can be locked only with a profile whose determinism check passed on this server, so both published profiles need one; run the checks again after any Stockfish or image upgrade that changes the engine binary. Set the daily analysis quotas in `mythlab.env` from the `capacity` report, dividing each tier's total by the expected number of visitors a day, then `docker compose up -d` to apply them.
 
-## 6. Cloudflare
+## 7. Cloudflare
 
-- **DNS and tunnel:** the tunnel's public hostname creates the proxied `api.chess.sumitsuman.com` record.
-- **Edge rate limiting:** one rule on `api.chess.sumitsuman.com/api/engines/*/analyse`, for example 20 requests per minute per IP with a one-minute block. The application enforces its own limits behind it.
-- **Pages:** in the `chess-mythlab` Pages project, set the build environment variable `VITE_API_BASE=https://api.chess.sumitsuman.com` and redeploy. `frontend/public/_headers` sets the frontend's Content Security Policy; its `connect-src` must name the same API origin.
+- **Tunnel:** the public hostname `api.chess.sumitsuman.com` → service `http://api:8000` creates the proxied DNS record.
+- **Edge rate limit:** one rule on `api.chess.sumitsuman.com/api/engines/*/analyse`, for example 20 requests per minute per IP, block for one minute.
+- **Pages:** set the build variable `VITE_API_BASE=https://api.chess.sumitsuman.com` in the Pages project and redeploy. `frontend/public/_headers` already allows that origin in `connect-src`.
 
-## 7. Curated public dataset (owner decision 10)
+## 8. Curated public dataset (owner decision 10)
 
-The first curated dataset is a sample of one month of the Lichess standard rated game database, which is published under CC0. Its source, licence, date and processing are recorded with it, shown on the dataset page and written to `provenance.json` beside the data; the generation parameters and the SHA-256 of the input file are in `manifest.json`.
+The first curated dataset samples one month of the Lichess standard rated database (CC0). The sampler reads the stream only until it has the requested number of complete, valid games, so the multi-gigabyte file is never downloaded in full:
 
 ```bash
-# On the server: take the start of one monthly file without downloading all of it
 MONTH=2026-11
-install -d -o 10001 -g 10001 /srv/mythlab/data/imports
-curl -L "https://database.lichess.org/standard/lichess_db_standard_rated_${MONTH}.pgn.zst" \
-  | zstd -dc | head -n 1500000 > /srv/mythlab/data/imports/lichess-${MONTH}-sample.pgn
-chown 10001:10001 /srv/mythlab/data/imports/lichess-${MONTH}-sample.pgn
-docker compose exec app mythlab foundry pgn /srv/mythlab/data/imports/lichess-${MONTH}-sample.pgn \
+URL="https://database.lichess.org/standard/lichess_db_standard_rated_${MONTH}.pgn.zst"
+curl -fsSL "$URL" | docker compose exec -T worker mythlab pgn sample --games 25000 \
+  --source-url "$URL" --output /srv/mythlab/data/imports/lichess-${MONTH}-sample.pgn
+cat /srv/mythlab/data/imports/lichess-${MONTH}-sample.pgn.sample.json
+```
+
+The sampler writes a game only if it has tags, ends with a result marker, parses without errors and has at least one move; the output ends exactly at a game boundary and is read back to confirm the count. The report records counts, skipped games by reason, the output's SHA-256 and the first and last games' headers. Then build the dataset with its provenance:
+
+```bash
+docker compose exec api mythlab foundry pgn /srv/mythlab/data/imports/lichess-${MONTH}-sample.pgn \
   --name "Lichess ${MONTH} sample" --max-games 25000 --per-game 4 --seed 1 \
   --source-name "Lichess open database (standard rated games)" \
-  --source-url "https://database.lichess.org/" --licence CC0-1.0 \
-  --source-date ${MONTH} --retrieved-at $(date -u +%Y-%m-%d) \
-  --processing "First 1,500,000 lines of the decompressed monthly file; up to 25,000 games, 4 positions per game, seed 1."
+  --source-url "$URL" --licence CC0-1.0 --source-date ${MONTH} --retrieved-at $(date -u +%Y-%m-%d) \
+  --processing "First 25,000 complete, valid games of the monthly file, taken by the pgn sample command. 4 positions per game, seed 1."
+docker compose exec api mythlab jobs list
+docker compose exec api mythlab datasets list
+docker compose exec api mythlab datasets show <dataset id>
 ```
 
-On a public server, curated PGN and FEN datasets cannot be created without `--source-name` and `--licence`.
+Validate before announcing it: status `available`, about 100,000 rows, `manifest.json` lists the input SHA-256 equal to the sample report's `output_sha256`, and the provenance shows CC0-1.0. On a public server, curated PGN and FEN datasets cannot be created without `--source-name` and `--licence`.
 
-## 8. Backups
+## 9. Backups
 
-- **Database:** Litestream replicates every change to R2 within seconds and takes a daily snapshot, kept 30 days (`deploy/litestream.yml`). Check it with `docker compose logs litestream`.
-- **Data directory:** copied to R2 once a night, including `system/deletion-ledger.jsonl`. The copy job and its tool are set up in Stage C; an R2 lifecycle rule expires copies after 30 days.
-- The retention stated in the privacy notice is `CHESSMYTHLAB_BACKUP_RETENTION_DAYS` (30). If the backup retention changes, change that setting with it.
+Two independent copies, both in R2, both kept 30 days (`CHESSMYTHLAB_BACKUP_RETENTION_DAYS`):
 
-## 9. Restore
+| | Litestream | Nightly backup |
+|---|---|---|
+| What | The database, every change | Database snapshot and the whole data directory |
+| How often | Pushed every 10 seconds | Daily at 02:30 UTC |
+| Format | Litestream LTX files | Plain SQLite (zstd) with SHA-256; files mirrored as they are |
+| Restore needs | Litestream | rclone, or any S3 client, plus `mythlab backup` (or `zstd` and `sqlite3`) |
+| Retention | Snapshots and changes kept 720 hours | Dated folders older than 30 days are removed |
+| Credentials | Its own R2 token | A second R2 token |
 
-Run a restore drill before release and after any change to the backup set-up.
+Nightly layout in the bucket: `data/current/` (mirror), `data/history/<date>/` (files changed or deleted that night), `db-snapshots/<date>/`, `manifests/<date>/` (SHA-256 of every data file). Each run checks the mirror with `rclone check`, re-downloads and compares tonight's snapshot, then applies retention. Any failure stops the run with an error, recorded by systemd.
 
 ```bash
-# On a fresh server prepared as in section 3, with the stack stopped:
-docker compose run --rm litestream restore \
-  -config /etc/litestream.yml -o /srv/mythlab/var/mythlab.db /srv/mythlab/var/mythlab.db
-# Copy the newest data-directory copy back to /srv/mythlab/data (tool from Stage C).
-# Apply every deletion ledger copy available, newest last; deleted data stays deleted:
-docker compose run --rm app deletions reapply --ledger /srv/mythlab/data/system/deletion-ledger.jsonl
+sudo cp /opt/chess-mythlab/deploy/systemd/mythlab-backup.* /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now mythlab-backup.timer
+sudo systemctl start mythlab-backup.service       # the first run, now
+journalctl -u mythlab-backup.service --no-pager | tail -n 30
+docker compose exec api mythlab backup status
+```
+
+After the first successful run, add `CHESSMYTHLAB_BACKUP_MAX_AGE_HOURS=36` to `mythlab.env` and `docker compose up -d api`: `/api/ready` then reports `"backup": false` when the newest snapshot is older than 36 hours, which the uptime monitor turns into an alert.
+
+## 10. Monitoring
+
+- **Uptime monitor** on `/api/ready` every 5 minutes. It fails when the database, data directory, worker, engine, free disk space (`CHESSMYTHLAB_MIN_INTERNAL_FREE_GB`) or, once enabled, the nightly backup is not right.
+- **DigitalOcean Monitoring** alert policies (email): disk utilisation above 80 % for 10 minutes; memory above 90 % for 10 minutes; CPU above 90 % for 30 minutes.
+- **Spot checks:** `docker compose ps` (health), `docker compose logs --since 1h worker`, `df -h /srv`, `docker compose exec api mythlab backup status`.
+- **Disk housekeeping:** container logs rotate at 5 × 10 MB per service; journald is capped at 500 MB; old images are removed after an upgrade with `docker image prune -a --filter "until=720h"`.
+
+## 11. Restore
+
+**From Litestream** (first choice: up to the last 10 seconds):
+
+```bash
+docker compose down
+sudo mv /srv/mythlab/var/mythlab.db /srv/mythlab/var/mythlab.db.before-restore
+docker compose run --rm --no-deps litestream restore -config /etc/litestream.yml -o /srv/mythlab/var/mythlab.db /srv/mythlab/var/mythlab.db
+docker compose run --rm api deletions reapply
 docker compose up -d
 ```
 
-The API also reapplies the ledger at every start. `mythlab deletions list` shows what is pending and what has been deleted.
+**From the nightly backup** (when Litestream is unavailable, or for the data directory):
 
-## 10. Upgrades and rollback
+```bash
+docker compose down
+set -a; . ./backup.env; set +a
+./backup/restore.sh 2026-12-14
+docker compose up -d
+```
 
-1. Build and push a new tag; set `MYTHLAB_TAG` in `deploy/.env`.
-2. `docker compose pull app && docker compose up -d app`. The worker finishes its current unit, checkpoints and stops within 60 seconds; interrupted jobs can be resumed.
-3. Migrations run at start and only move forward. To roll back past a migration, restore the database from Litestream to a point before the upgrade (section 9), then start the previous tag.
+`restore.sh` installs that day's verified snapshot (the replaced database is kept as `.replaced-<time>`), copies `data/current` back and verifies it against that day's manifest, then reapplies the deletion ledger. The API also reapplies the ledger at every start, so data deleted after the backup was taken does not return. Run a restore drill on a scratch droplet before release and after any change to the backup set-up; `deploy/backup/drill.sh` is the same drill without R2.
 
-A Stockfish upgrade is a new image. By design it registers as a new engine record; republish profiles for it (`mythlab admin bootstrap` does this for the two public profiles) and unpublish the old engine's profiles with `mythlab engine unpublish`.
+## 12. Upgrades and rollback
 
-## 11. Rotating secrets
+1. Release a new version (section 4) and put its `MYTHLAB_IMAGE_REF` into `.env`.
+2. `docker compose pull api worker && docker compose up -d api worker`. The worker finishes its current unit, checkpoints and stops within 60 seconds; interrupted jobs can be resumed.
+3. Migrations run at start and only move forward. To roll back past a migration, restore the database to a point before the upgrade (section 11), then set the previous `MYTHLAB_IMAGE_REF`.
+4. Docker itself: `sudo apt update && sudo apt install --only-upgrade docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin`, then `docker compose up -d`.
+
+A Stockfish upgrade is a new image: it registers as a new engine. `mythlab admin bootstrap` publishes the public profiles for it; withdraw the old engine's profiles with `mythlab engine unpublish`.
+
+## 13. Rotating secrets
 
 | Secret | How |
 |---|---|
-| GitHub client secret | Generate a new one in the OAuth app, update `mythlab.env`, `docker compose up -d app`, delete the old one |
-| R2 token | Create a new bucket-limited token, update `litestream.env`, `docker compose up -d litestream`, revoke the old one |
-| Tunnel token | Rotate in the Cloudflare dashboard, update `cloudflared.env`, `docker compose up -d cloudflared` |
-| Every sign-in session | `docker compose exec app mythlab users signout-all` (everyone signs in again; accounts and data are untouched) |
+| GitHub client secret | New secret in the OAuth app → `mythlab.env` → `docker compose up -d api` → delete the old one |
+| R2 tokens | New bucket-limited token → `litestream.env` or `backup.env` → `docker compose up -d litestream` (the backup reads its file at each run) → revoke the old one |
+| Tunnel token | Rotate in Cloudflare → `cloudflared.env` → `docker compose up -d cloudflared` |
+| GHCR read token | New `read:packages` token → `docker login ghcr.io` |
+| Every sign-in session | `docker compose exec api mythlab users signout-all` |
 
-## 12. Checkpoint C
+## 14. Verifying deletion and retention on the live server
+
+- Seven-day deletion: remove a test dataset as a test account; `docker compose exec api mythlab deletions list` shows it pending with its purge date; after that date the worker deletes it (or run `mythlab deletions purge`).
+- Ledger copies: `/srv/mythlab/data/system/deletion-ledger.jsonl` has a line for every change; the database table is replicated by Litestream.
+- Thirty-day retention: `rclone lsf r2:<bucket>/db-snapshots` (with `backup.env` loaded) lists at most 31 dated folders; `litestream.yml` keeps 720 hours. `backend/tests/test_backup.py` fails if these values and the privacy notice ever disagree.
+
+## 15. Checkpoint C
 
 - An anonymous visitor can explore, browse the curated dataset and run a capped analysis on <https://chess.sumitsuman.com>.
 - A signed-in visitor can upload a PGN file, build a dataset, browse it, remove it and delete the account.
-- `/api/ready` reports every check as `true`, and the uptime monitor watches it.
-- The determinism check passes on the server.
-- A restore drill into a scratch server succeeds, including `mythlab deletions reapply`.
+- `/api/ready` reports every check as `true`; the uptime monitor watches it.
+- The determinism check passes on the server for every published profile (locking an experiment requires it).
+- A signed-in visitor can compile a question, build an experiment on the curated dataset, lock it and verify it.
+- A restore drill from R2 into a scratch droplet succeeds, including the deletion ledger.

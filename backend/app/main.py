@@ -13,10 +13,13 @@ error text into generic messages. Local mode is unchanged.
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Any
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -25,18 +28,21 @@ from sqlalchemy import select, text
 from starlette.middleware.cors import CORSMiddleware
 
 import mythlab
-from app.api import account, board, datasets, engines, jobs, system
+from app.api import account, board, datasets, engines, experiments, jobs, system
 from app.redaction import mask_paths
 from app.security import BodySizeLimit, SecurityHeaders, request_guard
 from mythlab.access import AccessDeniedError
 from mythlab.access.deletion import DeletionError, reapply_ledger
 from mythlab.access.identity import SignInError, UrllibGitHubClient
 from mythlab.access.quotas import QuotaExceededError, RequestRateLimiter
+from mythlab.backup import latest_snapshot_age_hours
 from mythlab.chess import FenError, MoveError, PgnError
+from mythlab.compiler.service import ExperimentError
 from mythlab.config import Settings, get_settings
 from mythlab.database import (
     EngineProfileRecord,
     EngineRecord,
+    ExperimentLockedError,
     ProfileImmutableError,
     PublishedProfileRecord,
     make_engine,
@@ -57,6 +63,7 @@ from mythlab.position_foundry.service import DatasetError
 from mythlab.position_foundry.uploads import UploadError
 from mythlab.provenance import COPYRIGHT, OWNER, PROJECT_NAME
 from mythlab.storage import DataDirError, InsufficientSpaceError, inspect_data_dir
+from mythlab.storage.guard import GB, internal_free_bytes
 
 log = logging.getLogger("mythlab.api")
 
@@ -97,14 +104,15 @@ def create_app(  # noqa: PLR0915 - one exception handler per error type
     app.add_middleware(BodySizeLimit, settings=cfg)
     if public:
         app.add_middleware(SecurityHeaders)
+        contract = cors_contract()
         app.add_middleware(
             CORSMiddleware,
             allow_origins=cfg.origins,
-            allow_credentials=True,
-            allow_methods=["GET", "POST"],
-            allow_headers=["Content-Type", "X-MythLab-Client"],
-            expose_headers=["Retry-After", "Content-Disposition"],
-            max_age=600,
+            allow_credentials=bool(contract["credentials"]),
+            allow_methods=list(contract["methods"]),
+            allow_headers=list(contract["request_headers"]),
+            expose_headers=list(contract["exposed_headers"]),
+            max_age=int(contract["max_age_seconds"]),
         )
 
     @app.exception_handler(FenError)
@@ -201,6 +209,14 @@ def create_app(  # noqa: PLR0915 - one exception handler per error type
     async def dataset_error(_request: Request, exc: DatasetError) -> JSONResponse:
         return _error(422, "dataset_error", str(exc))
 
+    @app.exception_handler(ExperimentError)
+    async def experiment_error(_request: Request, exc: ExperimentError) -> JSONResponse:
+        return _error(422, "experiment_error", str(exc))
+
+    @app.exception_handler(ExperimentLockedError)
+    async def experiment_locked(_request: Request, exc: ExperimentLockedError) -> JSONResponse:
+        return _error(409, "experiment_locked", str(exc))
+
     @app.exception_handler(JobStateError)
     async def job_state_error(_request: Request, exc: JobStateError) -> JSONResponse:
         return _error(409, "job_state_error", str(exc))
@@ -251,6 +267,7 @@ def create_app(  # noqa: PLR0915 - one exception handler per error type
         system.router,
         engines.router,
         datasets.router,
+        experiments.router,
         jobs.router,
         board.router,
         account.router,
@@ -274,6 +291,12 @@ def create_app(  # noqa: PLR0915 - one exception handler per error type
     if cfg.frontend_dist.is_dir() and not public:
         app.mount("/", StaticFiles(directory=cfg.frontend_dist, html=True), name="frontend")
     return app
+
+
+def cors_contract() -> dict[str, Any]:
+    """Methods and headers the frontend may use cross-origin (app/cors_contract.json)."""
+    loaded: dict[str, Any] = json.loads((Path(__file__).parent / "cors_contract.json").read_text())
+    return loaded
 
 
 def _readiness(app: FastAPI) -> dict[str, bool]:
@@ -300,7 +323,14 @@ def _readiness(app: FastAPI) -> dict[str, bool]:
         if cfg.is_public:
             checks.setdefault("engine", False)
     checks["storage"] = inspect_data_dir(cfg).ready
-    checks["worker"] = bool(worker_status(cfg)["alive"])
+    # Free space where the database lives (on the server, the same disk as the
+    # data directory). Below the configured reserve, writes are refused anyway;
+    # reporting it here lets the uptime monitor warn before that.
+    checks["disk"] = internal_free_bytes(cfg) >= int(cfg.min_internal_free_gb * GB)
+    checks["worker"] = bool(worker_status(cfg, app.state.session_factory)["alive"])
+    if cfg.backup_max_age_hours > 0:
+        age = latest_snapshot_age_hours(cfg.db_path.parent / "backups")
+        checks["backup"] = age is not None and age <= cfg.backup_max_age_hours
     return checks
 
 

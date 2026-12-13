@@ -1,0 +1,116 @@
+# Chess MythLab | Copyright © 2026 Sumit Suman. All rights reserved.
+#
+# Builds the public-server image for a release tag and pushes it to the
+# PRIVATE GitHub Container Registry package ghcr.io/sumit6258/chess-mythlab-api.
+#
+# Safety rules (docs/setup/DEPLOYMENT.md, "Container registry"):
+#   - The package must already exist and be private. A package first created by
+#     a workflow inherits the repository's visibility, and this repository is
+#     public, so the workflow never creates it: it refuses to push unless the
+#     registry reports visibility "private".
+#   - A version is published once. An existing tag is never overwritten.
+#   - The result is reported as tag plus digest; servers pin the digest.
+#   - Third-party actions are pinned to full commit SHAs.
+name: Release image
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to build, without the v (must equal mythlab.__version__)"
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: release-image
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Build and push (private)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/sumit6258/chess-mythlab-api
+      PACKAGE_OWNER: Sumit6258
+      PACKAGE_NAME: chess-mythlab-api
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Resolve version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [ -n "${INPUT_VERSION}" ]; then version="${INPUT_VERSION}"; else version="${GITHUB_REF_NAME#v}"; fi
+          code_version="$(python3 -c "import re,pathlib; print(re.search(r'__version__ = \"([^\"]+)\"', pathlib.Path('backend/mythlab/__init__.py').read_text()).group(1))")"
+          if [ "${version}" != "${code_version}" ]; then
+            echo "::error::Version ${version} does not match mythlab.__version__ ${code_version}."
+            exit 1
+          fi
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+
+      - name: Refuse unless the package exists and is private
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          visibility="$(gh api "/users/${PACKAGE_OWNER}/packages/container/${PACKAGE_NAME}" --jq .visibility 2>/dev/null || echo missing)"
+          if [ "${visibility}" != "private" ]; then
+            echo "::error::Package ${PACKAGE_NAME} is '${visibility}'. It must exist and be private before this workflow may push (DEPLOYMENT.md, Container registry)."
+            exit 1
+          fi
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Refuse to overwrite a published version
+        run: |
+          if docker manifest inspect "${IMAGE}:${{ steps.version.outputs.version }}" >/dev/null 2>&1; then
+            echo "::error::${IMAGE}:${{ steps.version.outputs.version }} already exists. Publish a new version instead."
+            exit 1
+          fi
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build and push
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: deploy/docker/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ${{ env.IMAGE }}:${{ steps.version.outputs.version }}
+          provenance: mode=max
+          sbom: true
+
+      - name: Confirm the package is still private
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          visibility="$(gh api "/users/${PACKAGE_OWNER}/packages/container/${PACKAGE_NAME}" --jq .visibility)"
+          test "${visibility}" = "private" || { echo "::error::Package visibility is ${visibility}. Make it private now."; exit 1; }
+
+      - name: Report the digest
+        run: |
+          ref="${IMAGE}:${{ steps.version.outputs.version }}@${{ steps.build.outputs.digest }}"
+          {
+            echo "### Published (private)"
+            echo
+            echo "Put this line in deploy/.env on the server:"
+            echo
+            echo '```'
+            echo "MYTHLAB_IMAGE_REF=${ref}"
+            echo '```'
+          } >> "${GITHUB_STEP_SUMMARY}"
+          echo "${ref}"

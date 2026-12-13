@@ -4,9 +4,32 @@ All notable changes to Chess MythLab are documented in this file. The format fol
 
 ## [Unreleased]
 
-Public deployment (planned release 0.3.1). Implements Stages A and B of the approved deployment plan; no new research features.
+Public deployment (Stages A and B of the approved deployment plan, then deployment readiness) and Phase 4, the experiment builder and Myth Compiler. Nothing has been provisioned or deployed.
 
-### Added
+### Added (Phase 4: experiment builder and Myth Compiler)
+
+- `ExperimentSpec` version 1 (`backend/mythlab/compiler/spec.py`): strict Pydantic models that reject unknown fields at every level, validate arms, the claim, population filters, sample and decision settings (symmetric ROPE containing zero), and serialise to canonical JSON with a SHA-256 hash.
+- Two YAML templates: `minor_piece_pair_substitution` (bishop pair versus bishop and knight versus two knights, on the same squares) and `knight_rim_relocation` (a rim knight moved to the nearest valid square of c3 to f6). Templates fix the arms, the owner rule, the fixed filters and the constructed-position checks; a hand-edited spec must still match its template.
+- Rule-based question parsing with a documented vocabulary (`backend/mythlab/compiler/vocabulary.yaml`, `docs/research/VOCABULARY.md`): longest-phrase matching, word order that flips the claimed direction, and every phrase outside the vocabulary reported with similar phrases. Nothing is guessed.
+- Population counts and a deterministic unit draw: dataset filters run as Polars expressions on the stored columns, units are ordered by `sha256(seed:position_id)`, at most a set number of units per game, and every constructed variant must be legal, leave the side not to move out of check and not leave the substituted piece hanging (static exchange evaluation).
+- Persistence, versioning and history (migration 0006): experiments `MYTH-0001.v1`, `.v2` and so on, with parent links and one open draft per hypothesis. A locked experiment and its stored positions cannot change: the ORM refuses the update and SQLite triggers refuse raw SQL.
+- Locking and verification as background jobs (`experiment.lock`, `experiment.verify`) with progress, cancellation and the public run-time limit. Nothing is written until the draw is complete, so an interrupted lock leaves the draft unchanged and a resumed one produces the same units. Verification redraws every unit and compares the spec hash and every stored position.
+- Locking needs a reproducible engine profile (fixed node or depth limit) with a passed determinism check on this server. Engine evaluation of the units is Phase 5.
+- API: `GET /api/templates`, `GET /api/templates/{id}/{version}`, `GET /api/vocabulary`, `POST /api/compiler/parse`, `GET /api/compiler/evaluators`, and `/api/experiments` routes for create, edit, count, preview, lock, verify, versions, history, removal of drafts, the canonical spec file and the stored positions. Public mode applies the dataset ownership rules, needs a sign-in to build, count or preview, and limits experiments and units per account (`CHESSMYTHLAB_USER_MAX_EXPERIMENTS`, `CHESSMYTHLAB_USER_MAX_EXPERIMENT_UNITS`).
+- Command line: `mythlab experiment templates|parse|create|list|show|edit|count|preview|lock|verify|new-version|history|export|remove`.
+- Frontend: an Experiments page with question compiling (recognised and unrecognised phrases marked), a builder form, live population counts, arm previews on boards with the changed squares marked, decision settings, locking with a typed confirmation and job progress, and the locked record with its lock report, verification, versions and stored units.
+- Account deletion removes the account's experiments; a dataset used by a locked experiment cannot be removed.
+
+### Added (deployment readiness)
+
+- Separate `api` and `worker` Compose services sharing the database and data directory; the worker records a heartbeat in the database (migration 0005), `mythlab worker-health` reports it, and `/api/ready` reports a stopped worker.
+- Nightly backups: `mythlab backup db|verify|restore-db|manifest|verify-data|prune|status`, `deploy/backup/nightly.sh` (dated database snapshots, dataset manifests, rclone 1.76.1 sync to R2 with dated history, integrity checks and 30-day retention), `restore.sh`, a local restore drill run in CI, and a systemd timer. Litestream syncs every 10 seconds.
+- Private image publishing: a release workflow that refuses to push unless the GHCR package exists and is private, never overwrites a tag, records provenance and an SBOM, and prints the digest-pinned image reference. Third-party images are pinned by digest with `deploy/pin-images.sh`.
+- A CORS contract (`backend/app/cors_contract.json`) checked against every frontend call in both test suites.
+- `mythlab pgn sample`: takes a number of complete games from a PGN stream and stops at a game boundary, with validation and a sample report.
+- `docs/setup/DEPLOYMENT.md` rewritten for Ubuntu 24.04: SSH hardening, firewall, automatic security updates, Docker from the official repository, disk monitoring, backups, restore, upgrades and deletion verification; its commands are checked against the CLI in the test suite.
+
+### Added (Stages A and B)
 
 - Deployment mode `CHESSMYTHLAB_MODE` (`local` by default, or `public`). Local mode keeps every earlier behaviour; public mode refuses to start without exact allowed origins, the frontend URL and the API URL.
 - GitHub sign-in for public mode: OAuth authorization code with PKCE, single-use state bound to the starting browser, server-side sessions whose cookie is Secure, HttpOnly and SameSite=Lax and stored only as a hash. Only the GitHub user number and login are kept. Implemented with the standard library; no new dependency.

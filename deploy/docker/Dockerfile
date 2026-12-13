@@ -1,6 +1,7 @@
 # Chess MythLab | Copyright © 2026 Sumit Suman. All rights reserved.
 #
-# API and worker image for the public server. Build from the repository root:
+# One image for the public server's API and worker services. Build from the
+# repository root:
 #   docker build -f deploy/docker/Dockerfile -t chess-mythlab-api:<tag> .
 #
 # Licensing: this image contains python-chess and Stockfish, both GPL-3.0.
@@ -59,14 +60,16 @@ ENV PATH=/opt/venv/bin:$PATH \
 USER mythlab
 WORKDIR /srv/mythlab
 EXPOSE 8000
-HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
-    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=4)"]
+# Health checks are defined per service in deploy/docker-compose.yml: the API
+# answers /api/health, the worker reports its database heartbeat.
 ENTRYPOINT ["mythlab-entrypoint"]
 CMD ["server"]
 
+# No org.opencontainers.image.source label: GHCR links a package to the
+# repository named there, and a package linked to a public repository can
+# inherit public visibility. The package must stay private (owner decision 12).
 LABEL org.opencontainers.image.title="Chess MythLab API" \
       org.opencontainers.image.authors="Sumit Suman" \
       org.opencontainers.image.vendor="Sumit Suman" \
       org.opencontainers.image.licenses="LicenseRef-AllRightsReserved AND GPL-3.0-or-later AND GPL-3.0-only" \
-      org.opencontainers.image.source="https://github.com/Sumit6258/chess-mythlab" \
       org.opencontainers.image.description="Chess MythLab API and worker. Copyright © 2026 Sumit Suman. All rights reserved. Contains third-party components under their own licences."

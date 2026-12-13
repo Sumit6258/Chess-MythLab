@@ -1,0 +1,15 @@
+# Chess MythLab | Copyright © 2026 Sumit Suman. All rights reserved.
+# Install: cp deploy/systemd/mythlab-backup.* /etc/systemd/system/ &&
+#          systemctl daemon-reload && systemctl enable --now mythlab-backup.timer
+[Unit]
+Description=Chess MythLab nightly backup (database snapshot and data directory to R2)
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/opt/chess-mythlab/deploy/backup.env
+ExecStart=/opt/chess-mythlab/deploy/backup/nightly.sh
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=3h
