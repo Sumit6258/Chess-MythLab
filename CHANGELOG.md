@@ -4,6 +4,22 @@ All notable changes to Chess MythLab are documented in this file. The format fol
 
 ## [Unreleased]
 
+### Added (Milestone 2: game review in the browser)
+
+- Game review on the analysis board: Stockfish 19 (Stockfish.js 19.0.2, lite single-threaded WebAssembly) runs in the browser in its own Web Worker and evaluates every position of the game, or the current position when there are no moves. Nothing is sent to a server, and the engine (1.9 MB) is downloaded only when a review starts.
+- Each move is judged by the expected score it gave away: best move, good move, inaccuracy (?!), mistake (?), blunder (??) or only move, with missed mates and missed wins, and a summary per side with the average centipawn loss.
+- An evaluation graph with marks that can be clicked or stepped through with the keyboard, review marks in the move list, the best move as an arrow on the board, and engine lines before and after each move that open on a preview board.
+- Quick, Standard and Deep presets with an estimate of the time; phones and low-memory devices default to Quick with a smaller hash. Progress, cancellation that always releases the engine, a pause while the tab is hidden, and a watchdog for an engine that stops answering.
+- The engine is a pinned npm dependency. The build copies it unmodified into `/engine/` with SHA-256 checks, the GPL text and a notice naming its exact source; the About page links both. Licensing review in `docs/legal/THIRD_PARTY_AUDIT.md`.
+
+### Changed
+
+- `frontend/public/_headers`: `script-src` allows `'wasm-unsafe-eval'` so the engine's WebAssembly can compile.
+
+### Fixed
+
+- The current move in the move list became unreadable while the pointer rested on it.
+
 ### Added (Milestone 1.5: local research lab and public static site)
 
 - Two build modes. `local` (the default for `npm run dev` and `npm run build`) is the research lab: requests go to `/api`, which the dev server forwards to `VITE_API_BASE` (default `http://127.0.0.1:8000`). `static` (`npm run build:static`, `VITE_APP_MODE=static`, or any Cloudflare Pages build) is the public site and sends no API request at all. Conflicting settings stop the build instead of falling back to the site's own origin.

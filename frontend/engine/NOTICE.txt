@@ -1,0 +1,42 @@
+Stockfish chess engine, as served by this website
+=================================================
+
+The files in this folder are the Stockfish chess engine compiled to
+WebAssembly. They are a separate program from the Chess MythLab website: the
+website starts the engine in its own Web Worker and sends it text commands in
+the Universal Chess Interface (UCI). They are distributed unmodified.
+
+  stockfish-19-lite-single.js     engine loader
+  stockfish-19-lite-single.wasm   engine, with its neural network built in
+  COPYING.txt                     GNU General Public License, version 3
+
+Program
+  Stockfish.js 19 (lite, single-threaded), npm package "stockfish" version
+  {{version}}, (c) 2026 Chess.com, LLC, by Nathan Rugg and contributors.
+  Based on Stockfish (c) T. Romstad, M. Costalba, J. Kiiski, G. Linscott and
+  other contributors, https://github.com/official-stockfish/Stockfish
+  Neural network {{network}} by Chris Bao (sscg13).
+
+Licence
+  GNU General Public License, version 3 (see COPYING.txt). This program comes
+  with ABSOLUTELY NO WARRANTY. It is free software, and anyone may
+  redistribute it under the conditions of that licence.
+
+Corresponding source
+  The complete source code for these exact files is available at no charge:
+
+    Repository  {{repository}}
+    Tag         {{tag}}
+    Commit      {{commit}}
+{{mirror}}
+  The build embeds the neural network file {{network}}, which the build
+  script downloads from:
+{{network_urls}}
+  Build instructions are in the repository's README.md (build.js, with
+  emscripten).
+
+SHA-256 of the distributed files
+{{hashes}}
+
+The Chess MythLab website itself is a separate work by Sumit Suman, all
+rights reserved. This notice concerns only the engine files listed above.

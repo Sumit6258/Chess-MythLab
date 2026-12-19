@@ -2,6 +2,7 @@
 // Copyright © 2026 Sumit Suman. All rights reserved.
 import { useEffect, useState } from "react";
 
+import { ENGINE_VERSION } from "../analysis/engine";
 import { api } from "../services/api";
 import { useSession } from "../services/session";
 import type { About } from "../types/api";
@@ -55,7 +56,8 @@ export function AboutPage() {
         <p>
           The research lab runs on a local computer, where datasets, experiments and Stockfish live. This public
           site has no server: the analysis board works in the browser, and research appears here once it has been
-          published from the lab.
+          published from the lab. The game review runs Stockfish compiled to WebAssembly in the browser, as a
+          separate program in its own Web Worker.
         </p>
         <p className="muted">Copyright © 2026 Sumit Suman. All rights reserved.</p>
       </div>
@@ -85,11 +87,18 @@ export function AboutPage() {
                 <td>{c.licence}</td>
               </tr>
             ))}
+            <tr>
+              <th scope="row">Stockfish.js {ENGINE_VERSION} (game review engine, a separate program, served unmodified)</th>
+              <td className="mono">/engine/</td>
+              <td>GPL-3.0</td>
+            </tr>
           </tbody>
         </table>
         <p className="muted small">
           Full notices: THIRD_PARTY_NOTICES.md in the repository. The chess.js licence ships with this site:{" "}
-          <a href="/licences/chess.js-LICENSE.txt">chess.js licence</a>.
+          <a href="/licences/chess.js-LICENSE.txt">chess.js licence</a>. The Stockfish engine comes with its licence
+          and the location of its complete source code: <a href="/engine/NOTICE.txt">Stockfish notice and source</a>,{" "}
+          <a href="/engine/COPYING.txt">GNU General Public License</a>.
         </p>
       </div>
     </div>

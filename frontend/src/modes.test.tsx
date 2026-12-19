@@ -255,11 +255,23 @@ describe("public static site", () => {
     await expect(browserBoard.importPgn("hello")).rejects.toBeInstanceOf(ApiError);
   });
 
-  it("explains engine analysis honestly instead of calling an engine", async () => {
-    serve({});
+  it("offers the browser game review and loads no engine until it is started", async () => {
+    const calls = serve({});
+    const workers: string[] = [];
+    vi.stubGlobal(
+      "Worker",
+      class {
+        constructor(url: string) {
+          workers.push(url);
+        }
+      },
+    );
     openRoute("#/explorer");
-    await screen.findByText(/Stockfish running in the browser is planned/);
-    expect(screen.queryByRole("button", { name: /Analyse/ })).toBeNull();
+    await screen.findByText(/The game review above runs Stockfish in this browser/);
+    expect(screen.getByRole("button", { name: "Analyse position" })).toBeTruthy();
+    expect(screen.getByText(/first use downloads the engine/)).toBeTruthy();
+    expect(workers).toEqual([]);
+    expect(calls).toEqual([]);
   });
 });
 

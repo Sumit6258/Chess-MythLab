@@ -300,6 +300,16 @@ Board component: `react-chessboard` (MIT licence), with a custom SVG overlay lay
 
 Charts: Apache ECharts (tree-shakeable, so the bundle only contains the chart types used). Plotly.js was considered and rejected for bundle size.
 
+### 5.1 Game review in the browser
+
+The analysis board's game review (`frontend/src/analysis/`) runs Stockfish in the browser in both the local lab and the public site, with no server involved. The engine is Stockfish.js 19.0.2, lite single-threaded WebAssembly, served unmodified from `/engine/` (licensing in [THIRD_PARTY_AUDIT.md](../legal/THIRD_PARTY_AUDIT.md)).
+
+- `engine.ts` starts the engine in its own Web Worker only when a review begins, completes the UCI handshake and runs one search at a time with `go depth D movetime T`. The engine receives the game's start and moves (`position fen ... moves ...`), so it sees repetitions. A watchdog asks the engine to stop when a search overruns its time plus a grace period, and terminates the worker if it does not answer; cancelling works the same way, so the CPU is always released.
+- `presets.ts`: Quick (depth 10, 0.3 s, 2 lines), Standard (depth 14, 1 s, 3 lines) and Deep (depth 18, 3 s, 3 lines). Phones, low-memory devices and data-saving connections default to Quick with a 16 MB hash; others to Standard with 64 MB.
+- `review.ts` analyses every position that is not already finished, in order, and judges each move by expected score, the Elo formula E = 1 / (1 + 10^(-cp/400)) from the mover's side, with a forced mate counted as 1 or 0. A move's loss is the best line's expected score minus the played move's: its own line when the engine searched it, otherwise the next position's evaluation. From 0.08 it is an inaccuracy, from 0.15 a mistake, from 0.25 a blunder; a move with no alternative is "only move". A missed mate is a forced mate the move did not keep; a missed win is a best line of at least 0.85 answered by a move below 0.70. Each side also gets the average centipawn loss, with scores capped at 1,000 centipawns. These thresholds are Chess MythLab's own choices.
+- Analysis pauses while the tab is hidden, results are cached for the page's lifetime, and the review fills in position by position.
+- The interface shows an evaluation graph (White's expected score, with marks for inaccuracies, mistakes, blunders and missed wins), marks in the move list, the engine's best move as an arrow, the judgement of each move, and up to three engine lines from the position before and after it, which open on a preview board without changing the game.
+
 ---
 
 ## 6. API boundaries

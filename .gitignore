@@ -28,6 +28,8 @@ dist/
 # ---------- Node / frontend ----------
 node_modules/
 frontend/dist/
+# Copied from the pinned stockfish package by frontend/scripts/copy-engine.mjs
+frontend/public/engine/
 frontend/coverage/
 frontend/test-results/
 frontend/playwright-report/

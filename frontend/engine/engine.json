@@ -1,0 +1,34 @@
+{
+  "package": "stockfish",
+  "version": "19.0.2",
+  "engine": "Stockfish 19 (Stockfish.js, lite single-threaded)",
+  "network": "nn-61e7af4bb97d.nnue",
+  "source": {
+    "repository": "https://github.com/nmrugg/stockfish.js",
+    "tag": "v19.0.2",
+    "commit": "6ab3d63f7fe06d609b113f1caff2eac039542843",
+    "network_urls": [
+      "https://tests.stockfishchess.org/api/nn/nn-61e7af4bb97d.nnue",
+      "https://github.com/official-stockfish/networks/raw/master/nn-61e7af4bb97d.nnue"
+    ],
+    "mirror": null
+  },
+  "files": {
+    "stockfish-19-lite-single.js": {
+      "from": "bin/stockfish-19-lite-single.js",
+      "sha256": "2ecba87750dc4dbd47085c1975610980f0cedba87ebab2e47a91f43ba5c3404c",
+      "bytes": 28360
+    },
+    "stockfish-19-lite-single.wasm": {
+      "from": "bin/stockfish-19-lite-single.wasm",
+      "sha256": "ee4f115bdb2d32cadf96cada104a05b5ec257d7ad6f57582190b49bc71f096de",
+      "bytes": 1845971
+    },
+    "COPYING.txt": {
+      "from": "Copying.txt",
+      "sha256": "0b383d5a63da644f628d99c33976ea6487ed89aaa59f0b3257992deac1171e6b",
+      "bytes": 35821
+    }
+  },
+  "loader": "stockfish-19-lite-single.js"
+}

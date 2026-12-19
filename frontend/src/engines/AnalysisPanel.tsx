@@ -38,9 +38,9 @@ export function AnalysisPanel(props: Props) {
   if (isStatic) {
     return (
       <p className="muted">
-        Engine analysis runs in the local research lab, where Stockfish is installed by the lab administrator.
-        Stockfish running in the browser is planned for this site; until it arrives, this board checks moves and
-        positions without an engine and shows no evaluations.
+        The game review above runs Stockfish in this browser and analyses every position of the game, or the current
+        position when there are no moves. Engine profiles, fixed limits and research measurements belong to the local
+        research lab.
       </p>
     );
   }

@@ -84,6 +84,7 @@ Build and test tools (Vite, @vitejs/plugin-react, TypeScript, Vitest, jsdom, Tes
 
 | Component | Licence | Relationship |
 |---|---|---|
+| Stockfish.js 19.0.2 (npm `stockfish`), lite single-threaded WebAssembly build, network nn-61e7af4bb97d by Chris Bao | GPL-3.0 | Separate program for the game review, served unmodified from `/engine/` on the public site and run in its own Web Worker over UCI. (c) 2026 Chess.com, LLC, by Nathan Rugg, based on Stockfish by T. Romstad, M. Costalba, J. Kiiski, G. Linscott and other contributors. Licence and source location: `/engine/COPYING.txt` and `/engine/NOTICE.txt`; source at https://github.com/nmrugg/stockfish.js, tag v19.0.2 |
 | Stockfish | GPL-3.0 | Optional separate program run over UCI. Locally it is installed by the user. On the public server it is installed in the server's private container image (Debian package 17-1) by the administrator; the image is not distributed |
 | Lichess open database | CC0 | Source of the curated public dataset; not included in the repository |
 | Syzygy tablebases | Freely downloadable | Optional, user-installed; not included |

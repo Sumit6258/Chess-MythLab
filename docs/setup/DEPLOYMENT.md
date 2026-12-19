@@ -37,15 +37,22 @@ The build stops with an error instead of guessing when the settings conflict: `V
 | Custom domain | `chess.sumitsuman.com`, unchanged |
 | Functions, KV, R2, D1 | none |
 
-`frontend/public/_headers` sets the security headers. Its `connect-src` allows only the site's own origin, which serves `/research/`; published research files are cached for five minutes.
+`frontend/public/_headers` sets the security headers. Its `connect-src` allows only the site's own origin, which serves `/research/`; published research files are cached for five minutes. `script-src` includes `'wasm-unsafe-eval'` so the game review's WebAssembly engine can compile; it does not allow `eval()`.
+
+### The game review engine
+
+Every build (`npm run dev`, `npm run build`, `npm run build:static`) first runs `scripts/copy-engine.mjs`. It copies Stockfish.js 19.0.2 (lite, single-threaded, about 1.9 MB) from the pinned npm package into `frontend/public/engine/`, checks each file's SHA-256 against `frontend/engine/engine.json`, and adds the GPL text and a notice saying where the engine's source is. It stops the build on any mismatch. Nothing is downloaded at build time beyond `npm ci`; note that the npm package is about 200 MB installed, because it also contains the full engine builds the site does not use.
+
+The engine is GPL-3.0 and the site distributes it, so before deploying it the owner keeps a mirror of its source: see "Stockfish in the browser" in [THIRD_PARTY_AUDIT.md](../legal/THIRD_PARTY_AUDIT.md). Engine files are cached for one day.
 
 ### Deploying (the owner's steps)
 
-1. Confirm the Git identity, then commit and push to `main`.
-2. In the Cloudflare dashboard, open the Pages project for `chess.sumitsuman.com`, then **Settings > Build**: check the production branch, root directory, build command and output directory in the table above.
-3. In **Settings > Variables and Secrets**, add `VITE_APP_MODE` = `static` for Production and Preview, and delete `VITE_API_BASE` if it exists.
-4. Start a deployment (a push to `main`, or **Retry deployment** on the latest one) and check that the build log names static mode.
-5. Open the site with the browser's network panel: no request goes to `/api`, the analysis board loads FEN and PGN, and Explore data and Experiments show the published catalogue or the "not published yet" message.
+1. Before the first deployment with the game review: create the source mirror and set `"mirror"` in `frontend/engine/engine.json` (see the audit).
+2. Confirm the Git identity, then commit and push to `main`.
+3. In the Cloudflare dashboard, open the Pages project for `chess.sumitsuman.com`, then **Settings > Build**: check the production branch, root directory, build command and output directory in the table above.
+4. In **Settings > Variables and Secrets**, add `VITE_APP_MODE` = `static` for Production and Preview, and delete `VITE_API_BASE` if it exists.
+5. Start a deployment (a push to `main`, or **Retry deployment** on the latest one) and check that the build log names static mode.
+6. Open the site with the browser's network panel: no request goes to `/api`, the analysis board loads FEN and PGN, and Explore data and Experiments show the published catalogue or the "not published yet" message. Start a game review: the only new requests are `/engine/stockfish-19-lite-single.js` and `.wasm`, and `/engine/NOTICE.txt` opens from the About page.
 
 None of these steps creates a paid resource.
 

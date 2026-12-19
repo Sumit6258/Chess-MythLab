@@ -19,6 +19,8 @@ interface Props {
   checkSquare: string | null;
   orientation: Colour;
   disabled?: boolean;
+  /** Arrows to draw, such as the engine's best move. */
+  arrows?: { from: string; to: string }[];
   onMove: (uci: string) => void;
 }
 
@@ -34,6 +36,7 @@ export function SpecimenBoard({
   checkSquare,
   orientation,
   disabled = false,
+  arrows = [],
   onMove,
 }: Props) {
   const [selected, setSelected] = useState<string | null>(null);
@@ -102,6 +105,8 @@ export function SpecimenBoard({
           onSquareClick,
           animationDurationInMs: prefersReducedMotion() ? 0 : 120,
           squareStyles: squareStyles({ selected, targets, occupied, lastMove, checkSquare }),
+          arrows: arrows.map((a) => ({ startSquare: a.from, endSquare: a.to, color: "#4fb3a9" })),
+          allowDrawingArrows: false,
           lightSquareStyle: { backgroundColor: "var(--board-light)" },
           darkSquareStyle: { backgroundColor: "var(--board-dark)" },
           lightSquareNotationStyle: { color: "var(--board-dark)", fontWeight: 600 },

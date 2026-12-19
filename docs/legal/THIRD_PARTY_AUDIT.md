@@ -47,6 +47,8 @@ Every package ships its licence file inside its installed `*.dist-info` folder, 
 
 Added for the public static site (Milestone 1.5): chess.js 1.4.0 (BSD-2-Clause, no dependencies). It is bundled into the frontend and does the chess on the public site: legal moves, SAN, FEN checks, checkmate, stalemate and insufficient material, and PGN reading and writing. BSD-2-Clause asks that binary distributions reproduce the copyright notice, conditions and disclaimer: the full text is in [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md) and the built site serves it at `/licences/chess.js-LICENSE.txt`, linked from the About page. The licence is compatible with the project's All Rights Reserved licensing.
 
+Not part of the bundle: the Stockfish WebAssembly engine used by the game review (Milestone 2) is served as separate, unmodified files under `/engine/`; see section 5.
+
 Also unchanged: React, React DOM and scheduler (MIT), react-chessboard (MIT, including its piece artwork), @dnd-kit packages (MIT), tslib (0BSD), IBM Plex Sans and Mono and Source Serif 4 through @fontsource (SIL Open Font License 1.1). Versions are listed in [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md). MIT and BSD notices are satisfied by that file; the OFL permits bundling the fonts with software, unmodified and not sold on their own.
 
 ## 4. Server image and services
@@ -67,7 +69,8 @@ Also unchanged: React, React DOM and scheduler (MIT), react-chessboard (MIT, inc
 | Situation | Is it distribution ("conveying") under GPL-3.0? | Obligation |
 |---|---|---|
 | The public Git repository | No: it contains only Chess MythLab's own source; python-chess is installed from PyPI by whoever installs the project, Stockfish separately | None beyond attribution, which THIRD_PARTY_NOTICES.md provides |
-| Running the public site | No: GPL-3.0 does not treat use over a network as conveying, and neither component is AGPL | None |
+| Running a server-backed public site | No: GPL-3.0 does not treat use over a network as conveying, and neither component is AGPL | None |
+| Serving the Stockfish WebAssembly engine from the public static site (Milestone 2) | Yes: every visitor's browser receives a copy of the engine's object code | GPL-3.0 sections 4 and 6(d); see "Stockfish in the browser" below |
 | Building the image and storing it in a private registry for the owner's own server | No: making copies for one's own use, or having a service provider hold them exclusively for oneself, is not conveying to others | Keep the image private |
 | Publishing the image, or giving it to anyone else | Yes | The combined work with python-chess would have to be offered under GPL-3.0 terms, with corresponding source; this conflicts with "All rights reserved". Stockfish would need its licence text and a source offer |
 
@@ -88,6 +91,32 @@ The first version of these files did not meet that standard. It reproduced pytho
 Exact agreement with python-chess on edge cases was given up on purpose. The browser can differ in error wording, rejects Shredder-style castling letters and a full-move number of 0, offers a threefold or fifty-move claim only once the condition is reached (not on the move before), and refuses a PGN file with an illegal move instead of keeping the moves before it. Legal moves, SAN, FEN and position IDs still match the backend in the tests.
 
 The backend, which imports python-chess, is not affected by this change and is not distributed (see the table above).
+
+### Stockfish in the browser (Milestone 2)
+
+The game review runs Stockfish in the visitor's browser. Unlike the server, this distributes the engine, so its GPL-3.0 obligations apply in full.
+
+**What is distributed.** Two files from the npm package `stockfish` 19.0.2 (Stockfish.js by Nathan Rugg, (c) 2026 Chess.com, LLC, based on Stockfish by T. Romstad, M. Costalba, J. Kiiski, G. Linscott and other contributors): `stockfish-19-lite-single.js` (28,360 bytes) and `stockfish-19-lite-single.wasm` (1,845,971 bytes), which has the neural network `nn-61e7af4bb97d.nnue` by Chris Bao built in. The lite single-threaded build was chosen because it runs on any static host without cross-origin isolation headers, suits phones, and stays far below Cloudflare Pages' 25 MiB file limit; the full build is about 99 MB.
+
+**How it is kept separate.** The engine is not part of the Chess MythLab bundle and is not modified. It is loaded from its own files into its own Web Worker, with its own memory, and the site exchanges only UCI text commands and replies with it, the browser equivalent of starting a program and talking to it through a pipe. The FSF's GPL FAQ treats pipes and similar communication as the normal mark of separate programs, unless the exchange is so intimate that the two form one program. On that basis the website and the engine are an aggregate of separate programs and the website keeps its All Rights Reserved licence. This is a judgement on how the licence is usually read, not a legal opinion, and courts decide the boundary in the end.
+
+**How the obligations are met.**
+
+| Obligation (GPL-3.0) | How |
+|---|---|
+| Section 4: keep the notices and give recipients the licence | `COPYING.txt` (the licence, copied from the package) and `NOTICE.txt` sit next to the engine under `/engine/`; the About page names the engine and links both |
+| Section 6(d): equivalent access to the Corresponding Source, with clear directions next to the object code | `NOTICE.txt` names the repository `https://github.com/nmrugg/stockfish.js`, tag `v19.0.2`, commit `6ab3d63f7fe06d609b113f1caff2eac039542843`, the network file and where the build downloads it, and the build instructions |
+| Section 6(d): the distributor remains responsible for keeping the source available while the engine is offered | Owner step before deploying (below): a mirror under the owner's control |
+| No added restrictions, unmodified copies | The build copies the files byte for byte and stops if any SHA-256 differs from `frontend/engine/engine.json` |
+| The repository itself | It contains no engine files: the package is a pinned dependency installed by npm, and `frontend/public/engine/` is generated and ignored by Git |
+
+**Owner steps before the engine is deployed.**
+
+1. Create a free fork of `nmrugg/stockfish.js` under the owner's GitHub account that contains tag `v19.0.2`, and add the file `nn-61e7af4bb97d.nnue` to it (for example as a release asset of that tag). The network was not downloaded from this workspace, so its hash has not been checked here: Stockfish names networks after the first 12 hexadecimal digits of their SHA-256, so the file's SHA-256 must start with `61e7af4bb97d`.
+2. Put the fork's URL in `"mirror"` in `frontend/engine/engine.json`. The notice then lists it next to the upstream repository.
+3. Keep the fork for as long as the site serves this engine, and for a new engine version repeat these steps for its tag.
+
+Upstream links alone also satisfy the wording of section 6(d), but the obligation to keep the source available stays with the site owner, and an upstream repository can disappear. Stockfish's authors have enforced the GPL before (the settlement with ChessBase in 2022), so these steps are worth doing properly.
 
 ## 6. Data
 

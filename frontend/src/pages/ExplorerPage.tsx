@@ -1,13 +1,17 @@
 // Chess MythLab
 // Copyright © 2026 Sumit Suman. All rights reserved.
 // Position explorer: the Specimen Board with move history, FEN and PGN tools,
-// and the feature card. Every position shown was validated by the board
-// service: the server in the local lab, the browser rules (built on chess.js)
-// on the public site.
+// the game review and the feature card. Every position shown was validated by
+// the board service: the server in the local lab, the browser rules (built on
+// chess.js) on the public site. The game review runs Stockfish in the browser
+// in both.
 
-import { useCallback, useEffect, useReducer, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 
-import { MoveList } from "../chessboard/MoveList";
+import { SYMBOLS, LABELS } from "../analysis/format";
+import { ReviewPanel } from "../analysis/ReviewPanel";
+import type { GameReview } from "../analysis/review";
+import { type MoveMark, MoveList } from "../chessboard/MoveList";
 import { SpecimenBoard } from "../chessboard/SpecimenBoard";
 import {
   currentFen,
@@ -52,6 +56,8 @@ function statusLine(state: BoardState): string {
 
 export function ExplorerPage({ initialFen = null }: { initialFen?: string | null }) {
   const board = boardService();
+  const [review, setReview] = useState<GameReview | null>(null);
+  const [showBest, setShowBest] = useState(true);
   const [game, dispatch] = useReducer(gameReducer, initialGame);
   const [view, setView] = useState<{ key: string; state: BoardState } | null>(null);
   const [features, setFeatures] = useState<FeaturesResponse | null>(null);
@@ -64,6 +70,19 @@ export function ExplorerPage({ initialFen = null }: { initialFen?: string | null
   const prefix = movesToCursor(game);
   const key = positionKey(game.startFen, prefix);
   const fen = currentFen(game);
+
+  // Review marks for the move list and the engine's best move for the board.
+  const marks = useMemo(() => {
+    const out: Record<number, MoveMark> = {};
+    for (const m of review?.moves ?? []) {
+      const symbol = SYMBOLS[m.classification];
+      if (symbol) out[m.ply] = { symbol, label: LABELS[m.classification].toLowerCase(), kind: m.classification };
+    }
+    return out;
+  }, [review]);
+  const bestHere = review?.positions[game.cursor]?.alternatives[0]?.moves[0];
+  const arrows = showBest && bestHere ? [{ from: bestHere.uci.slice(0, 2), to: bestHere.uci.slice(2, 4) }] : [];
+  const selectPly = useCallback((ply: number) => dispatch({ type: "goto", ply }), []);
   const state = view?.key === key ? view.state : null;
 
   // Fetch the authoritative state whenever the shown position changes.
@@ -212,6 +231,7 @@ export function ExplorerPage({ initialFen = null }: { initialFen?: string | null
           legalMoves={state?.legal_moves ?? []}
           lastMove={lastMove(game)}
           checkSquare={state?.check_square ?? null}
+          arrows={arrows}
           orientation={orientation}
           disabled={!state || busy}
           onMove={(uci) => void playMove(uci)}
@@ -278,6 +298,26 @@ export function ExplorerPage({ initialFen = null }: { initialFen?: string | null
             startFen={game.startFen}
             cursor={game.cursor}
             onSelect={(ply) => dispatch({ type: "goto", ply })}
+            marks={marks}
+          />
+        </div>
+
+        <div className="card">
+          <div className="card__head">
+            <h2 className="card__title">Game review</h2>
+            {review ? (
+              <label className="small review__toggle">
+                <input type="checkbox" checked={showBest} onChange={(e) => setShowBest(e.target.checked)} /> Best move on
+                the board
+              </label>
+            ) : null}
+          </div>
+          <ReviewPanel
+            startFen={game.startFen}
+            moves={game.moves}
+            cursor={game.cursor}
+            onSelect={selectPly}
+            onReview={setReview}
           />
         </div>
 
