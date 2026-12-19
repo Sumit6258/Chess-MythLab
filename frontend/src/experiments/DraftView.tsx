@@ -293,10 +293,10 @@ export function DraftView({
       <SpecSummary experiment={experiment} />
       <CountCard count={count} error={countError} />
       <div className="card">
-        <h2 className="card__title">Arm previews</h2>
+        <h2 className="card__title">Matched positions</h2>
         <p className="muted small">
-          The first units in draw order. Highlighted squares differ from the original position; everything else on
-          the board is identical across the arms of a unit.
+          The first units in draw order. Each unit is one real position and its constructed twins; highlighted
+          squares are the only difference.
         </p>
         {previewError ? (
           <p className="error-text" role="alert">

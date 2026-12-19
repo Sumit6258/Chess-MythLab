@@ -10,6 +10,8 @@ import { DraftView } from "../experiments/DraftView";
 import { LockedView } from "../experiments/LockedView";
 import { NewExperimentForm } from "../experiments/NewExperimentForm";
 import { QuestionPanel } from "../experiments/QuestionPanel";
+import { Steps } from "../experiments/Steps";
+import { EXAMPLE_QUESTIONS } from "../experiments/examples";
 import { templateTitle } from "../experiments/logic";
 import { api } from "../services/api";
 import { useSession } from "../services/session";
@@ -53,7 +55,40 @@ function ExperimentList({
   );
 }
 
-export function ExperimentsPage() {
+const EXAMPLES = EXAMPLE_QUESTIONS.filter((q) => q.ask).map((q) => q.ask as string);
+
+/** Shown when nothing is selected: what an experiment is and how to start one. */
+function ExperimentsIntro({ canCreate, onExample }: { canCreate: boolean; onExample: (question: string) => void }) {
+  return (
+    <div className="card intro">
+      <h2 className="card__title">How an experiment is built</h2>
+      <p>
+        An experiment compares matched positions: real positions where a principle applies, and the same positions
+        with only the thing the principle is about changed. The plan is locked before anything is measured, so the
+        result cannot be tuned after the fact.
+      </p>
+      {canCreate ? (
+        <>
+          <p className="small">Start from one of these questions, or write a new one.</p>
+          <ul className="questions">
+            {EXAMPLES.map((question) => (
+              <li key={question} className="questions__row">
+                <p className="questions__question">{question}</p>
+                <button type="button" className="button" onClick={() => onExample(question)}>
+                  Use this question
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <p className="small muted">Curated experiments can be opened from the list. Building a new experiment needs a sign-in.</p>
+      )}
+    </div>
+  );
+}
+
+export function ExperimentsPage({ initialQuestion = null }: { initialQuestion?: string | null }) {
   const session = useSession();
   const [templates, setTemplates] = useState<ExperimentTemplate[]>([]);
   const [experiments, setExperiments] = useState<Experiment[]>([]);
@@ -82,6 +117,22 @@ export function ExperimentsPage() {
     api.evaluators(controller.signal).then(setEvaluators).catch(fail);
     return () => controller.abort();
   }, []);
+
+  const startFrom = useCallback((question: string) => {
+    setSelectedId(null);
+    api
+      .parseQuestion(question)
+      .then((result) => {
+        if (result.template) setBuilding(result);
+        else setError(result.messages[0] ?? "That question does not match a test the lab can run yet.");
+      })
+      .catch((err: unknown) => setError((err as Error).message));
+  }, []);
+
+  // A link such as #/experiments?question=... opens the builder with that question.
+  useEffect(() => {
+    if (initialQuestion) startFrom(initialQuestion);
+  }, [initialQuestion, startFrom]);
 
   const loadSelected = useCallback((id: string) => {
     api
@@ -117,8 +168,8 @@ export function ExperimentsPage() {
         <h1 className="page__title">Experiments</h1>
       </header>
       <p className="lede">
-        State a principle, compile it into a testable specification, check it against real positions, and lock it
-        before anything is evaluated.
+        Turn a chess principle into a fair test: choose the question, choose the positions, check them, and lock the
+        plan before anything is measured.
       </p>
       {error ? (
         <div className="notice notice--error" role="alert">
@@ -151,13 +202,12 @@ export function ExperimentsPage() {
                 setBuilding(false);
                 setSelectedId(id);
               }}
-              emptyText={
-                session.canCreate ? "No experiments yet. Ask a question to start one." : "No curated experiments yet."
-              }
+              emptyText={session.canCreate ? "No experiments yet." : "No curated experiments yet."}
             />
           </div>
           {session.canCreate ? (
             <QuestionPanel
+              initialText={initialQuestion ?? ""}
               onUse={(result) => {
                 setSelectedId(null);
                 setBuilding(result);
@@ -179,6 +229,11 @@ export function ExperimentsPage() {
           )}
         </div>
         <div className="foundry__main">
+          {building !== false && session.canCreate ? (
+            <Steps current="design" />
+          ) : selected ? (
+            <Steps current={selected.status === "locked" ? "locked" : "check"} />
+          ) : null}
           {building !== false && session.canCreate ? (
             <NewExperimentForm
               key={building?.text ?? "blank"}
@@ -218,12 +273,7 @@ export function ExperimentsPage() {
               />
             )
           ) : (
-            <div className="card">
-              <p className="muted">Select an experiment, or ask a question to build a new one.</p>
-              <p className="muted small">
-                Supported principles so far: {templates.map((t) => t.principle).join(" · ") || "loading…"}
-              </p>
-            </div>
+            <ExperimentsIntro canCreate={session.canCreate} onExample={startFrom} />
           )}
         </div>
       </div>

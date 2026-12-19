@@ -24,6 +24,8 @@ export function JobStrip({ data, datasetNames, onCancel, onResume }: Props) {
   if (!data) return null;
   const shown = data.jobs.filter((j) => isActive(j) || isResumable(j)).slice(0, 5);
   const waiting = !data.worker.alive && data.jobs.some((j) => j.status === "queued");
+  // An empty jobs panel is noise on a first visit: show it only when there is something to watch.
+  if (shown.length === 0 && !waiting) return null;
   return (
     <div className="card">
       <div className="card__head">

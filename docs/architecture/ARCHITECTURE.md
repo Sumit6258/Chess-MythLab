@@ -319,7 +319,7 @@ All routes under `/api`. JSON in and out. Interactive OpenAPI documentation is s
 | Models | `GET /models`, `GET /models/{id}`, `POST /models/train` (job) | 7 |
 | Reports | `GET /reports/{experiment_id}?format=html|json|pdf` | 6, 8 |
 
-Progress reporting: the Position Foundry page polls `GET /jobs` every 2 seconds while a job is active and every 10 seconds otherwise; the worker writes progress at most every 2 seconds. Server-sent events can replace polling later without changing the job model.
+Progress reporting: the Explore data page polls `GET /jobs` every 2 seconds while a job is active and every 10 seconds otherwise; the worker writes progress at most every 2 seconds. Server-sent events can replace polling later without changing the job model.
 
 Large lists are always paginated with keyset pagination (`?after=<row_id>&limit=50`, at most 200), never by returning everything. Unknown filter names are rejected with HTTP 422, so a misspelt filter cannot silently return unfiltered data.
 

@@ -171,7 +171,7 @@ describe("CreateDatasetForm", () => {
     expect(screen.getByRole("alert").textContent).toMatch(/name/);
     expect(onSubmit).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("tab", { name: "Random play" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Synthetic" }));
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Baseline" } });
     fireEvent.change(screen.getByLabelText("Games"), { target: { value: "300" } });
     fireEvent.click(screen.getByRole("button", { name: "Create dataset" }));
@@ -274,13 +274,13 @@ describe("FoundryPage", () => {
 });
 
 describe("navigation", () => {
-  it("lists the Position Foundry", () => {
+  it("lists Explore data", () => {
     render(
       <AppShell route="foundry">
         <p>content</p>
       </AppShell>,
     );
-    expect(screen.getByRole("link", { name: "Position Foundry" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("link", { name: "Explore data" }).getAttribute("aria-current")).toBe("page");
   });
 });
 
@@ -302,7 +302,7 @@ describe("FoundryPage polling", () => {
       expect(await screen.findByText("building")).toBeTruthy();
       finished = true; // queued and completed without any poll seeing it run
       await vi.advanceTimersByTimeAsync(10_500);
-      expect(await screen.findByText("available")).toBeTruthy();
+      expect(await screen.findByText(/^2 positions/)).toBeTruthy();
     } finally {
       vi.useRealTimers();
     }

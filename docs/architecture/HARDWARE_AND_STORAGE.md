@@ -132,7 +132,7 @@ Reported fields:
 - Syzygy: configured path and number of WDL and DTZ table files
 - Verdict: errors, warnings and notes, each tied to a measured value
 
-The same report is available at `GET /api/system/diagnostics` and on the System page of the web interface.
+The same report is available at `GET /api/system/diagnostics` and on the System status page of the web interface.
 
 ---
 

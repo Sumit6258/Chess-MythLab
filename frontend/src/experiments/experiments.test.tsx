@@ -320,7 +320,7 @@ describe("question panel", () => {
     const onUse = vi.fn();
     render(<QuestionPanel onUse={onUse} />);
     fireEvent.change(screen.getByLabelText("Question"), { target: { value: result.text } });
-    fireEvent.click(screen.getByRole("button", { name: "Compile" }));
+    fireEvent.click(screen.getByRole("button", { name: "Read my question" }));
     await screen.findByText("bishop pair", { selector: "mark" });
     expect(screen.getByText("rook", { selector: "mark" }).className).toContain("concept--unknown");
     expect(screen.getByText(/is not in the vocabulary/)).toBeTruthy();
@@ -354,12 +354,12 @@ describe("new experiment form", () => {
         onCancel={() => undefined}
       />,
     );
-    expect((screen.getByLabelText("openness") as HTMLSelectElement).value).toBe("closed");
+    expect((screen.getByLabelText("Type") as HTMLSelectElement).value).toBe("closed");
     const create = screen.getByRole("button", { name: "Create draft" });
     expect((create as HTMLButtonElement).disabled).toBe(true); // no dataset yet
     expect(screen.getByText(/timed: The profile is not reproducible/)).toBeTruthy();
     fireEvent.click(screen.getByLabelText(/Club games/));
-    fireEvent.change(screen.getByLabelText("quiet"), { target: { value: "false" } });
+    fireEvent.change(screen.getByLabelText("Quiet"), { target: { value: "false" } });
     fireEvent.click(create);
     await waitFor(() => expect(onCreated).toHaveBeenCalled());
     const body = calls.find((c) => c.method === "POST")?.body as Record<string, unknown>;

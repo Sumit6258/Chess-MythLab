@@ -11,7 +11,7 @@ import { CreateDatasetForm } from "../foundry/CreateDatasetForm";
 import { FilterPanel } from "../foundry/FilterPanel";
 import { JobStrip } from "../foundry/JobStrip";
 import { StatsPanel } from "../foundry/StatsPanel";
-import { formatBytes } from "../foundry/logic";
+import { DATASET_TYPES, datasetType, formatBytes, ownerLabel } from "../foundry/logic";
 import { useJobs } from "../foundry/useJobs";
 import { api } from "../services/api";
 import { useSession } from "../services/session";
@@ -24,11 +24,13 @@ function DatasetList({
   selected,
   onSelect,
   emptyText,
+  publicMode,
 }: {
   datasets: Dataset[];
   selected: string | null;
   onSelect: (id: string) => void;
   emptyText: string;
+  publicMode: boolean;
 }) {
   if (datasets.length === 0) return <p className="muted small">{emptyText}</p>;
   return (
@@ -42,12 +44,18 @@ function DatasetList({
             onClick={() => onSelect(d.id)}
           >
             <span className="dataset__name">{d.name}</span>
-            <span className="dataset__meta mono">
-              <span className={`badge badge--${d.status}`}>{d.status}</span>{" "}
-              {d.owner === "public" ? <span className="badge badge--curated">curated</span> : null} {d.kind} ·{" "}
-              {d.row_count.toLocaleString()}{" "}
-              positions
-              {d.size_bytes ? ` · ${formatBytes(d.size_bytes)}` : ""}
+            <span className="dataset__meta">
+              <span className={`type-tag${datasetType(d.kind).synthetic ? " type-tag--synthetic" : ""}`}>
+                {datasetType(d.kind).label}
+              </span>
+              {ownerLabel(d.owner, publicMode) ? (
+                <span className="badge badge--curated">{ownerLabel(d.owner, publicMode)}</span>
+              ) : null}
+              {d.status !== "available" ? <span className={`badge badge--${d.status}`}>{d.status}</span> : null}
+            </span>
+            <span className="dataset__meta small muted">
+              {d.row_count.toLocaleString()} positions
+              {d.size_bytes ? `, ${formatBytes(d.size_bytes)}` : ""}
             </span>
             {!d.available && d.unavailable_reason ? (
               <span className="dataset__warn small">{d.unavailable_reason}</span>
@@ -365,6 +373,38 @@ function SignInCard() {
   );
 }
 
+/** Shown when there are no datasets: what a dataset is and what to do next. */
+function DatasetsIntro({ canCreate }: { canCreate: boolean }) {
+  return (
+    <div className="card intro">
+      <h2 className="card__title">What goes into a dataset</h2>
+      <p>
+        A dataset is a reproducible sample: the same source, settings and seed always give the same positions. Each
+        one is labelled with the kind of evidence it holds.
+      </p>
+      <dl className="intro__types">
+        {Object.entries(DATASET_TYPES).map(([kind, type]) => (
+          <div key={kind} className="intro__type">
+            <dt className={`type-tag${type.synthetic ? " type-tag--synthetic" : ""}`}>{type.label}</dt>
+            <dd className="small muted">{type.description}</dd>
+          </div>
+        ))}
+      </dl>
+      {canCreate ? (
+        <p className="small">
+          To start, choose a source in <strong>New dataset</strong>. A PGN file of real games gives the most useful
+          data for experiments; synthetic data is fine for trying the tools.
+        </p>
+      ) : (
+        <p className="small muted">
+          Curated datasets from public games appear here once they are published. Signed-in visitors can upload their
+          own games.
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function FoundryPage() {
   const session = useSession();
   const [datasets, setDatasets] = useState<Dataset[]>([]);
@@ -419,9 +459,12 @@ export function FoundryPage() {
   return (
     <div className="page page--wide">
       <header className="page__header">
-        <h1 className="page__title">Position Foundry</h1>
+        <h1 className="page__title">Explore data</h1>
       </header>
-      <p className="lede">Sample, filter and audit the positions that experiments will be run on.</p>
+      <p className="lede">
+        Every experiment draws its positions from a dataset: a fixed sample of chess positions with a record of where
+        they came from and how they were chosen.
+      </p>
       {error ? (
         <div className="notice notice--error" role="alert">
           <p>{error}</p>
@@ -441,7 +484,8 @@ export function FoundryPage() {
               datasets={datasets}
               selected={selectedId}
               onSelect={setSelectedId}
-              emptyText={session.canCreate ? "No datasets yet. Create one below." : "No curated datasets yet."}
+              emptyText={session.canCreate ? "No datasets yet." : "No public datasets are published yet."}
+              publicMode={session.isPublic}
             />
           </div>
           {session.canCreate ? (
@@ -476,10 +520,16 @@ export function FoundryPage() {
                     />
                   ) : null}
                 </div>
+                <p className="dataset__meta">
+                  <span className={`type-tag${datasetType(selected.kind).synthetic ? " type-tag--synthetic" : ""}`}>
+                    {datasetType(selected.kind).label}
+                  </span>
+                  <span className="muted small">{datasetType(selected.kind).description}</span>
+                </p>
                 <p className="muted small mono">
-                  {selected.id} · {selected.kind} · seed {selected.seed}
+                  {selected.id}, seed {selected.seed}
                   {selected.parent_dataset_id
-                    ? ` · derived from ${names[selected.parent_dataset_id] ?? selected.parent_dataset_id}`
+                    ? `, derived from ${names[selected.parent_dataset_id] ?? selected.parent_dataset_id}`
                     : ""}
                 </p>
                 {!selected.available ? (
@@ -499,10 +549,12 @@ export function FoundryPage() {
               {selected.provenance ? <ProvenanceCard provenance={selected.provenance} /> : null}
               {browsable ? <PositionBrowser dataset={selected} /> : null}
             </>
-          ) : (
+          ) : datasets.length > 0 ? (
             <div className="card">
               <p className="muted">Select a dataset to see its statistics and browse its positions.</p>
             </div>
+          ) : (
+            <DatasetsIntro canCreate={session.canCreate} />
           )}
         </div>
       </div>

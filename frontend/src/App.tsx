@@ -9,16 +9,20 @@ import { EnginesPage } from "./pages/EnginesPage";
 import { ExperimentsPage } from "./pages/ExperimentsPage";
 import { ExplorerPage } from "./pages/ExplorerPage";
 import { FoundryPage } from "./pages/FoundryPage";
+import { HomePage } from "./pages/HomePage";
 import { PrivacyPage } from "./pages/PrivacyPage";
 import { SystemPage } from "./pages/SystemPage";
 import { SessionProvider } from "./services/session";
 
-const ROUTES: readonly Route[] = ["explorer", "foundry", "experiments", "engines", "system", "about", "account", "privacy"];
+const ROUTES: readonly Route[] = ["home", "explorer", "foundry", "experiments", "engines", "system", "about", "account", "privacy"];
 
-/** Hash routing (#/explorer) keeps the built app servable as static files with no server rewrites. */
+/**
+ * Hash routing (#/explorer) keeps the built app servable as static files with no server rewrites.
+ * Route names are stable link targets; the labels people see are in AppShell.
+ */
 export function routeFromHash(hash: string): Route {
   const name = hash.replace(/^#\/?/, "").split("?")[0] ?? "";
-  return (ROUTES as readonly string[]).includes(name) ? (name as Route) : "explorer";
+  return (ROUTES as readonly string[]).includes(name) ? (name as Route) : "home";
 }
 
 /** The position requested by a link such as #/explorer?fen=..., if any. */
@@ -27,6 +31,14 @@ export function fenFromHash(hash: string): string | null {
   if (!query) return null;
   const fen = new URLSearchParams(query).get("fen");
   return fen?.trim() ? fen.trim() : null;
+}
+
+/** A question passed in a link such as #/experiments?question=..., if any. */
+export function questionFromHash(hash: string): string | null {
+  const query = hash.split("?")[1];
+  if (!query) return null;
+  const question = new URLSearchParams(query).get("question");
+  return question?.trim() ? question.trim().slice(0, 1000) : null;
 }
 
 /** The outcome code the API adds after sign-in, e.g. #/account?signin=failed. */
@@ -50,9 +62,12 @@ export function App() {
   return (
     <SessionProvider>
       <AppShell route={route}>
+        {route === "home" ? <HomePage /> : null}
         {route === "explorer" ? <ExplorerPage key={initialFen ?? "start"} initialFen={initialFen} /> : null}
         {route === "foundry" ? <FoundryPage /> : null}
-        {route === "experiments" ? <ExperimentsPage /> : null}
+        {route === "experiments" ? (
+          <ExperimentsPage key={questionFromHash(hash) ?? "none"} initialQuestion={questionFromHash(hash)} />
+        ) : null}
         {route === "engines" ? <EnginesPage /> : null}
         {route === "system" ? <SystemPage /> : null}
         {route === "about" ? <AboutPage /> : null}

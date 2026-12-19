@@ -69,7 +69,9 @@ All three families are licensed under the SIL Open Font License and are **self-h
 
 Scale (rem): 0.75, 0.875, 1, 1.125, 1.375, 1.75, 2.25. Numbers use tabular figures (`font-variant-numeric: tabular-nums`) so columns align.
 
-The serif is used sparingly and on purpose: whenever the interface states a claim ("The bishop pair scored higher than two knights in 1,000 open middlegame positions"), it switches to the serif. Readers learn that serif text is a finding, sans text is interface.
+The serif is used sparingly and on purpose: whenever the interface states a claim ("The bishop pair scored higher than two knights in 1,000 open middlegame positions") or a question, it switches to the serif. Page titles, panel titles and section headings are also set in the serif, in sentence case. Readers learn that serif text is a question, a finding or a heading, sans text is interface.
+
+No tracked all-capital labels: panel titles, badges and status tags are sentence case. Monospace is reserved for data (FEN, IDs, hashes, numbers in tables), never for labels.
 
 ## 4. Shape, spacing and motion
 
@@ -83,9 +85,8 @@ The serif is used sparingly and on purpose: whenever the interface states a clai
 
 | Width | Layout |
 |---|---|
-| 1280 px and above | Three zones: navigation rail (64 px), Specimen Board column (board 480 to 640 px), research panel (rest) |
-| 768 to 1279 px | Navigation collapses to icons; board and panel side by side, panel can slide over |
-| Below 768 px | Single column: board full width at the top (squares at least 40 px), section content in tabs below, navigation in a bottom bar |
+| 761 px and above | Navigation rail (200 px) with grouped, labelled links; page content beside it. On the analysis board the board and its panel sit side by side above 1100 px and stack below. |
+| 760 px and below | Single column. A top bar holds the wordmark and a Menu button that opens the full, labelled navigation (Escape or choosing a page closes it). Touch targets are at least 44 px. |
 
 Mobile input: tap a piece, tap a destination (drag also works but is not required). Promotion uses a large picker. Charts switch to simplified forms on narrow screens (for example an interval bar instead of a full distribution).
 
@@ -101,18 +102,18 @@ Mobile input: tap a piece, tap a destination (drag also works but is not require
 
 ## 7. Navigation
 
-1. Research Dashboard
-2. Experiment Library
-3. Myth Compiler
-4. Position Foundry
-5. Simulation Arena
-6. MythNet
-7. Evidence Explorer
-8. Research Memory (hidden until Phase 9; no empty pages)
-9. Experiment History
-10. About Chess MythLab
+Labels describe what a visitor does, not how the lab is built. Internal names (Position Foundry, Myth Compiler, Simulation Arena) stay in the code and documentation; route names stay stable so old links keep working.
 
-Sections that are not built yet are not shown, in line with the rule "no buttons that do nothing".
+| Group | Link | Route | Status |
+|---|---|---|---|
+| (top) | Home | `#/home` | Implemented: purpose, how a test works, questions to test |
+| (top) | Analysis board | `#/explorer` | Implemented |
+| Research lab | Explore data | `#/foundry` | Implemented (Position Foundry) |
+| Research lab | Experiments | `#/experiments` | Implemented (builder and Myth Compiler) |
+| Research lab | Evidence | | Planned (Phases 5 and 6) |
+| Lab settings | Engines, System status, About | `#/engines`, `#/system`, `#/about` | Implemented; System status is local only |
+
+Training sections (puzzles, game review, position practice) will form a "Play and practise" group when they work. Sections that are not built yet are not shown, in line with the rule "no buttons that do nothing"; the home page may name them as in development, never as available.
 
 ## 8. Branding
 

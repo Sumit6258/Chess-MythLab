@@ -242,3 +242,40 @@ export function progressLabel(job: Job): string {
 
 export const percent = (share: number | undefined): string =>
   share === undefined ? "n/a" : `${(share * 100).toFixed(1)}%`;
+
+/**
+ * What kind of evidence a dataset holds, in words a visitor understands. Synthetic
+ * positions are for testing the tools and are never presented as real-game evidence.
+ */
+export const DATASET_TYPES: Record<string, { label: string; description: string; synthetic: boolean }> = {
+  pgn: {
+    label: "Real games",
+    description: "Positions sampled from recorded games (PGN).",
+    synthetic: false,
+  },
+  fen_list: {
+    label: "Imported positions",
+    description: "Specific positions pasted or uploaded as FEN, one per line.",
+    synthetic: false,
+  },
+  random: {
+    label: "Synthetic",
+    description: "Positions from random legal moves. Useful for testing the tools, never evidence about real games.",
+    synthetic: true,
+  },
+  transform: {
+    label: "Derived",
+    description: "Built from another dataset, for example with colours swapped. Marked as constructed.",
+    synthetic: false,
+  },
+};
+
+export function datasetType(kind: string) {
+  return DATASET_TYPES[kind] ?? { label: kind, description: "", synthetic: false };
+}
+
+/** Who a dataset belongs to, shown only where it can differ (public mode): curated, or private to the account. */
+export function ownerLabel(owner: string | undefined, publicMode: boolean): string | null {
+  if (!publicMode) return null;
+  return owner === "public" ? "Curated" : owner === "user" ? "Private" : null;
+}

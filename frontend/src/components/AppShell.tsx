@@ -1,20 +1,54 @@
 // Chess MythLab
 // Copyright © 2026 Sumit Suman. All rights reserved.
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 
 import { api } from "../services/api";
 import { useSession } from "../services/session";
 
-export type Route = "explorer" | "foundry" | "experiments" | "engines" | "system" | "about" | "account" | "privacy";
+export type Route =
+  | "home"
+  | "explorer"
+  | "foundry"
+  | "experiments"
+  | "engines"
+  | "system"
+  | "about"
+  | "account"
+  | "privacy";
 
-// Only sections that exist are listed. Later sections appear when they are built.
-const NAV: { route: Route; label: string; glyph: string; localOnly?: boolean }[] = [
-  { route: "explorer", label: "Explorer", glyph: "♞" },
-  { route: "foundry", label: "Position Foundry", glyph: "▦" },
-  { route: "experiments", label: "Experiments", glyph: "⚗" },
-  { route: "engines", label: "Engines", glyph: "⚙" },
-  { route: "system", label: "System", glyph: "◉", localOnly: true },
-  { route: "about", label: "About", glyph: "ⓘ" },
+interface NavItem {
+  route: Route;
+  label: string;
+  glyph: string;
+  localOnly?: boolean;
+}
+
+// Only sections that work are listed; later sections appear when they are built.
+// Route names stay stable (old links keep working); the labels describe what a
+// visitor does there, not how the lab is built.
+export const NAV_GROUPS: { heading: string | null; items: NavItem[] }[] = [
+  {
+    heading: null,
+    items: [
+      { route: "home", label: "Home", glyph: "⌂" },
+      { route: "explorer", label: "Analysis board", glyph: "♞" },
+    ],
+  },
+  {
+    heading: "Research lab",
+    items: [
+      { route: "foundry", label: "Explore data", glyph: "▦" },
+      { route: "experiments", label: "Experiments", glyph: "⚗" },
+    ],
+  },
+  {
+    heading: "Lab settings",
+    items: [
+      { route: "engines", label: "Engines", glyph: "⚙" },
+      { route: "system", label: "System status", glyph: "◉", localOnly: true },
+      { route: "about", label: "About", glyph: "ⓘ" },
+    ],
+  },
 ];
 
 export const FOOTER = "Chess MythLab | Created and maintained by Sumit Suman";
@@ -38,7 +72,7 @@ function AccountArea({ route }: { route: Route }) {
     );
   }
   if (!info?.sign_in_available) return null;
-  const back = window.location.hash ? `/${window.location.hash}` : "/#/explorer";
+  const back = window.location.hash ? `/${window.location.hash}` : "/#/home";
   return (
     <a className="rail__account" href={api.signInUrl(back)}>
       <span className="rail__glyph" aria-hidden="true">
@@ -51,33 +85,66 @@ function AccountArea({ route }: { route: Route }) {
 
 export function AppShell({ route, children }: { route: Route; children: ReactNode }) {
   const { isPublic } = useSession();
-  const items = NAV.filter((item) => !(item.localOnly && isPublic));
+  const [open, setOpen] = useState(false);
+
+  // A new page closes the phone menu; Escape closes it too.
+  useEffect(() => setOpen(false), [route]);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
   return (
     <div className="shell">
-      <nav className="rail" aria-label="Main">
-        <a className="rail__brand" href="#/explorer" aria-label="Chess MythLab home">
-          <span className="wordmark">
-            Chess <em>Myth</em>Lab
-          </span>
-        </a>
-        <ul className="rail__items">
-          {items.map((item) => (
-            <li key={item.route}>
-              <a
-                href={`#/${item.route}`}
-                aria-label={item.label}
-                className={`rail__link${route === item.route ? " rail__link--active" : ""}`}
-                aria-current={route === item.route ? "page" : undefined}
-              >
-                <span className="rail__glyph" aria-hidden="true">
-                  {item.glyph}
-                </span>
-                <span className="rail__label">{item.label}</span>
-              </a>
-            </li>
-          ))}
-        </ul>
-        <AccountArea route={route} />
+      <nav className={`rail${open ? " rail--open" : ""}`} aria-label="Main">
+        <div className="rail__bar">
+          <a className="rail__brand" href="#/home" aria-label="Chess MythLab home">
+            <span className="wordmark">
+              Chess <em>Myth</em>Lab
+            </span>
+          </a>
+          <button
+            type="button"
+            className="rail__toggle"
+            aria-expanded={open}
+            aria-controls="main-menu"
+            onClick={() => setOpen((o) => !o)}
+          >
+            {open ? "Close" : "Menu"}
+          </button>
+        </div>
+        <div className="rail__menu" id="main-menu">
+          {NAV_GROUPS.map((group) => {
+            const items = group.items.filter((item) => !(item.localOnly && isPublic));
+            return (
+              <div className="rail__group" key={group.heading ?? "main"}>
+                {group.heading ? <p className="rail__heading">{group.heading}</p> : null}
+                <ul className="rail__items">
+                  {items.map((item) => (
+                    <li key={item.route}>
+                      <a
+                        href={`#/${item.route}`}
+                        aria-label={item.label}
+                        className={`rail__link${route === item.route ? " rail__link--active" : ""}`}
+                        aria-current={route === item.route ? "page" : undefined}
+                      >
+                        <span className="rail__glyph" aria-hidden="true">
+                          {item.glyph}
+                        </span>
+                        <span className="rail__label">{item.label}</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
+          <AccountArea route={route} />
+        </div>
       </nav>
       <main className="main">{children}</main>
       <footer className="footer">

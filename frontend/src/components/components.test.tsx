@@ -62,9 +62,9 @@ describe("AppShell", () => {
     expect(screen.getByRole("link", { name: "About" }).getAttribute("aria-current")).toBe("page");
   });
 
-  it("routes unknown hashes to the explorer", () => {
+  it("routes unknown hashes to home", () => {
     expect(routeFromHash("#/system")).toBe("system");
-    expect(routeFromHash("#/nowhere")).toBe("explorer");
-    expect(routeFromHash("")).toBe("explorer");
+    expect(routeFromHash("#/nowhere")).toBe("home");
+    expect(routeFromHash("")).toBe("home");
   });
 });

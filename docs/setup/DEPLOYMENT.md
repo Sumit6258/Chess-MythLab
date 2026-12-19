@@ -4,7 +4,9 @@ Copyright © 2026 Sumit Suman. All rights reserved.
 
 How the public site at <https://chess.sumitsuman.com> is deployed, secured, backed up, restored and upgraded. The architecture and its security controls are in [PUBLIC_MODE.md](../architecture/PUBLIC_MODE.md).
 
-Status: every file this procedure uses exists and is tested (sections 2, 9 and 11 also run in CI). No server, account or paid resource has been created. Sections 3 onwards are carried out by the owner in Stage C, after approval; every account, payment method, OAuth application and credential belongs to the owner.
+Status: **on hold, not approved.** The owner has not approved paid hosting, and none of sections 3 to 15 has been carried out: there is no server, Cloudflare Tunnel, `api.chess.sumitsuman.com` route, R2 bucket, production OAuth app or published image. The DigitalOcean server in this procedure (about $24 a month) is one option under review, not a decision; a zero-cost architecture is being evaluated first. Section 8 (a sample of the Lichess monthly archive) is superseded: real games will come from small batches through public APIs instead.
+
+The files this procedure uses exist and are tested (sections 2, 9 and 11 also run in CI), so the procedure remains usable if a server is approved later. Every account, payment method, OAuth application and credential belongs to the owner.
 
 Commands prefixed with `$` run on the owner's computer; commands without a prefix run on the server as the admin user (with `sudo` where shown). On the server, `docker compose` commands run in `/opt/chess-mythlab/deploy`.
 

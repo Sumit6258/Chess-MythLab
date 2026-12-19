@@ -45,7 +45,7 @@ It is not a playing site, a trainer or an engine wrapper. Chess engines are opti
 - Immutable profiles fix threads, hash, search limit and number of lines; a profile with a node limit and one thread is marked reproducible
 - Every search starts from a cleared engine state; crashed or hung engines are restarted once; no engine process is ever left running, even after a forced quit
 - A benchmark measures speed and memory on the machine in use, and a determinism check verifies that a profile returns the same move and score on repeated runs, including from a fresh process
-- Capped analysis with up to five lines and the engine's own win/draw/loss figures, in the Explorer, the API and the command line
+- Capped analysis with up to five lines and the engine's own win/draw/loss figures, on the Analysis board, the API and the command line
 
 **Experiment builder and Myth Compiler** (`backend/mythlab/compiler`)
 - Questions in plain words are mapped to a template through a documented vocabulary; phrases outside it are reported, never guessed
@@ -105,7 +105,7 @@ mythlab engine bench ENGINE_ID --now
 mythlab engine check ENGINE_ID --now
 ```
 
-A first dataset can be built from the Position Foundry page or from the command line:
+A first dataset can be built from the Explore data page or from the command line:
 
 ```bash
 mythlab foundry random --name "Random baseline" --games 1000 --seed 1

@@ -192,6 +192,12 @@ export function ExplorerPage({ initialFen = null }: { initialFen?: string | null
 
   return (
     <div className="explorer">
+      <header className="explorer__intro">
+        <h1 className="page__title">Analysis board</h1>
+        <p className="muted">
+          Make moves for both sides, load a position or a whole game, and ask Stockfish for its view when ready.
+        </p>
+      </header>
       <section className="explorer__board" aria-label="Board">
         <SpecimenBoard
           fen={state?.fen ?? fen}
@@ -244,7 +250,7 @@ export function ExplorerPage({ initialFen = null }: { initialFen?: string | null
         ) : null}
       </section>
 
-      <section className="explorer__panel" aria-label="Research panel">
+      <section className="explorer__panel" aria-label="Moves, loading and analysis">
         {notice ? (
           <div className={`notice notice--${notice.kind}`} role={notice.kind === "error" ? "alert" : "status"}>
             <p>{notice.message}</p>
@@ -269,27 +275,13 @@ export function ExplorerPage({ initialFen = null }: { initialFen?: string | null
         </div>
 
         <div className="card">
-          <h2 className="card__title">Engine analysis</h2>
-          <AnalysisPanel fen={fen} turn={state?.turn ?? "white"} gameOver={Boolean(state?.outcome)} />
-        </div>
-
-        <div className="card">
-          <h2 className="card__title">Position features</h2>
-          <FeaturesCard data={features} />
-        </div>
-
-        <div className="card">
-          <h2 className="card__title">FEN</h2>
-          <div className="field-row">
-            <code className="mono fen" aria-label="Current FEN">
-              {fen}
-            </code>
-            <button type="button" className="button" onClick={() => void copyFen()}>
-              Copy
-            </button>
-          </div>
+          <h2 className="card__title">Load a position or game</h2>
+          <p className="muted small">
+            A FEN describes one position. A PGN records a whole game; its main line is loaded so it can be stepped
+            through.
+          </p>
           <label className="label" htmlFor="fen-input">
-            Load a position
+            Position (FEN)
           </label>
           <div className="field-row">
             <input
@@ -303,29 +295,47 @@ export function ExplorerPage({ initialFen = null }: { initialFen?: string | null
               Load
             </button>
           </div>
-        </div>
-
-        <div className="card">
-          <h2 className="card__title">PGN</h2>
           <label className="label" htmlFor="pgn-input">
-            Paste a game (main line is imported)
+            Game (PGN)
           </label>
           <textarea
             id="pgn-input"
             className="input mono textarea"
-            rows={6}
+            rows={5}
             value={pgnText}
+            placeholder="Paste a game in PGN"
             onChange={(e) => setPgnText(e.target.value)}
           />
           <div className="field-row">
             <button type="button" className="button button--primary" disabled={!pgnText.trim()} onClick={() => void importPgn()}>
-              Import
+              Import game
             </button>
             <button type="button" className="button" onClick={() => void exportPgn()}>
               Export current game
             </button>
           </div>
         </div>
+
+        <div className="card">
+          <h2 className="card__title">Engine analysis</h2>
+          <AnalysisPanel fen={fen} turn={state?.turn ?? "white"} gameOver={Boolean(state?.outcome)} />
+        </div>
+
+        <details className="card disclosure">
+          <summary className="disclosure__summary">
+            <span className="card__title">Position details</span>
+            <span className="muted small">Material, pawn structure, mobility, the FEN and the position ID</span>
+          </summary>
+          <div className="field-row disclosure__body">
+            <code className="mono fen" aria-label="Current FEN">
+              {fen}
+            </code>
+            <button type="button" className="button" onClick={() => void copyFen()}>
+              Copy FEN
+            </button>
+          </div>
+          <FeaturesCard data={features} />
+        </details>
       </section>
     </div>
   );

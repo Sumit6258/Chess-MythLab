@@ -153,3 +153,61 @@ export function groupByUnit<T extends { pair_id: string; arm: string }>(rows: T[
 export function templateTitle(templates: ExperimentTemplate[], id: string): string {
   return templates.find((t) => t.id === id)?.title ?? id;
 }
+
+const PLAIN_VALUES: Record<string, Record<string, string>> = {
+  openness: { any: "Any", open: "Open", semi_open: "Semi-open", closed: "Closed" },
+  phase: { any: "Any", opening: "Opening", middlegame: "Middlegame", endgame: "Endgame" },
+  queens: { any: "Either", present: "Queens on the board", absent: "Queens off the board" },
+  quiet: { true: "Yes", false: "No" },
+};
+
+function armLabel(template: ExperimentTemplate, id: string): string {
+  const label = template.arms.find((a) => a.id === id)?.label ?? id;
+  return label.replace(/\s*\(original position\)$/i, "");
+}
+
+/** The two arms a template compares, given its parameters. */
+export function comparedArms(template: ExperimentTemplate, parameters: Record<string, ParameterValue>): [string, string] {
+  const compare = parameters.compare;
+  if (typeof compare === "string" && compare.includes("_vs_")) {
+    const [a, b] = compare.split("_vs_");
+    return [a ?? "", b ?? ""];
+  }
+  const fixed = template.compare;
+  return [fixed?.[0] ?? template.arms[0]?.id ?? "", fixed?.[1] ?? template.arms[1]?.id ?? ""];
+}
+
+/** A template parameter value in words, for select options. */
+export function valueText(
+  template: ExperimentTemplate,
+  name: string,
+  value: ParameterValue,
+  parameters: Record<string, ParameterValue>,
+): string {
+  if (name === "compare" && typeof value === "string" && value.includes("_vs_")) {
+    const [a, b] = value.split("_vs_");
+    return `${armLabel(template, a ?? "")} vs ${armLabel(template, b ?? "")}`;
+  }
+  if (name === "direction") {
+    const [a, b] = comparedArms(template, parameters).map((id) => armLabel(template, id));
+    if (value === "greater") return `${a} scores higher than ${b}`;
+    if (value === "less") return `${a} scores lower than ${b}`;
+    return "Either way (no claimed direction)";
+  }
+  if (name === "eval_window_cp") {
+    return typeof value === "number" ? `Within ${value / 100} pawns` : "No limit";
+  }
+  const words = PLAIN_VALUES[name]?.[String(value)];
+  return words ?? String(value).replaceAll("_", " ");
+}
+
+/** Origins that match the chosen datasets: games give game positions, FEN lists give imported ones. */
+export function originsFor(kinds: string[], allowed: string[]): string[] {
+  const wanted = new Set<string>();
+  for (const kind of kinds) {
+    if (kind === "pgn") wanted.add("game_derived");
+    if (kind === "fen_list") wanted.add("imported_fen");
+  }
+  const out = allowed.filter((o) => wanted.has(o));
+  return out.length ? out : allowed.includes("game_derived") ? ["game_derived"] : allowed.slice(0, 1);
+}

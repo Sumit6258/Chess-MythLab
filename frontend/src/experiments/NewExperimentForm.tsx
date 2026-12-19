@@ -15,7 +15,7 @@ import type {
   ParameterValue,
   ParseResult,
 } from "../types/api";
-import { initialParameters, parameterFromInput } from "./logic";
+import { initialParameters, originsFor, parameterFromInput, valueText } from "./logic";
 
 const ORIGIN_LABELS: Record<string, string> = {
   game_derived: "Positions from games",
@@ -38,6 +38,8 @@ export function NewExperimentForm({ templates, datasets, evaluators, parsed, max
   const [parameters, setParameters] = useState<Record<string, ParameterValue>>({});
   const [chosen, setChosen] = useState<string[]>([]);
   const [origins, setOrigins] = useState<string[]>(["game_derived"]);
+  // Origins follow the chosen datasets until they are changed by hand.
+  const [originsTouched, setOriginsTouched] = useState(false);
   const usable = useMemo(() => evaluators.filter((e) => e.usable), [evaluators]);
   const [profile, setProfile] = useState(usable[0]?.profile_id ?? "");
   const [title, setTitle] = useState("");
@@ -55,6 +57,11 @@ export function NewExperimentForm({ templates, datasets, evaluators, parsed, max
   }, [profile, usable]);
 
   const available = datasets.filter((d) => d.available && d.row_count > 0);
+  useEffect(() => {
+    if (originsTouched || !template) return;
+    const kinds = datasets.filter((d) => chosen.includes(d.id)).map((d) => d.kind);
+    setOrigins(originsFor(kinds, template.origins));
+  }, [chosen, datasets, template, originsTouched]);
   const toggle = (list: string[], value: string) =>
     list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
 
@@ -122,11 +129,11 @@ export function NewExperimentForm({ templates, datasets, evaluators, parsed, max
           <p className="muted small">
             Arms: {template.arms.map((a) => `${a.id} (${a.label})`).join(", ")}. Owner: {template.owner}
           </p>
-          <div className="form-grid">
+          <div className="form-grid form-grid--two">
             {Object.entries(template.parameters).map(([name, parameter]) => (
               <div className="form-field" key={name}>
-                <label className="label" htmlFor={`x-p-${name}`} title={parameter.label}>
-                  {name.replaceAll("_", " ")}
+                <label className="label" htmlFor={`x-p-${name}`}>
+                  {parameter.label.replace(/\s*\(.*\)$/, "")}
                 </label>
                 <select
                   id={`x-p-${name}`}
@@ -138,10 +145,13 @@ export function NewExperimentForm({ templates, datasets, evaluators, parsed, max
                 >
                   {parameter.values.map((v) => (
                     <option key={String(v)} value={String(v)}>
-                      {String(v)}
+                      {valueText(template, name, v, parameters)}
                     </option>
                   ))}
                 </select>
+                {/\((.*)\)$/.exec(parameter.label) ? (
+                  <p className="small muted">{/\((.*)\)$/.exec(parameter.label)?.[1]}</p>
+                ) : null}
               </div>
             ))}
           </div>
@@ -163,7 +173,14 @@ export function NewExperimentForm({ templates, datasets, evaluators, parsed, max
             <legend className="label">Position origins</legend>
             {template.origins.map((o) => (
               <label className="check" key={o}>
-                <input type="checkbox" checked={origins.includes(o)} onChange={() => setOrigins((c) => toggle(c, o))} />
+                <input
+                  type="checkbox"
+                  checked={origins.includes(o)}
+                  onChange={() => {
+                    setOriginsTouched(true);
+                    setOrigins((c) => toggle(c, o));
+                  }}
+                />
                 {ORIGIN_LABELS[o] ?? o}
               </label>
             ))}

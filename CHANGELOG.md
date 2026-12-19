@@ -4,6 +4,16 @@ All notable changes to Chess MythLab are documented in this file. The format fol
 
 ## [Unreleased]
 
+### Changed (product clarity)
+
+- A home page is now the first screen: what the lab is for, a pair of boards showing the core idea (one position, one change), how a test works with the honest state of each step, questions that can be built today, and those still in development.
+- Navigation in plain words, grouped: Home and Analysis board; a Research lab group with Explore data (the Position Foundry) and Experiments; Lab settings with Engines, System status and About. Old links keep working. On phones a Menu button opens the full, labelled navigation instead of a row of icons.
+- Explore data explains what a dataset is when there are none, labels every dataset by the kind of evidence it holds (real games, imported positions, synthetic, derived; curated or private on a public server), and marks synthetic data as never evidence about real games. The jobs panel appears only when something is running or can be resumed.
+- Experiments shows worked examples when nothing is selected, opens the builder directly from a question link on the home page, shows where an experiment is in the workflow (results are marked as in development), describes template settings in words instead of internal values, and picks position origins that match the chosen datasets.
+- The analysis board explains itself, loads a FEN or a PGN from one panel that says how they differ, and keeps the detailed position features behind a disclosure.
+- Panel titles, badges and tags are sentence case; tracked capital labels are gone.
+- `docs/setup/DEPLOYMENT.md` and the roadmap now say plainly that hosting is on hold and not approved, and that the Lichess archive route is superseded.
+
 Public deployment (Stages A and B of the approved deployment plan, then deployment readiness) and Phase 4, the experiment builder and Myth Compiler. Nothing has been provisioned or deployed.
 
 ### Added (Phase 4: experiment builder and Myth Compiler)

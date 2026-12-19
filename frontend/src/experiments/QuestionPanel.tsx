@@ -35,8 +35,14 @@ function Highlighted({ result }: { result: ParseResult }) {
   return <p className="question">{parts}</p>;
 }
 
-export function QuestionPanel({ onUse }: { onUse: (result: ParseResult) => void }) {
-  const [text, setText] = useState("");
+export function QuestionPanel({
+  onUse,
+  initialText = "",
+}: {
+  onUse: (result: ParseResult) => void;
+  initialText?: string;
+}) {
+  const [text, setText] = useState(initialText);
   const [result, setResult] = useState<ParseResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -55,8 +61,8 @@ export function QuestionPanel({ onUse }: { onUse: (result: ParseResult) => void 
     <div className="card">
       <h2 className="card__title">Ask a question</h2>
       <p className="muted small">
-        Write a chess principle as a question, for example “Is the bishop pair better than two knights in open
-        middlegames?” Recognised words are matched to a template; anything else is reported.
+        Write a chess principle as a question. Words the lab understands are underlined and matched to a test it can
+        run; any it does not understand are listed so nothing is guessed.
       </p>
       <label className="sr-only" htmlFor="question">
         Question
@@ -71,7 +77,7 @@ export function QuestionPanel({ onUse }: { onUse: (result: ParseResult) => void 
       />
       <div className="toolbar">
         <button type="button" className="button" disabled={busy || !text.trim()} onClick={compile}>
-          {busy ? "Compiling…" : "Compile"}
+          {busy ? "Reading…" : "Read my question"}
         </button>
       </div>
       {error ? (

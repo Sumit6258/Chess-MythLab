@@ -9,15 +9,15 @@ import { type FormState, buildParams, initialForm } from "./logic";
 const KINDS: { kind: DatasetKind; label: string; hint: string }[] = [
   {
     kind: "pgn",
-    label: "PGN file",
+    label: "Real games",
     hint: "Sample positions from real games in a .pgn or .pgn.zst file on this computer.",
   },
   {
     kind: "random",
-    label: "Random play",
-    hint: "Positions from random legal moves. For tests and baselines; not suitable for experiments.",
+    label: "Synthetic",
+    hint: "Positions from random legal moves. For testing the tools and baselines; never evidence about real games.",
   },
-  { kind: "fen_list", label: "FEN list", hint: "Import specific positions, one FEN per line." },
+  { kind: "fen_list", label: "Positions", hint: "Import specific positions, one FEN per line." },
   {
     kind: "transform",
     label: "Colour swap",

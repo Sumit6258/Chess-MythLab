@@ -92,7 +92,7 @@ Open <http://127.0.0.1:8000>. The API serves the built interface from `frontend/
 
 ### First dataset
 
-From the Position Foundry page, or from the command line:
+From the Explore data page, or from the command line:
 
 ```bash
 mythlab foundry random --name "Random baseline" --games 1000 --seed 1

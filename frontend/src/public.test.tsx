@@ -168,7 +168,7 @@ describe("FoundryPage on a public server", () => {
     );
     render(withSession(publicInfo(false), <FoundryPage />));
     fireEvent.click(await screen.findByRole("button", { name: /Lichess sample/ }));
-    expect(screen.getByText("curated")).toBeTruthy();
+    expect(screen.getByText("Curated")).toBeTruthy();
     expect(screen.getByText("CC0-1.0")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Create dataset" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Remove…" })).toBeNull();
