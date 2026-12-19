@@ -131,7 +131,7 @@ describe("home page", () => {
 
 describe("navigation", () => {
   it("groups the lab and settings and hides local-only pages in public mode", () => {
-    expect(NAV_GROUPS.map((g) => g.heading)).toEqual([null, "Research lab", "Lab settings"]);
+    expect(NAV_GROUPS.map((g) => g.heading)).toEqual([null, "Research lab", "Lab settings", null]);
     render(withSession(ANONYMOUS, <AppShell route="foundry">x</AppShell>));
     expect(screen.getByRole("link", { name: "Explore data" }).getAttribute("aria-current")).toBe("page");
     expect(screen.queryByRole("link", { name: "System status" })).toBeNull();

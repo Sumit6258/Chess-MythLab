@@ -4,6 +4,75 @@ Copyright © 2026 Sumit Suman. All rights reserved.
 
 How the public site at <https://chess.sumitsuman.com> is deployed, secured, backed up, restored and upgraded. The architecture and its security controls are in [PUBLIC_MODE.md](../architecture/PUBLIC_MODE.md).
 
+The public site today is a **static site on Cloudflare Pages (free tier)** with no backend; the next section covers it. Sections 1 to 15 describe a server-backed public lab, which is not approved.
+
+## Public static site on Cloudflare Pages
+
+The site is built in static mode: the analysis board checks moves, FEN and PGN in the browser with chess.js, and Explore data and Experiments read published JSON files under `/research/`. It sends no request to any API, so no API hostname, server, Worker, Function or storage bucket is involved, and the free tier covers it.
+
+### Why the old build failed
+
+The Pages build had no `VITE_API_BASE`, so the frontend called relative paths such as `/api/session` on `chess.sumitsuman.com` itself. Pages has no such files and, with no `404.html` in the build, answers every unknown path with `index.html` and status 200. The frontend received the site's own HTML instead of JSON and showed "The API address returned a web page instead of data." Static mode removes those calls entirely: a request to the API is refused in the browser before any network traffic.
+
+### Build modes
+
+| Mode | When | API requests |
+|---|---|---|
+| `local` | `npm run dev` and `npm run build` by default | `/api` on the same origin; the dev server forwards it to `VITE_API_BASE` (default `http://127.0.0.1:8000`) |
+| `static` | `npm run build:static`, `VITE_APP_MODE=static`, or any build on Cloudflare Pages (`CF_PAGES=1`) | none |
+
+The build stops with an error instead of guessing when the settings conflict: `VITE_API_BASE` set for a static build, `VITE_APP_MODE=local` on Cloudflare Pages, or an unknown mode. The first line of the build log names the mode, for example `Chess MythLab: static mode (VITE_APP_MODE=static)`.
+
+### Cloudflare Pages settings
+
+| Setting | Value |
+|---|---|
+| Production branch | `main` |
+| Framework preset | None (or React (Vite), with the build command below) |
+| Root directory | `frontend` |
+| Build command | `npm run build:static` |
+| Build output directory | `dist` |
+| Environment variables (Production and Preview) | `VITE_APP_MODE` = `static`. No `VITE_API_BASE`: delete it if present, or the build stops. |
+| Node.js | The build image default (Node 22) satisfies `engines`; `NODE_VERSION=22` pins it if wanted. |
+| Custom domain | `chess.sumitsuman.com`, unchanged |
+| Functions, KV, R2, D1 | none |
+
+`frontend/public/_headers` sets the security headers. Its `connect-src` allows only the site's own origin, which serves `/research/`; published research files are cached for five minutes.
+
+### Deploying (the owner's steps)
+
+1. Confirm the Git identity, then commit and push to `main`.
+2. In the Cloudflare dashboard, open the Pages project for `chess.sumitsuman.com`, then **Settings > Build**: check the production branch, root directory, build command and output directory in the table above.
+3. In **Settings > Variables and Secrets**, add `VITE_APP_MODE` = `static` for Production and Preview, and delete `VITE_API_BASE` if it exists.
+4. Start a deployment (a push to `main`, or **Retry deployment** on the latest one) and check that the build log names static mode.
+5. Open the site with the browser's network panel: no request goes to `/api`, the analysis board loads FEN and PGN, and Explore data and Experiments show the published catalogue or the "not published yet" message.
+
+None of these steps creates a paid resource.
+
+### Publishing research to the site
+
+`mythlab publish` writes the static catalogue from the local research lab: `catalogue.json` and one read-only report per locked experiment. The IDs given are the complete published set, so an ID left out is removed from the site. It refuses datasets owned by a user account, datasets without a recorded source and licence, synthetic datasets unless `--allow-synthetic` is given, draft experiments, and experiments whose datasets are not published with them. Fields are copied from an allow-list and the result is scanned for file-system paths. Unmeasured experiments are published as awaiting evaluation with no result.
+
+With the lab in Docker, publish into the mounted var folder and copy the result into the site:
+
+```bash
+$ COMPOSE="docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.local.yml --env-file deploy/local.env"
+$ mkdir -p deploy/local-var/research && cp -R frontend/public/research/. deploy/local-var/research/
+$ $COMPOSE run --rm api publish --output /srv/mythlab/var/research --dataset <dataset-id> --experiment <experiment-id> --dry-run
+$ $COMPOSE run --rm api publish --output /srv/mythlab/var/research --dataset <dataset-id> --experiment <experiment-id>
+$ rm -rf frontend/public/research && cp -R deploy/local-var/research frontend/public/research
+```
+
+With the lab running natively, write straight into the site:
+
+```bash
+$ cd backend && .venv/bin/mythlab publish --output ../frontend/public/research --dataset <dataset-id> --experiment <experiment-id> --dry-run
+```
+
+Run it again without `--dry-run` to write. Review the files before committing: they become public with the next deployment.
+
+## Server-backed public lab (not approved)
+
 Status: **on hold, not approved.** The owner has not approved paid hosting, and none of sections 3 to 15 has been carried out: there is no server, Cloudflare Tunnel, `api.chess.sumitsuman.com` route, R2 bucket, production OAuth app or published image. The DigitalOcean server in this procedure (about $24 a month) is one option under review, not a decision; a zero-cost architecture is being evaluated first. Section 8 (a sample of the Lichess monthly archive) is superseded: real games will come from small batches through public APIs instead.
 
 The files this procedure uses exist and are tested (sections 2, 9 and 11 also run in CI), so the procedure remains usable if a server is approved later. Every account, payment method, OAuth application and credential belongs to the owner.
@@ -32,7 +101,7 @@ $ COMPOSE="docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.
 $ $COMPOSE run --rm api storage init --allow-same-device
 $ $COMPOSE up api worker
 $ curl http://127.0.0.1:8000/api/ready
-$ cd frontend && VITE_API_BASE=http://localhost:8000 npm run dev
+$ cd frontend && VITE_API_BASE=http://127.0.0.1:8000 npm run dev
 ```
 
 On Linux, give the local folders to uid 10001 first: `sudo chown -R 10001:10001 deploy/local-var deploy/local-data`. Sign-in needs a GitHub OAuth app with callback `http://localhost:8000/api/auth/github/callback`; everything else works without one.
@@ -206,7 +275,7 @@ The checks are queued for the worker (the worker holds the job lock, so `--now` 
 
 - **Tunnel:** the public hostname `api.chess.sumitsuman.com` → service `http://api:8000` creates the proxied DNS record.
 - **Edge rate limit:** one rule on `api.chess.sumitsuman.com/api/engines/*/analyse`, for example 20 requests per minute per IP, block for one minute.
-- **Pages:** set the build variable `VITE_API_BASE=https://api.chess.sumitsuman.com` in the Pages project and redeploy. `frontend/public/_headers` already allows that origin in `connect-src`.
+- **Pages:** the Pages project builds the static site, which has no backend. A server-backed public lab would need its own local-mode build pointed at `https://api.chess.sumitsuman.com`, and that origin added to `connect-src` in `frontend/public/_headers`; neither exists today.
 
 ## 8. Curated public dataset (owner decision 10)
 

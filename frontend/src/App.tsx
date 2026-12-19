@@ -10,8 +10,12 @@ import { ExperimentsPage } from "./pages/ExperimentsPage";
 import { ExplorerPage } from "./pages/ExplorerPage";
 import { FoundryPage } from "./pages/FoundryPage";
 import { HomePage } from "./pages/HomePage";
+import { LocalOnlyPage } from "./pages/LocalOnlyPage";
 import { PrivacyPage } from "./pages/PrivacyPage";
+import { PublishedDataPage } from "./pages/PublishedDataPage";
+import { PublishedExperimentsPage } from "./pages/PublishedExperimentsPage";
 import { SystemPage } from "./pages/SystemPage";
+import { isStatic } from "./services/mode";
 import { SessionProvider } from "./services/session";
 
 const ROUTES: readonly Route[] = ["home", "explorer", "foundry", "experiments", "engines", "system", "about", "account", "privacy"];
@@ -41,6 +45,14 @@ export function questionFromHash(hash: string): string | null {
   return question?.trim() ? question.trim().slice(0, 1000) : null;
 }
 
+/** A published report requested by a link such as #/experiments?report=MYTH-0001.v1 (public site). */
+export function reportFromHash(hash: string): string | null {
+  const query = hash.split("?")[1];
+  if (!query) return null;
+  const report = new URLSearchParams(query).get("report");
+  return report?.trim() ? report.trim().slice(0, 40) : null;
+}
+
 /** The outcome code the API adds after sign-in, e.g. #/account?signin=failed. */
 export function noticeFromHash(hash: string): string | null {
   const query = hash.split("?")[1];
@@ -59,6 +71,22 @@ export function App() {
 
   const route = routeFromHash(hash);
   const initialFen = fenFromHash(hash);
+  if (isStatic()) {
+    // The public static site: no API. Research pages read the published catalogue.
+    return (
+      <SessionProvider>
+        <AppShell route={route}>
+          {route === "home" ? <HomePage /> : null}
+          {route === "explorer" ? <ExplorerPage key={initialFen ?? "start"} initialFen={initialFen} /> : null}
+          {route === "foundry" ? <PublishedDataPage /> : null}
+          {route === "experiments" ? <PublishedExperimentsPage reportId={reportFromHash(hash)} /> : null}
+          {route === "engines" || route === "system" || route === "account" ? <LocalOnlyPage page={route} /> : null}
+          {route === "about" ? <AboutPage /> : null}
+          {route === "privacy" ? <PrivacyPage /> : null}
+        </AppShell>
+      </SessionProvider>
+    );
+  }
   return (
     <SessionProvider>
       <AppShell route={route}>

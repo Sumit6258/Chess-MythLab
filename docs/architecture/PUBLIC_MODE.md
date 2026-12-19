@@ -75,7 +75,7 @@ Profiles are published with `mythlab engine publish <profile> --tier anonymous|s
 | Malicious uploads | Only `.pgn` and `.pgn.zst`; Zstandard magic number or text content checked; stored under a generated name; written to a `.partial` file and renamed only after all checks pass; parsed by the worker with the existing PGN limits. | `position_foundry/uploads.py` |
 | Server details leaking | No server path in any response (path keys removed, absolute paths masked); failed jobs show a reference instead of the error; storage and engine errors are generic; OpenAPI pages are off; uvicorn sends no Server header; unexpected errors return a generic 500. | `app/redaction.py`, `app/main.py`, `mythlab/cli.py` |
 | Executable registration | Engine registration does not exist in the public API. Stockfish comes from the image and is registered by the administrator's bootstrap. | `app/api/engines.py`, `mythlab/cli_admin.py` |
-| Browser hardening | API responses carry `nosniff`, `no-store`, `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` and related headers; the frontend's CSP and headers come from `frontend/public/_headers`. | `app/security.py`, `frontend/public/_headers` |
+| Browser hardening | API responses carry `nosniff`, `no-store`, `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` and related headers; the frontend's CSP and headers come from `frontend/public/_headers` (the current static site allows `connect-src 'self'` only; a server-backed site would add the API origin). | `app/security.py`, `frontend/public/_headers` |
 
 ## 4. Deletion and backups
 

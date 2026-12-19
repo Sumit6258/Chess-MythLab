@@ -25,7 +25,8 @@ Outside the MVP: MythNet, engine-versus-engine matches, natural-language compila
 | 1 | Foundation and visual chessboard | Diagnostics, storage contract, chess core, metadata database, board API, explorer UI | none | Complete (0.1.0) |
 | 2 | Position Foundry | Streaming PGN import, filters, deduplication, Parquet datasets, job worker, position browser | data directory initialised on the external drive | Complete (0.2.0) |
 | 3 | Local engine infrastructure | UCI adapter, immutable engine profiles, benchmark, determinism check, analysis | a locally installed UCI engine | Complete (0.3.0) |
-| 3.1 | Public deployment | Public mode (sign-in, ownership, limits, gating, deletion), container image, deployment and restore procedure | owner approval of hosting (Stage C) | Stages A and B and deployment readiness implemented. On hold: paid hosting is not approved; a zero-cost architecture is being evaluated, and local use comes first |
+| 3.1 | Public deployment | Public mode (sign-in, ownership, limits, gating, deletion), container image, deployment and restore procedure | owner approval of hosting (Stage C) | Stages A and B and deployment readiness implemented. On hold: paid hosting is not approved, and local use comes first |
+| 3.2 | Public static site (Milestone 1.5) | Separate local and static builds; board rules in the browser on chess.js; a published research catalogue (`mythlab publish`) with read-only reports; Cloudflare Pages free tier | owner review and deployment | Implemented and tested; awaiting the owner's review and deployment |
 | 4 | Experiment builder and Myth Compiler | Templates, specification validation, locking and versioning, history | none | Implemented; awaiting review |
 | 5 | Simulation Arena | Paired evaluation runs with resume and cancel; colour-swapped game pairs | none | Planned |
 | 6 | Evidence Engine | Statistics, classification, sensitivity analysis, counterexamples, report view | none | Planned |

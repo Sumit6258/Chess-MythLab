@@ -4,6 +4,22 @@ All notable changes to Chess MythLab are documented in this file. The format fol
 
 ## [Unreleased]
 
+### Added (Milestone 1.5: local research lab and public static site)
+
+- Two build modes. `local` (the default for `npm run dev` and `npm run build`) is the research lab: requests go to `/api`, which the dev server forwards to `VITE_API_BASE` (default `http://127.0.0.1:8000`). `static` (`npm run build:static`, `VITE_APP_MODE=static`, or any Cloudflare Pages build) is the public site and sends no API request at all. Conflicting settings stop the build instead of falling back to the site's own origin.
+- Browser board rules for the static site (`frontend/src/board/`), built on chess.js (BSD-2-Clause): FEN validation reported with the API's problem codes, legal moves, game endings, draw claims, the lab's position IDs, and PGN import and export through chess.js. Move generation is compared in tests with reference output from the backend; validation, endings, claims and PGN are tested against the rules of chess. No python-chess code is copied or translated into the browser.
+- `mythlab publish`: writes the public research catalogue (`catalogue.json`, format version 1) and read-only experiment reports from the local lab. Only documented datasets owned by the lab and locked experiments are published; paths and account data are excluded and checked for; unmeasured experiments carry no result.
+- Static Explore data and Experiments pages that read the catalogue, with an honest empty state; engines, system status and accounts explain that they belong to the local lab.
+
+### Fixed
+
+- The public site showed "The API address returned a web page instead of data." because the Pages build called `/api` on its own origin, where Pages answers with the site's HTML.
+- PGN import answered a malformed FEN tag or an unknown variant with a server error; it is now a 422 client error like other bad input.
+
+### Changed
+
+- `frontend/public/_headers`: `connect-src` allows only the site's own origin.
+
 ### Changed (product clarity)
 
 - A home page is now the first screen: what the lab is for, a pair of boards showing the core idea (one position, one change), how a test works with the honest state of each step, questions that can be built today, and those still in development.

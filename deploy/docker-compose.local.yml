@@ -14,7 +14,7 @@ x-local-app: &local-app
     CHESSMYTHLAB_PUBLIC_API_URL: http://localhost:8000
   volumes: !override
     - ./local-var:/srv/mythlab/var
-    - ./local-data:/srv/mythlab/data
+    - /Volumes/CHESSLAB/ChessMythLab/data:/srv/mythlab/data
 
 services:
   api:

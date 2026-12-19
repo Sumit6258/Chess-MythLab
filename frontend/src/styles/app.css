@@ -1761,3 +1761,27 @@ a.button {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------------------------------------------------------------- public static site (published research) */
+
+.published {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.section__subtitle {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  margin: var(--space-4) 0 var(--space-2);
+}
+
+.published__arms {
+  margin: 0 0 var(--space-3);
+  padding-left: var(--space-4);
+}
+
+.published__pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 220px));
+  gap: var(--space-3);
+}

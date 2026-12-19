@@ -12,6 +12,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:static": "tsc -b && vite build --mode static",
     "preview": "vite preview",
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run"
@@ -20,6 +21,7 @@
     "@fontsource/ibm-plex-mono": "^5.3.2",
     "@fontsource/ibm-plex-sans": "^5.3.1",
     "@fontsource/source-serif-4": "^5.3.2",
+    "chess.js": "^1.4.0",
     "react": "^19.3.1",
     "react-chessboard": "^5.12.4",
     "react-dom": "^19.3.1"

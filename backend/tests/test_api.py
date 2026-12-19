@@ -63,6 +63,15 @@ class TestPgn:
     def test_import_rejects_empty_text(self, client: TestClient) -> None:
         assert client.post("/api/board/pgn/import", json={"pgn": ""}).status_code == 422
 
+    def test_import_reports_a_bad_fen_tag_as_a_client_error(self, client: TestClient) -> None:
+        res = client.post("/api/board/pgn/import", json={"pgn": '[FEN "bad"]\n\n1. e4 *'})
+        assert res.status_code == 422
+        assert res.json()["detail"]["type"] == "fen_error"
+
+    def test_import_reports_an_unknown_variant_as_a_client_error(self, client: TestClient) -> None:
+        res = client.post("/api/board/pgn/import", json={"pgn": '[Variant "Foo"]\n\n1. e4 *'})
+        assert res.status_code == 422
+
     def test_export(self, client: TestClient) -> None:
         body = client.post(
             "/api/board/pgn/export", json={"moves": ["d2d4", "d7d5"], "headers": {"White": "Me"}}

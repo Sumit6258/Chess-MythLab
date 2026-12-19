@@ -1,12 +1,11 @@
 // Chess MythLab
 // Copyright © 2026 Sumit Suman. All rights reserved.
-// Thin typed client for the Chess MythLab API. All chess rules live on the server.
+// Thin typed client for the Chess MythLab API, used in local mode only.
 //
 // Where the API lives: in local use the frontend and API share an origin (or
-// the Vite dev proxy), so paths stay relative. A deployed frontend is built
-// with VITE_API_BASE set to the API's own origin, for example
-// https://api.chess.sumitsuman.com, and every request goes there with
-// credentials so the sign-in cookie is sent.
+// the Vite dev proxy forwards /api), so paths stay relative; see mode.ts. The
+// public static site has no backend: every request is refused before it is
+// sent, so it can never fall back to "/api" on its own origin.
 
 import type {
   About,
@@ -41,13 +40,11 @@ import type {
   SessionInfo,
   Upload,
 } from "../types/api";
-
-/** The API origin baked in at build time; empty means "same origin as the page". */
-export const API_BASE: string = (import.meta.env.VITE_API_BASE ?? "").replace(/\/+$/, "");
+import { apiBase, isStatic } from "./mode";
 
 /** Absolute URL for an API path, for links the browser opens itself (downloads, sign-in). */
 export function apiUrl(path: string): string {
-  return `${API_BASE}${path}`;
+  return `${apiBase()}${path}`;
 }
 
 /** Build a query string, dropping unset and false values. */
@@ -93,9 +90,19 @@ export function toErrorDetail(body: unknown): ApiErrorDetail {
   return { message: "Unexpected response from the server." };
 }
 
-const UNREACHABLE = API_BASE
-  ? "Cannot reach the Chess MythLab server. Check the connection and try again shortly."
-  : "Cannot reach the Chess MythLab API. Start it with 'mythlab serve'.";
+function unreachable(): string {
+  return apiBase()
+    ? "Cannot reach the Chess MythLab server. Check the connection and try again shortly."
+    : "Cannot reach the Chess MythLab API. Start it with 'mythlab serve'.";
+}
+
+/** Thrown instead of sending a request from the public static site. */
+export class StaticModeError extends Error {
+  constructor(path: string) {
+    super(`This feature needs the local research lab (${path.split("?")[0]} is not available on the public site).`);
+    this.name = "StaticModeError";
+  }
+}
 
 /**
  * Parse a response body as JSON, refusing anything else.
@@ -123,6 +130,7 @@ async function readJson(response: Response): Promise<unknown> {
 }
 
 async function request<T>(path: string, init?: RequestInit, signal?: AbortSignal): Promise<T> {
+  if (isStatic()) throw new StaticModeError(path);
   const method = (init?.method ?? "GET").toUpperCase();
   const headers: Record<string, string> = { ...((init?.headers as Record<string, string> | undefined) ?? {}) };
   if (init?.body !== undefined && !("Content-Type" in headers)) headers["Content-Type"] = "application/json";
@@ -134,7 +142,7 @@ async function request<T>(path: string, init?: RequestInit, signal?: AbortSignal
     response = await fetch(apiUrl(path), { ...init, method, signal, headers, credentials: "include" });
   } catch (error) {
     if ((error as Error).name === "AbortError") throw error;
-    throw new ApiError(0, { type: "network_error", message: UNREACHABLE });
+    throw new ApiError(0, { type: "network_error", message: unreachable() });
   }
   let body: unknown;
   try {

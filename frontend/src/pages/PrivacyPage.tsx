@@ -5,8 +5,33 @@
 
 import { useSession } from "../services/session";
 
+/** The public static site: no server, so nothing is collected by Chess MythLab itself. */
+function StaticPrivacy() {
+  return (
+    <div className="page page--narrow">
+      <h1 className="page__title">Privacy</h1>
+      <p className="lede">What this site stores, and what stays in the browser.</p>
+      <div className="card prose">
+        <p>
+          This public site is a set of static files with no Chess MythLab server behind it. There are no accounts,
+          no cookies set by Chess MythLab, no tracking and no third-party analytics.
+        </p>
+        <p>
+          Positions and games loaded on the analysis board are processed in the browser and are not sent anywhere.
+          Published research reports are read from files on this site.
+        </p>
+        <p>
+          Cloudflare delivers the site and processes network addresses and other technical request data as part of
+          doing so, under its own privacy policy.
+        </p>
+      </div>
+    </div>
+  );
+}
+
 export function PrivacyPage() {
-  const { info } = useSession();
+  const { info, isStatic } = useSession();
+  if (isStatic) return <StaticPrivacy />;
   const grace = info?.privacy?.deletion_grace_days ?? 7;
   const backups = info?.privacy?.backup_retention_days ?? 30;
   const sessionDays = info?.privacy?.session_days ?? 14;

@@ -1,7 +1,9 @@
 // Chess MythLab
 // Copyright © 2026 Sumit Suman. All rights reserved.
 // Position explorer: the Specimen Board with move history, FEN and PGN tools,
-// and the feature card. Every position shown was validated by the backend.
+// and the feature card. Every position shown was validated by the board
+// service: the server in the local lab, the browser rules (built on chess.js)
+// on the public site.
 
 import { useCallback, useEffect, useReducer, useState } from "react";
 
@@ -15,9 +17,10 @@ import {
   movesToCursor,
   positionKey,
 } from "../chessboard/game";
+import { boardService } from "../board/service";
 import { FeaturesCard } from "../components/FeaturesCard";
 import { AnalysisPanel } from "../engines/AnalysisPanel";
-import { ApiError, api } from "../services/api";
+import { ApiError } from "../services/api";
 import type { BoardState, Colour, FeaturesResponse, FenProblem } from "../types/api";
 
 interface Notice {
@@ -48,6 +51,7 @@ function statusLine(state: BoardState): string {
 }
 
 export function ExplorerPage({ initialFen = null }: { initialFen?: string | null }) {
+  const board = boardService();
   const [game, dispatch] = useReducer(gameReducer, initialGame);
   const [view, setView] = useState<{ key: string; state: BoardState } | null>(null);
   const [features, setFeatures] = useState<FeaturesResponse | null>(null);
@@ -66,7 +70,7 @@ export function ExplorerPage({ initialFen = null }: { initialFen?: string | null
   useEffect(() => {
     if (view?.key === key) return;
     const controller = new AbortController();
-    api
+    board
       .boardState(game.startFen, prefix, controller.signal)
       .then((res) => setView({ key, state: res.state }))
       .catch((error: unknown) => {
@@ -81,21 +85,22 @@ export function ExplorerPage({ initialFen = null }: { initialFen?: string | null
   useEffect(() => {
     const controller = new AbortController();
     setFeatures(null);
-    api
+    if (!board.features) return;
+    board
       .features(fen, controller.signal)
       .then(setFeatures)
       .catch((error: unknown) => {
         if ((error as Error).name !== "AbortError") setNotice(describeError(error));
       });
     return () => controller.abort();
-  }, [fen]);
+  }, [fen, board]);
 
   const playMove = useCallback(
     async (uci: string) => {
       const moves = [...prefix, uci];
       try {
         setBusy(true);
-        const res = await api.boardState(game.startFen, moves);
+        const res = await board.boardState(game.startFen, moves);
         dispatch({ type: "played", moves: res.moves });
         setView({ key: positionKey(res.start_fen, moves), state: res.state });
         setNotice(null);
@@ -105,14 +110,14 @@ export function ExplorerPage({ initialFen = null }: { initialFen?: string | null
         setBusy(false);
       }
     },
-    [game.startFen, prefix],
+    [board, game.startFen, prefix],
   );
 
-  // A link such as #/explorer?fen=... opens that position once, validated by the server.
+  // A link such as #/explorer?fen=... opens that position once, validated by the board service.
   useEffect(() => {
     if (!initialFen) return;
     const controller = new AbortController();
-    api
+    board
       .boardState(initialFen, [], controller.signal)
       .then((res) => {
         dispatch({ type: "load", startFen: res.start_fen, moves: [] });
@@ -122,7 +127,7 @@ export function ExplorerPage({ initialFen = null }: { initialFen?: string | null
         if ((error as Error).name !== "AbortError") setNotice(describeError(error));
       });
     return () => controller.abort();
-  }, [initialFen]);
+  }, [initialFen, board]);
 
   // Arrow keys step through the game when focus is not in a text field.
   useEffect(() => {
@@ -140,7 +145,7 @@ export function ExplorerPage({ initialFen = null }: { initialFen?: string | null
 
   const loadFen = async () => {
     try {
-      const res = await api.boardState(fenInput, []);
+      const res = await board.boardState(fenInput, []);
       dispatch({ type: "load", startFen: res.start_fen, moves: [] });
       setView({ key: positionKey(res.start_fen, []), state: res.state });
       setNotice({ kind: "info", message: "Position loaded." });
@@ -151,7 +156,7 @@ export function ExplorerPage({ initialFen = null }: { initialFen?: string | null
 
   const importPgn = async () => {
     try {
-      const res = await api.importPgn(pgnText);
+      const res = await board.importPgn(pgnText);
       dispatch({ type: "load", startFen: res.start_fen, moves: res.moves });
       setView({ key: positionKey(res.start_fen, res.moves.map((m) => m.uci)), state: res.state });
       const notes = [
@@ -167,7 +172,7 @@ export function ExplorerPage({ initialFen = null }: { initialFen?: string | null
 
   const exportPgn = async () => {
     try {
-      const res = await api.exportPgn(game.startFen, game.moves.map((m) => m.uci));
+      const res = await board.exportPgn(game.startFen, game.moves.map((m) => m.uci));
       setPgnText(res.pgn);
       const url = URL.createObjectURL(new Blob([res.pgn], { type: "application/x-chess-pgn" }));
       const link = document.createElement("a");
@@ -195,7 +200,9 @@ export function ExplorerPage({ initialFen = null }: { initialFen?: string | null
       <header className="explorer__intro">
         <h1 className="page__title">Analysis board</h1>
         <p className="muted">
-          Make moves for both sides, load a position or a whole game, and ask Stockfish for its view when ready.
+          {board.features
+            ? "Make moves for both sides, load a position or a whole game, and ask Stockfish for its view when ready."
+            : "Make moves for both sides and load a position or a whole game. Moves are checked in the browser."}
         </p>
       </header>
       <section className="explorer__board" aria-label="Board">
@@ -324,7 +331,9 @@ export function ExplorerPage({ initialFen = null }: { initialFen?: string | null
         <details className="card disclosure">
           <summary className="disclosure__summary">
             <span className="card__title">Position details</span>
-            <span className="muted small">Material, pawn structure, mobility, the FEN and the position ID</span>
+            <span className="muted small">
+              {board.features ? "Material, pawn structure, mobility, the FEN and the position ID" : "The FEN and the position ID"}
+            </span>
           </summary>
           <div className="field-row disclosure__body">
             <code className="mono fen" aria-label="Current FEN">
@@ -334,7 +343,24 @@ export function ExplorerPage({ initialFen = null }: { initialFen?: string | null
               Copy FEN
             </button>
           </div>
-          <FeaturesCard data={features} />
+          {board.features ? (
+            <FeaturesCard data={features} />
+          ) : (
+            <>
+              <div className="features">
+                <dl className="features__summary">
+                  <div>
+                    <dt>Position ID</dt>
+                    <dd className="mono">{state?.position_id || "…"}</dd>
+                  </div>
+                </dl>
+              </div>
+              <p className="muted small">
+                Material, pawn structure and mobility are measured by the local research lab, which runs the same
+                feature code as the experiments.
+              </p>
+            </>
+          )}
         </details>
       </section>
     </div>

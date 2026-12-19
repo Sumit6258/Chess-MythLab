@@ -3,25 +3,29 @@
 import { useEffect, useState } from "react";
 
 import { api } from "../services/api";
+import { useSession } from "../services/session";
 import type { About } from "../types/api";
 
 // Frontend components bundled into the built application.
 const FRONTEND_COMPONENTS = [
   { name: "React", licence: "MIT" },
   { name: "react-chessboard", licence: "MIT" },
+  { name: "chess.js (move rules on the public site)", licence: "BSD-2-Clause" },
   { name: "Vite", licence: "MIT" },
   { name: "IBM Plex Sans and Mono", licence: "SIL Open Font License 1.1" },
   { name: "Source Serif 4", licence: "SIL Open Font License 1.1" },
 ];
 
 export function AboutPage() {
+  const { isStatic } = useSession();
   const [about, setAbout] = useState<About | null>(null);
 
   useEffect(() => {
+    if (isStatic) return; // the public site has no server to describe
     const controller = new AbortController();
     api.about(controller.signal).then(setAbout).catch(() => setAbout(null));
     return () => controller.abort();
-  }, []);
+  }, [isStatic]);
 
   return (
     <div className="page page--narrow">
@@ -42,11 +46,16 @@ export function AboutPage() {
           are optional external programs used as measuring instruments; they are not part of Chess MythLab.
         </p>
         <p>
-          Current release: version {about?.version ?? "0.3.0"}. Implemented so far: the position explorer with
-          full chess rules, FEN and PGN import and export, position features, the Position Foundry for building,
-          auditing, filtering and exporting position datasets with resumable background jobs, local engine
-          integration with immutable profiles, benchmarks, a determinism check and capped analysis, storage safety
-          checks and system diagnostics. Experiment, simulation and machine-learning features are in development.
+          Current release: version {about?.version ?? "0.3.0"}. Implemented so far: the analysis board with full
+          chess rules, FEN and PGN import and export, position features, datasets built reproducibly with resumable
+          background jobs, local engine integration with immutable profiles, benchmarks, a determinism check and
+          capped analysis, and the experiment builder, which designs, checks and locks experiments. Running
+          experiments, evidence reports and machine-learning features are in development.
+        </p>
+        <p>
+          The research lab runs on a local computer, where datasets, experiments and Stockfish live. This public
+          site has no server: the analysis board works in the browser, and research appears here once it has been
+          published from the lab.
         </p>
         <p className="muted">Copyright © 2026 Sumit Suman. All rights reserved.</p>
       </div>
@@ -78,7 +87,10 @@ export function AboutPage() {
             ))}
           </tbody>
         </table>
-        <p className="muted small">Full notices: THIRD_PARTY_NOTICES.md in the repository.</p>
+        <p className="muted small">
+          Full notices: THIRD_PARTY_NOTICES.md in the repository. The chess.js licence ships with this site:{" "}
+          <a href="/licences/chess.js-LICENSE.txt">chess.js licence</a>.
+        </p>
       </div>
     </div>
   );

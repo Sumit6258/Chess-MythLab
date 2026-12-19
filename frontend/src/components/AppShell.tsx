@@ -20,7 +20,10 @@ interface NavItem {
   route: Route;
   label: string;
   glyph: string;
+  /** Hidden on public servers (administrative pages). */
   localOnly?: boolean;
+  /** Hidden on the public static site, which has no backend to configure. */
+  needsBackend?: boolean;
 }
 
 // Only sections that work are listed; later sections appear when they are built.
@@ -44,19 +47,19 @@ export const NAV_GROUPS: { heading: string | null; items: NavItem[] }[] = [
   {
     heading: "Lab settings",
     items: [
-      { route: "engines", label: "Engines", glyph: "⚙" },
-      { route: "system", label: "System status", glyph: "◉", localOnly: true },
-      { route: "about", label: "About", glyph: "ⓘ" },
+      { route: "engines", label: "Engines", glyph: "⚙", needsBackend: true },
+      { route: "system", label: "System status", glyph: "◉", localOnly: true, needsBackend: true },
     ],
   },
+  { heading: null, items: [{ route: "about", label: "About", glyph: "ⓘ" }] },
 ];
 
 export const FOOTER = "Chess MythLab | Created and maintained by Sumit Suman";
 export const COPYRIGHT = "Copyright © 2026 Sumit Suman. All rights reserved.";
 
 function AccountArea({ route }: { route: Route }) {
-  const { info, isPublic, signedIn } = useSession();
-  if (!isPublic) return null;
+  const { info, isPublic, signedIn, isStatic } = useSession();
+  if (!isPublic || isStatic) return null;
   if (signedIn && info?.user) {
     return (
       <a
@@ -84,7 +87,7 @@ function AccountArea({ route }: { route: Route }) {
 }
 
 export function AppShell({ route, children }: { route: Route; children: ReactNode }) {
-  const { isPublic } = useSession();
+  const { isPublic, isStatic } = useSession();
   const [open, setOpen] = useState(false);
 
   // A new page closes the phone menu; Escape closes it too.
@@ -118,10 +121,13 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
           </button>
         </div>
         <div className="rail__menu" id="main-menu">
-          {NAV_GROUPS.map((group) => {
-            const items = group.items.filter((item) => !(item.localOnly && isPublic));
+          {NAV_GROUPS.map((group, index) => {
+            const items = group.items.filter(
+              (item) => !(item.localOnly && isPublic) && !(item.needsBackend && isStatic),
+            );
+            if (items.length === 0) return null;
             return (
-              <div className="rail__group" key={group.heading ?? "main"}>
+              <div className="rail__group" key={group.heading ?? `group-${index}`}>
                 {group.heading ? <p className="rail__heading">{group.heading}</p> : null}
                 <ul className="rail__items">
                   {items.map((item) => (

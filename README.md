@@ -55,7 +55,7 @@ It is not a playing site, a trainer or an engine wrapper. Chess engines are opti
 - Locking draws every unit deterministically from the seed and stores the spec and positions permanently; a locked experiment cannot be changed, only followed by a new version, and `mythlab experiment verify` redraws it and checks every stored position
 
 **Chess core** (`backend/mythlab/chess`)
-- python-chess as the single rules authority; the browser holds no chess rules
+- python-chess as the rules authority in the local lab; the public static site checks moves in the browser with chess.js
 - Stateless replay of start position plus move list, so repetition rules are applied correctly
 - Deterministic position IDs from a normalised position key (en passant kept only when a capture is legal)
 - Feature extraction, version 1: material signature and balance, game phase, bishop pair, isolated, doubled and passed pawns, pawn islands, open and half-open files, locked pawn pairs, an openness index, mobility and king-zone pressure
@@ -129,7 +129,7 @@ The backend suite includes rules tests for edge cases, Hypothesis property tests
 - **Traceable numbers.** Every result will be linked to a locked specification, dataset manifests, engine identity, seeds and code version.
 - **Engine evaluations are not proof.** Findings will be labelled by evidence level (engine belief, engine play, tablebase result, human game outcomes), and these levels are never pooled.
 - **No universal verdicts.** Classifications state the conditions tested: supported, contradicted, no meaningful difference, inconclusive, or insufficient samples.
-- **Local by design.** No external AI services and no telemetry; models are trained and run on the local machine. A local installation makes no runtime network calls. The public site at chess.sumitsuman.com runs the same code in public mode, which adds GitHub sign-in (the only outbound call it makes), per-account isolation and usage limits.
+- **Local by design.** No external AI services and no telemetry; models are trained and run on the local machine. A local installation makes no runtime network calls. The public site at chess.sumitsuman.com is a static build with no backend and no tracking: its analysis board checks moves in the browser, and research appears there only when it is published from the local lab.
 - **Modest hardware.** The reference target is 8 GB of RAM, CPU only, limited internal storage and an external drive for bulk data.
 
 ## Documentation

@@ -26,7 +26,7 @@ import chess
 import chess.pgn
 
 from mythlab.chess.board_state import MoveError, PlayedMove, replay
-from mythlab.chess.positions import STARTING_FEN
+from mythlab.chess.positions import STARTING_FEN, parse_fen
 
 MAX_PGN_CHARS = 1_000_000
 
@@ -78,7 +78,14 @@ def parse_pgn_text(text: str) -> ParsedGame:
     if game is None:
         raise PgnError("No game found in the PGN text.")
 
-    board = game.board()  # honours [SetUp "1"] [FEN "..."] headers
+    try:
+        board = game.board()  # honours [SetUp "1"] [FEN "..."] headers
+    except ValueError as exc:
+        # A malformed FEN tag or an unknown variant. Report it as the same
+        # client error as any other bad input instead of a server error.
+        if "FEN" in game.headers:
+            parse_fen(game.headers["FEN"])  # raises FenError with the problems listed
+        raise PgnError(str(exc)) from exc
     start_fen = board.fen()
     played: list[PlayedMove] = []
     for ply, move in enumerate(game.mainline_moves(), start=1):

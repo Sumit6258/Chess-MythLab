@@ -33,7 +33,21 @@ function EvalBar({ white }: { white: number | null }) {
   );
 }
 
-export function AnalysisPanel({ fen, turn, gameOver }: Props) {
+export function AnalysisPanel(props: Props) {
+  const { isStatic } = useSession();
+  if (isStatic) {
+    return (
+      <p className="muted">
+        Engine analysis runs in the local research lab, where Stockfish is installed by the lab administrator.
+        Stockfish running in the browser is planned for this site; until it arrives, this board checks moves and
+        positions without an engine and shows no evaluations.
+      </p>
+    );
+  }
+  return <EngineAnalysis {...props} />;
+}
+
+function EngineAnalysis({ fen, turn, gameOver }: Props) {
   const { isPublic, info } = useSession();
   const maxLines = isPublic ? (info?.limits?.analysis_max_lines ?? 1) : 5;
   const [engines, setEngines] = useState<Engine[] | null>(null);

@@ -2,10 +2,12 @@
 // Copyright © 2026 Sumit Suman. All rights reserved.
 // The first page a visitor sees: what the lab is, how a test works, what can be
 // tested today and what is still being built. Nothing is shown as available
-// unless it works now.
+// unless it works now, and on the public static site nothing is offered that
+// needs the local research lab.
 
 import { EXAMPLE_QUESTIONS, type Status } from "../experiments/examples";
 import { MiniBoard } from "../experiments/MiniBoard";
+import { useSession } from "../services/session";
 
 // A constructed open middlegame: White has the bishop pair on c3 and f3. The twin
 // is the same position with knights on those squares, which is exactly what the
@@ -49,7 +51,10 @@ const STEPS: { title: string; body: string; status: Status; note?: string }[] = 
 
 export const experimentLink = (question: string) => `#/experiments?question=${encodeURIComponent(question)}`;
 
+const IN_THE_LAB = "In the local lab";
+
 export function HomePage() {
+  const { isStatic } = useSession();
   return (
     <div className="home">
       <section className="hero" aria-labelledby="hero-title">
@@ -64,7 +69,7 @@ export function HomePage() {
           </p>
           <div className="hero__actions">
             <a className="button button--primary button--large" href="#/experiments">
-              Test a chess belief
+              {isStatic ? "Read published tests" : "Test a chess belief"}
             </a>
             <a className="button button--large" href="#/explorer">
               Analyse a position
@@ -93,12 +98,21 @@ export function HomePage() {
         <h2 id="how-title" className="section__title">
           How a test works
         </h2>
+        {isStatic ? (
+          <p className="muted home__later">
+            Tests are built and run in the local research lab. This site publishes the results and the analysis board.
+          </p>
+        ) : null}
         <ol className="steps">
           {STEPS.map((step) => (
             <li key={step.title} className="steps__item">
               <div className="steps__head">
                 <h3 className="steps__title">{step.title}</h3>
-                <StatusTag status={step.status} />
+                {isStatic && step.status !== "planned" ? (
+                  <StatusTag status="partial" text={IN_THE_LAB} />
+                ) : (
+                  <StatusTag status={step.status} />
+                )}
               </div>
               <p>{step.body}</p>
               {step.note ? <p className="small muted">{step.note}</p> : null}
@@ -119,7 +133,9 @@ export function HomePage() {
                 <p className="small muted">{q.method}</p>
               </div>
               <div className="questions__action">
-                {q.ask ? (
+                {q.ask && isStatic ? (
+                  <StatusTag status="partial" text={IN_THE_LAB} />
+                ) : q.ask ? (
                   <a className="button" href={experimentLink(q.ask)}>
                     Build this test
                   </a>
@@ -140,8 +156,9 @@ export function HomePage() {
           <div>
             <p className="questions__question">Analysis board</p>
             <p className="small muted">
-              Play through a game, paste a FEN for one position or a PGN for a whole game, and ask Stockfish for its
-              view.
+              {isStatic
+                ? "Play through a game, or paste a FEN for one position or a PGN for a whole game. Moves are checked in the browser; engine analysis for this site is in development."
+                : "Play through a game, paste a FEN for one position or a PGN for a whole game, and ask Stockfish for its view."}
             </p>
           </div>
           <div className="questions__action">

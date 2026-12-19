@@ -45,7 +45,9 @@ Every package ships its licence file inside its installed `*.dist-info` folder, 
 
 ## 3. Frontend bundle
 
-Unchanged: React, React DOM and scheduler (MIT), react-chessboard (MIT, including its piece artwork), @dnd-kit packages (MIT), tslib (0BSD), IBM Plex Sans and Mono and Source Serif 4 through @fontsource (SIL Open Font License 1.1). Versions are listed in [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md). MIT and BSD notices are satisfied by that file; the OFL permits bundling the fonts with software, unmodified and not sold on their own.
+Added for the public static site (Milestone 1.5): chess.js 1.4.0 (BSD-2-Clause, no dependencies). It is bundled into the frontend and does the chess on the public site: legal moves, SAN, FEN checks, checkmate, stalemate and insufficient material, and PGN reading and writing. BSD-2-Clause asks that binary distributions reproduce the copyright notice, conditions and disclaimer: the full text is in [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md) and the built site serves it at `/licences/chess.js-LICENSE.txt`, linked from the About page. The licence is compatible with the project's All Rights Reserved licensing.
+
+Also unchanged: React, React DOM and scheduler (MIT), react-chessboard (MIT, including its piece artwork), @dnd-kit packages (MIT), tslib (0BSD), IBM Plex Sans and Mono and Source Serif 4 through @fontsource (SIL Open Font License 1.1). Versions are listed in [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md). MIT and BSD notices are satisfied by that file; the OFL permits bundling the fonts with software, unmodified and not sold on their own.
 
 ## 4. Server image and services
 
@@ -70,6 +72,22 @@ Unchanged: React, React DOM and scheduler (MIT), react-chessboard (MIT, includin
 | Publishing the image, or giving it to anyone else | Yes | The combined work with python-chess would have to be offered under GPL-3.0 terms, with corresponding source; this conflicts with "All rights reserved". Stockfish would need its licence text and a source offer |
 
 Therefore (owner decision 12): the image is kept in a private GitHub Container Registry package and is never published. The Dockerfile states this at the top, and the image keeps the notices: package licence files in `site-packages`, Debian's `/usr/share/doc/stockfish/copyright` and `/usr/share/doc/chess-mythlab/` with LICENSE.md and THIRD_PARTY_NOTICES.md. The About page of the public site names Stockfish and its licence.
+
+### Browser rules on the public site (Milestone 1.5)
+
+The public static site sends JavaScript to every visitor, which is distribution. Its board rules therefore contain no python-chess code, copied or translated, and are built only on chess.js (BSD-2-Clause) and Chess MythLab's own code.
+
+The first version of these files did not meet that standard. It reproduced python-chess's behaviour with python-chess's source as the reference: the PGN reader followed the structure of `chess.pgn.read_game` and `Board.parse_san`, three regular expressions (PGN tags, movetext tokens, SAN) and the castling-field pattern were copied, the FEN parser translated `Board.set_fen` with its error messages, and the position checks, en passant, material, insufficient-material and draw-claim logic translated python-chess functions. The owner chose not to distribute that code. It was removed before the static site was deployed:
+
+| File | Now |
+|---|---|
+| `frontend/src/board/pgn.ts` | Rewritten on chess.js `loadPgn`, `getHeaders`, `history` and `pgn`. Chess MythLab's own code only picks the first game of a file, notes whether variations were left out, and replays the main line. No python-chess regular expressions, parser logic or messages. |
+| `frontend/src/board/rules.ts` | FEN syntax, kings, pawns on the back ranks and the en passant rank are checked by chess.js `validateFen`. The remaining checks (castling rights need the king and rook on their starting squares, an en passant square needs the pawn that skipped it, the side not to move must not be in check, at most two pieces give check, extra pieces must be explainable by promotions) are short checks written from the rules of chess, using chess.js to find pieces, attackers and check. Endings use chess.js `isCheckmate`, `isStalemate` and `isInsufficientMaterial`, plus the 75-move and fivefold rules of the FIDE Laws of Chess (articles 9.6.1 and 9.6.2); claims follow articles 9.2 and 9.3 in their simplest form. Problem codes and messages are the backend API's own (Chess MythLab code, `backend/mythlab/chess/positions.py`). |
+| `frontend/src/board/rules.test.ts`, `backend/tests/board_parity.py`, `frontend/src/board/parity.fixture.json` | The fixture now records only black-box output from the backend (legal moves, SAN, the FEN after each move, check, clocks and position IDs) and holds no python-chess messages. FEN problems, endings, claims, PGN import and export are tested against the rules of chess. |
+
+Exact agreement with python-chess on edge cases was given up on purpose. The browser can differ in error wording, rejects Shredder-style castling letters and a full-move number of 0, offers a threefold or fifty-move claim only once the condition is reached (not on the move before), and refuses a PGN file with an illegal move instead of keeping the moves before it. Legal moves, SAN, FEN and position IDs still match the backend in the tests.
+
+The backend, which imports python-chess, is not affected by this change and is not distributed (see the table above).
 
 ## 6. Data
 
