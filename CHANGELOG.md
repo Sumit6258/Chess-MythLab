@@ -4,6 +4,12 @@ All notable changes to Chess MythLab are documented in this file. The format fol
 
 ## [Unreleased]
 
+### Changed (game review usability)
+
+- Inaccuracies, mistakes and blunders are labelled in the move list with ?!, ? and ?? chips on their severity colours, explained in a legend under the moves.
+- Selecting a flagged move shows the move played next to the engine's best move, with both evaluations and a plain-language reason (the opponent's best answer, an allowed or missed mate, a missed win, or a drawn position).
+- The evaluation graph says how to use it, the best-move arrow is a stronger blue that reads on both square colours and is named under the board, and engine lines stand out, with the first move of each line in bold and the best line marked.
+
 ### Added (Milestone 2: game review in the browser)
 
 - Game review on the analysis board: Stockfish 19 (Stockfish.js 19.0.2, lite single-threaded WebAssembly) runs in the browser in its own Web Worker and evaluates every position of the game, or the current position when there are no moves. Nothing is sent to a server, and the engine (1.9 MB) is downloaded only when a review starts.

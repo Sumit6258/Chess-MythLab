@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 
 import { SYMBOLS, LABELS } from "../analysis/format";
+import { MarkLegend } from "../analysis/MarkLegend";
 import { ReviewPanel } from "../analysis/ReviewPanel";
 import type { GameReview } from "../analysis/review";
 import { type MoveMark, MoveList } from "../chessboard/MoveList";
@@ -239,6 +240,12 @@ export function ExplorerPage({ initialFen = null }: { initialFen?: string | null
         <p className="status" role="status">
           {state ? statusLine(state) : "Loading position…"}
         </p>
+        {arrows.length && bestHere ? (
+          <p className="arrow-note small">
+            <span className="arrow-note__swatch" aria-hidden="true" />
+            Blue arrow: the engine's best move here, {bestHere.san}.
+          </p>
+        ) : null}
         <div className="toolbar">
           <button type="button" className="button" onClick={() => dispatch({ type: "goto", ply: 0 })} aria-label="First position">
             {"⏮"}
@@ -300,6 +307,7 @@ export function ExplorerPage({ initialFen = null }: { initialFen?: string | null
             onSelect={(ply) => dispatch({ type: "goto", ply })}
             marks={marks}
           />
+          {Object.keys(marks).length ? <MarkLegend /> : null}
         </div>
 
         <div className="card">
@@ -307,8 +315,8 @@ export function ExplorerPage({ initialFen = null }: { initialFen?: string | null
             <h2 className="card__title">Game review</h2>
             {review ? (
               <label className="small review__toggle">
-                <input type="checkbox" checked={showBest} onChange={(e) => setShowBest(e.target.checked)} /> Best move on
-                the board
+                <input type="checkbox" checked={showBest} onChange={(e) => setShowBest(e.target.checked)} /> Show best
+                move arrow
               </label>
             ) : null}
           </div>

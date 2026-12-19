@@ -30,11 +30,12 @@ export function MoveList({ moves, startFen, cursor, onSelect, marks = {} }: Prop
         className={`move${move.ply === cursor ? " move--current" : ""}`}
         aria-current={move.ply === cursor ? "step" : undefined}
         aria-label={marks[move.ply] ? `${move.san}, ${marks[move.ply]?.label}` : undefined}
+        title={marks[move.ply] ? `${move.san}: ${marks[move.ply]?.label}` : undefined}
         onClick={() => onSelect(move.ply)}
       >
         {move.san}
         {marks[move.ply] ? (
-          <span className={`move__mark move__mark--${marks[move.ply]?.kind}`} aria-hidden="true">
+          <span className={`mark-chip mark-chip--${marks[move.ply]?.kind}`} aria-hidden="true">
             {marks[move.ply]?.symbol}
           </span>
         ) : null}

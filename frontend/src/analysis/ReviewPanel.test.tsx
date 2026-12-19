@@ -9,8 +9,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { replay } from "../board/rules";
 import { MoveList } from "../chessboard/MoveList";
+import { MarkLegend } from "./MarkLegend";
 import type { GameReview } from "./review";
-import { ReviewPanel } from "./ReviewPanel";
+import { ReviewPanel, clearReviewCache } from "./ReviewPanel";
 import type { WorkerLike } from "./engine";
 
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
@@ -82,7 +83,10 @@ async function renderPanel(uci: string[], scores: Record<number, number[]> = {},
   return { view, log, workers, onReview, onSelect, game };
 }
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  clearReviewCache();
+});
 
 describe("game review panel", () => {
   it("offers presets and says what the first review downloads, without starting the engine", async () => {
@@ -129,7 +133,16 @@ describe("game review panel", () => {
     await screen.findByRole("button", { name: "Review again" });
     const detail = screen.getByText(/of the expected score lost/);
     expect(detail.textContent).toMatch(/Blunder/);
-    expect(detail.textContent).toMatch(/Best was/);
+    // The played move, the engine's best move and the reason sit side by side.
+    const played = screen.getByText("Played").closest(".review__compare-row");
+    const best = screen.getByText("Best").closest(".review__compare-row");
+    expect(played?.textContent).toMatch(/1\. g4/);
+    expect(best?.textContent).toMatch(/1\. a3/);
+    expect(screen.getByText(/Why:/).parentElement?.textContent).toMatch(/Black's best answer is .*The evaluation goes from \+0\.30 with a3 to −3\.00 after g4\./);
+    fireEvent.click(screen.getByRole("button", { name: "Preview the position after a3" }));
+    expect(screen.getByRole("button", { name: "Close preview" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Close preview" }));
+    expect(screen.getByText(/Tap or click any move in a line/)).toBeTruthy();
     expect(screen.getByText("Better options at this move")).toBeTruthy();
     const lines = screen.getAllByRole("list").find((l) => l.className.includes("review__lines"));
     if (!lines) throw new Error("no lines");
@@ -195,7 +208,25 @@ describe("move list marks", () => {
         marks={{ 2: { symbol: "??", label: "blunder", kind: "blunder" } }}
       />,
     );
-    expect(screen.getByRole("button", { name: "e5, blunder" }).textContent).toBe("e5??");
-    expect(screen.getByRole("button", { name: "e4" })).toBeTruthy();
+    const marked = screen.getByRole("button", { name: "e5, blunder" });
+    expect(marked.textContent).toBe("e5??");
+    expect(marked.getAttribute("title")).toBe("e5: blunder");
+    expect(marked.querySelector(".mark-chip--blunder")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "e4" }).getAttribute("title")).toBeNull();
+  });
+
+  it("explains the marks in a legend", () => {
+    render(<MarkLegend />);
+    const legend = screen.getByRole("list", { name: "Review marks" });
+    expect(legend.textContent).toBe("?!Inaccuracy?Mistake??BlunderSelect a move to see why.");
+  });
+});
+
+describe("evaluation graph", () => {
+  it("tells players how to read it", async () => {
+    await renderPanel(["e2e4", "e7e5"]);
+    fireEvent.click(screen.getByRole("button", { name: "Review game" }));
+    await screen.findByRole("button", { name: "Review again" });
+    expect(screen.getByText(/Hover over or tap the graph to see a move; click or tap to open its details below\./)).toBeTruthy();
   });
 });

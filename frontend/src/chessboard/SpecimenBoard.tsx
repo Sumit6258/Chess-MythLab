@@ -4,12 +4,15 @@
 // It never decides legality itself; it only offers moves the server listed as legal.
 
 import { useMemo, useState } from "react";
-import { Chessboard, type PieceDropHandlerArgs, type SquareHandlerArgs } from "react-chessboard";
+import { Chessboard, type PieceDropHandlerArgs, type SquareHandlerArgs, defaultArrowOptions } from "react-chessboard";
 
 import type { Colour, LegalMove } from "../types/api";
 import { candidateMoves, fenPieces, movesFrom } from "./game";
 import { PromotionPicker } from "./PromotionPicker";
 import { squareStyles } from "./squareStyles";
+
+/** Colour of the engine's best-move arrow; named in the text under the board. */
+export const BEST_MOVE_ARROW = "#1d4ba3";
 
 interface Props {
   fen: string;
@@ -105,7 +108,9 @@ export function SpecimenBoard({
           onSquareClick,
           animationDurationInMs: prefersReducedMotion() ? 0 : 120,
           squareStyles: squareStyles({ selected, targets, occupied, lastMove, checkSquare }),
-          arrows: arrows.map((a) => ({ startSquare: a.from, endSquare: a.to, color: "#4fb3a9" })),
+          arrows: arrows.map((a) => ({ startSquare: a.from, endSquare: a.to, color: BEST_MOVE_ARROW })),
+          // Deep blue reads on both square colours (about 4:1 on light squares); teal faded into the dark ones.
+          arrowOptions: { ...defaultArrowOptions, arrowWidthDenominator: 4, opacity: 0.9, arrowStartOffset: 0.25 },
           allowDrawingArrows: false,
           lightSquareStyle: { backgroundColor: "var(--board-light)" },
           darkSquareStyle: { backgroundColor: "var(--board-dark)" },

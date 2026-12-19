@@ -81,6 +81,7 @@ export function EvalGraph({ review, cursor, onSelect }: Props) {
 
   return (
     <figure className="evalgraph">
+      <p className="evalgraph__hint small">Hover over or tap the graph to see a move; click or tap to open its details below.</p>
       <div className="evalgraph__frame">
         <svg
           ref={svgRef}

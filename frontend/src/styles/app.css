@@ -1796,13 +1796,60 @@ a.button {
   --review-blunder: #ff958a;
 }
 
-.move__mark {
-  margin-left: 2px;
+/* A review mark: the symbol on its severity colour, with a text colour that passes contrast on each. */
+.mark-chip {
+  display: inline-block;
+  min-width: 1.35em;
+  margin-left: 4px;
+  padding: 0 3px;
+  border-radius: 3px;
+  font-size: 0.6875rem;
   font-weight: 700;
+  line-height: 1.45;
+  text-align: center;
+  vertical-align: 1px;
 }
-.move__mark--inaccuracy { color: var(--review-inaccuracy); }
-.move__mark--mistake { color: var(--review-mistake); }
-.move__mark--blunder { color: var(--review-blunder); }
+.mark-chip--inaccuracy { background: var(--review-inaccuracy); color: var(--ivory-100); }
+.mark-chip--mistake { background: var(--review-mistake); color: var(--ink-950); }
+.mark-chip--blunder { background: var(--review-blunder); color: var(--ink-950); }
+
+.mark-legend {
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  font-size: 0.75rem;
+  color: var(--slate-400);
+}
+
+.mark-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.mark-legend .mark-chip {
+  margin-left: 0;
+}
+
+.arrow-note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--slate-400);
+}
+
+.arrow-note__swatch {
+  width: 18px;
+  height: 6px;
+  border-radius: 3px;
+  background: #1d4ba3;
+  box-shadow: 0 0 0 1px var(--ivory-300);
+  flex: none;
+}
 
 .review {
   display: grid;
@@ -1896,9 +1943,75 @@ a.button {
 }
 
 .review__judgement { margin: 0; }
-.review__judgement--inaccuracy strong { color: var(--review-inaccuracy); }
-.review__judgement--mistake strong { color: var(--review-mistake); }
-.review__judgement--blunder strong { color: var(--review-blunder); }
+.review__judgement .mark-chip { margin: 0 var(--space-1) 0 0; }
+
+/* Played against best for a flagged move. */
+.review__compare {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-panel);
+  background: var(--ink-900);
+  border-left: 3px solid var(--review-mistake);
+}
+
+.review__compare--inaccuracy { border-left-color: var(--review-inaccuracy); }
+.review__compare--blunder { border-left-color: var(--review-blunder); }
+
+.review__compare-moves {
+  margin: 0;
+  display: grid;
+  gap: var(--space-1);
+}
+
+.review__compare-row {
+  display: grid;
+  grid-template-columns: 3.5rem 1fr auto;
+  gap: var(--space-2);
+  align-items: baseline;
+}
+
+.review__compare-row dt {
+  font-size: 0.75rem;
+  color: var(--slate-400);
+}
+
+.review__compare-row dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.review__compare-row dd.mono {
+  font-weight: 400;
+  color: var(--ivory-300);
+}
+
+.review__compare-move {
+  font: inherit;
+  font-weight: 600;
+  color: var(--teal-400);
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.review__compare-move:focus-visible {
+  outline: 2px solid var(--teal-400);
+  outline-offset: 2px;
+}
+
+.review__reason {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.review__hint {
+  margin: 0;
+  color: var(--ivory-300);
+}
 
 .review__lines {
   list-style: none;
@@ -1913,6 +2026,22 @@ a.button {
   grid-template-columns: 4.5rem 1fr;
   gap: var(--space-2);
   align-items: baseline;
+  padding: var(--space-1) var(--space-2);
+  border-radius: 3px;
+  background: var(--ink-900);
+}
+
+.review__line--best {
+  box-shadow: inset 3px 0 0 var(--teal-400);
+}
+
+.review__pv .move--lead {
+  font-weight: 700;
+  color: var(--ivory-100);
+}
+
+.review__pv .move--lead.move--current {
+  color: var(--ink-950);
 }
 
 .review__score {
@@ -1952,6 +2081,11 @@ a.button {
 
 .evalgraph__frame {
   position: relative;
+}
+
+.evalgraph__hint {
+  margin: 0;
+  color: var(--ivory-300);
 }
 
 .evalgraph__svg {
@@ -2032,6 +2166,3 @@ a.button {
   }
 }
 
-.move--current .move__mark {
-  color: var(--ink-950);
-}

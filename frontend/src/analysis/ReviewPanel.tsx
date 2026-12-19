@@ -18,6 +18,7 @@ import {
   type WorkerFactory,
 } from "./engine";
 import { EvalGraph } from "./EvalGraph";
+import { explainMove } from "./explain";
 import { LABELS, SYMBOLS, formatScore, judgementText, moveNumber, positionText } from "./format";
 import { PRESETS, PRESET_ORDER, type PresetId, deviceProfile, estimateSeconds, formatDuration } from "./presets";
 import { type Alternative, type GameReview, type PvMove, reviewGame } from "./review";
@@ -25,6 +26,11 @@ import { type Alternative, type GameReview, type PvMove, reviewGame } from "./re
 /** Results kept while the page is open, so a second review of the same positions is instant. */
 const CACHE = new Map<string, SearchResult>();
 const CACHE_LIMIT = 4000;
+
+/** Forget cached engine results (tests use this so scripted engines do not leak between cases). */
+export function clearReviewCache(): void {
+  CACHE.clear();
+}
 
 type Phase =
   | { kind: "idle" }
@@ -77,7 +83,7 @@ function Line({
   played?: string | null;
 }) {
   return (
-    <li className="review__line">
+    <li className={`review__line${alternative.rank === 1 ? " review__line--best" : ""}`}>
       <span className="review__score mono">{formatScore(alternative.score)}</span>
       <span className="review__pv">
         {alternative.moves.map((move, index) => {
@@ -86,7 +92,7 @@ function Line({
             <button
               key={key}
               type="button"
-              className={`move${active === `${move.fen}` ? " move--current" : ""}`}
+              className={`move${index === 0 ? " move--lead" : ""}${active === `${move.fen}` ? " move--current" : ""}`}
               onClick={() => onPreview(move, alternative.moves.slice(0, index + 1).map((m) => m.san).join(" "))}
             >
               {move.san}
@@ -178,6 +184,8 @@ export function ReviewPanel({ startFen, moves, cursor, onSelect, onReview, worke
   const moveReview = current?.moves.find((m) => m.ply === cursor);
   const before = cursor > 0 ? current?.positions[cursor - 1] : undefined;
   const betterOptions = moveReview && moveReview.classification !== "best" && moveReview.classification !== "forced" ? before?.alternatives ?? [] : [];
+  const explanation = moveReview && before && position ? explainMove(moveReview, before, position) : null;
+  const showPreview = (move: PvMove, label: string) => setPreview({ fen: move.fen, label });
 
   return (
     <div className="review">
@@ -284,9 +292,13 @@ export function ReviewPanel({ startFen, moves, cursor, onSelect, onReview, worke
                 </h3>
                 {moveReview ? (
                   <p className={`review__judgement review__judgement--${moveReview.classification}`}>
-                    {SYMBOLS[moveReview.classification] ? <strong>{SYMBOLS[moveReview.classification]} </strong> : null}
+                    {SYMBOLS[moveReview.classification] ? (
+                      <span className={`mark-chip mark-chip--${moveReview.classification}`} aria-hidden="true">
+                        {SYMBOLS[moveReview.classification]}
+                      </span>
+                    ) : null}
                     {judgementText(moveReview)}.
-                    {moveReview.best && moveReview.classification !== "best" ? ` Best was ${moveReview.best.san}.` : ""}
+                    {!explanation && moveReview.best && moveReview.classification !== "best" ? ` Best was ${moveReview.best.san}.` : ""}
                     {moveReview.missed === "mate" ? " A forced mate was available." : ""}
                     {moveReview.missed === "win" ? " A winning continuation was missed." : ""}
                   </p>
@@ -294,6 +306,44 @@ export function ReviewPanel({ startFen, moves, cursor, onSelect, onReview, worke
                   <p className="muted small">Not analysed yet.</p>
                 ) : null}
 
+                {explanation && before ? (
+                  <div className={`review__compare review__compare--${moveReview?.classification ?? "mistake"}`}>
+                    <dl className="review__compare-moves">
+                      <div className="review__compare-row review__compare-row--played">
+                        <dt>Played</dt>
+                        <dd>
+                          {moveNumber(before)} {explanation.played.san}
+                        </dd>
+                        <dd className="mono">{explanation.played.evaluation}</dd>
+                      </div>
+                      {explanation.best ? (
+                        <div className="review__compare-row review__compare-row--best">
+                          <dt>Best</dt>
+                          <dd>
+                            <button
+                              type="button"
+                              className="review__compare-move"
+                              aria-label={`Preview the position after ${explanation.best.move.san}`}
+                              onClick={() => explanation.best && showPreview(explanation.best.move, explanation.best.move.san)}
+                            >
+                              {moveNumber(before)} {explanation.best.move.san}
+                            </button>
+                          </dd>
+                          <dd className="mono">{explanation.best.evaluation}</dd>
+                        </div>
+                      ) : null}
+                    </dl>
+                    <p className="review__reason">
+                      <strong>Why: </strong>
+                      {explanation.reason}
+                    </p>
+                    <p className="muted small">Scores are from White's side: plus favours White, minus favours Black.</p>
+                  </div>
+                ) : null}
+
+                {betterOptions.length || position.alternatives.length ? (
+                  <p className="review__hint small">Tap or click any move in a line to see the position it reaches.</p>
+                ) : null}
                 {betterOptions.length ? (
                   <>
                     <p className="label">Better options at this move</p>
@@ -304,7 +354,7 @@ export function ReviewPanel({ startFen, moves, cursor, onSelect, onReview, worke
                           alternative={a}
                           played={moveReview?.uci ?? null}
                           active={preview?.fen ?? null}
-                          onPreview={(m, label) => setPreview({ fen: m.fen, label })}
+                          onPreview={showPreview}
                         />
                       ))}
                     </ol>
@@ -315,10 +365,10 @@ export function ReviewPanel({ startFen, moves, cursor, onSelect, onReview, worke
                     <p className="label">Engine lines from this position</p>
                     <ol className="review__lines">
                       {position.alternatives.map((a) => (
-                        <Line key={a.rank} alternative={a} active={preview?.fen ?? null} onPreview={(m, label) => setPreview({ fen: m.fen, label })} />
+                        <Line key={a.rank} alternative={a} active={preview?.fen ?? null} onPreview={showPreview} />
                       ))}
                     </ol>
-                    <p className="muted small">Depth {position.depth}. Select a move in a line to see the position it reaches.</p>
+                    <p className="muted small">Engine depth {position.depth}.</p>
                   </>
                 ) : null}
                 {preview ? (
