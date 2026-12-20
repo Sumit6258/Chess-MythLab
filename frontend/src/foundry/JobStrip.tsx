@@ -10,9 +10,12 @@ interface Props {
   onResume: (id: string) => void;
 }
 
-/** The dataset's name, else the label stored with the job (engine checks), else the job type. */
+/** The dataset's name, a Chess.com import's player, else the label stored with the job (engine checks), else the job type. */
 export function jobLabel(job: Job, datasetName?: string): string {
   if (datasetName) return datasetName;
+  if (job.type === "chesscom_import" && typeof job.payload.username === "string") {
+    return `Chess.com import: ${job.payload.username}`;
+  }
   return typeof job.payload.label === "string" ? job.payload.label : job.type;
 }
 

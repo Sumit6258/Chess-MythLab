@@ -207,6 +207,14 @@ Streaming is mandatory: PGN files are read game by game from a compressed stream
 
 The per-game random stream is what makes resume exact. A job's checkpoint records how many units (games, lines or rows) were fully written before the last part was flushed. On resume, the writer reloads the position keys already stored, the producer skips the finished units, and each remaining game draws from the same stream it would have used in an uninterrupted run. Units are only checkpointed after their part is on disk, so a crash between a flush and a checkpoint repeats some units, and deduplication discards the repeated positions.
 
+### 4.3.1 `mythlab.sources`: games from Chess.com
+
+`mythlab.sources` brings real games from outside the lab, only when the owner asks. It holds one source today, the Chess.com Published-Data API, and runs only in local mode (its API routes answer 404 in public mode and the job refuses to run there).
+
+- `chesscom.py` is a small client on the Python standard library. It requests only `https://api.chess.com/pub/player/<name>/games/...`, validates the username before it reaches a URL, sends one request at a time with a minimum gap, retries 429 and server errors a bounded number of times, limits every response (64 MB, gzip included) and caches answers with their ETag under `cache/chesscom/` in the data directory.
+- `jobs.py` is the `chesscom_import` job. It fixes the list of months on its first run, walks them newest first, keeps standard chess only (optionally by time class, rated games and a game cap) and appends each kept game to a partial file. After each month it saves a checkpoint with the month index and the file length; a resumed run cuts the file back to that length and continues, so a cancelled, interrupted or crashed import gives the same file. Waits between requests stop promptly on cancel or shutdown; a request already in progress finishes first (at most 30 seconds per attempt).
+- The finished file is adopted as an upload with a `<upload id>.source.json` record beside it (`position_foundry/uploads.py`). Any dataset built from it takes its provenance from that record (`provenance.py`), with a licence marked `not-cleared`, and `mythlab publish` refuses it.
+
 ### 4.4 `mythlab.engines`
 
 A UCI adapter built on `chess.engine.SimpleEngine` (synchronous, which is simpler inside a worker). Responsibilities:
@@ -310,6 +318,10 @@ The analysis board's game review (`frontend/src/analysis/`) runs Stockfish in th
 - Analysis pauses while the tab is hidden, results are cached for the page's lifetime, and the review fills in position by position.
 - The interface shows an evaluation graph (White's expected score, with marks for inaccuracies, mistakes, blunders and missed wins), marks in the move list, the engine's best move as an arrow, the judgement of each move, and up to three engine lines from the position before and after it, which open on a preview board without changing the game.
 
+### 5.2 Chess.com games on the analysis board
+
+`frontend/src/sources/chesscom.ts` lets the analysis board, in both builds, list a player's recent standard games and load one into the board and the game review. The browser fetches the player's archive list and the newest month (and the month before when the newest has fewer than ten games) from `https://api.chess.com`, in sequence, with plain GETs that carry no cookies, no referrer and no custom headers. It runs only when a visitor presses "Find games", keeps nothing, and fails with instructions to paste the PGN when the browser cannot read the answer (a network failure or a CORS refusal look the same to the page). The static site's CSP allows this one outside origin in `connect-src`.
+
 ---
 
 ## 6. API boundaries
@@ -359,7 +371,7 @@ Dependency ranges are declared in `backend/pyproject.toml` and `frontend/package
 
 ## 8. Security and privacy posture
 
-- No network calls at runtime except those the user explicitly triggers (for example a dataset download command, which prints the URL and asks first). No telemetry, no analytics, no fonts or scripts from CDNs; fonts are self-hosted.
+- No network calls at runtime except those the user explicitly triggers (for example a dataset download command, which prints the URL and asks first, or a Chess.com import, which names the player and months). No telemetry, no analytics, no fonts or scripts from CDNs; fonts are self-hosted.
 - No secrets are needed for core features. `.env` is gitignored; `.env.example` documents variables without values.
 - File uploads (PGN, documents) are size-limited, parsed in streaming mode and never executed.
 - The API binds to `127.0.0.1` by default.

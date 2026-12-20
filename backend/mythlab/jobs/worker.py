@@ -374,7 +374,8 @@ class Maintenance:
 def _prepare(settings: Settings) -> sessionmaker[Session]:
     import mythlab.compiler.jobs  # noqa: PLC0415 - registers the experiment handlers
     import mythlab.engines.checks  # noqa: PLC0415 - registers the engine check handlers
-    import mythlab.position_foundry.jobs  # noqa: F401, PLC0415 - registers the Foundry handlers
+    import mythlab.position_foundry.jobs  # noqa: PLC0415 - registers the Foundry handlers
+    import mythlab.sources.jobs  # noqa: F401, PLC0415 - registers the Chess.com import handler
 
     upgrade_database(settings)
     return make_session_factory(make_engine(settings))

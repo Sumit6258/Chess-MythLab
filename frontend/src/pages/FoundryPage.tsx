@@ -7,12 +7,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { SpecimenBoard } from "../chessboard/SpecimenBoard";
+import { ChessComImport } from "../foundry/ChessComImport";
 import { CreateDatasetForm } from "../foundry/CreateDatasetForm";
 import { FilterPanel } from "../foundry/FilterPanel";
 import { JobStrip } from "../foundry/JobStrip";
 import { StatsPanel } from "../foundry/StatsPanel";
 import { DATASET_TYPES, datasetType, formatBytes, ownerLabel } from "../foundry/logic";
-import { useJobs } from "../foundry/useJobs";
+import { jobsSignature, useJobs } from "../foundry/useJobs";
 import { api } from "../services/api";
 import { useSession } from "../services/session";
 import type { Dataset, DatasetProvenance, DatasetStats, PositionFilters, PositionRow } from "../types/api";
@@ -446,6 +447,13 @@ export function FoundryPage() {
 
   const names = useMemo(() => Object.fromEntries(datasets.map((d) => [d.id, d.name])), [datasets]);
 
+  const createAndSelect = async (name: string, params: Record<string, unknown>) => {
+    const res = await api.createDataset(name, params);
+    setSelectedId(res.dataset.id);
+    refreshDatasets();
+    setJobs(await api.jobs());
+  };
+
   const runJobAction = (action: (id: string) => Promise<unknown>) => (id: string) => {
     action(id)
       .then(() => api.jobs())
@@ -489,19 +497,22 @@ export function FoundryPage() {
             />
           </div>
           {session.canCreate ? (
-            <CreateDatasetForm
-              datasets={datasets}
-              publicMode={session.isPublic}
-              onSubmit={async (name, params) => {
-                const res = await api.createDataset(name, params);
-                setSelectedId(res.dataset.id);
-                refreshDatasets();
-                setJobs(await api.jobs());
-              }}
-            />
+            <CreateDatasetForm datasets={datasets} publicMode={session.isPublic} onSubmit={createAndSelect} />
           ) : (
             <SignInCard />
           )}
+          {session.canCreate && !session.isPublic ? (
+            <ChessComImport
+              refreshKey={jobs ? jobsSignature(jobs) : ""}
+              onQueued={() => {
+                api
+                  .jobs()
+                  .then(setJobs)
+                  .catch((err: unknown) => setError((err as Error).message));
+              }}
+              onBuildDataset={createAndSelect}
+            />
+          ) : null}
         </div>
         <div className="foundry__main">
           {selected ? (

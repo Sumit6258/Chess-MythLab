@@ -282,8 +282,9 @@ describe("published research catalogue", () => {
     const shipped = JSON.parse(readFileSync("public/research/catalogue.json", "utf-8")) as unknown;
     expect(parseCatalogue(shipped)).toEqual(EMPTY_CATALOGUE);
     const headers = readFileSync("public/_headers", "utf-8");
-    expect(headers).toMatch(/connect-src 'self';/);
-    expect(headers).not.toMatch(/api\.chess|127\.0\.0\.1|localhost/);
+    // Only the site itself and Chess.com's Published-Data API, never an API of this site.
+    expect(headers).toMatch(/connect-src 'self' https:\/\/api\.chess\.com;/);
+    expect(headers).not.toMatch(/sumitsuman\.com\/api|api\.chess\.sumitsuman|127\.0\.0\.1|localhost/);
   });
 
   it("treats a missing catalogue, or a host answering with its HTML page, as nothing published", async () => {

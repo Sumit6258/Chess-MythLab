@@ -78,6 +78,11 @@ class Settings(BaseSettings):
     # Optional resources
     syzygy_path: OptionalPath = None
 
+    # Chess.com Published-Data API (local research lab only). Chess.com asks
+    # clients to send contact details in the User-Agent; set an email address
+    # or URL the API operators can use to reach the lab owner.
+    chesscom_contact: str | None = Field(default=None, max_length=200)
+
     # Paths used for size reporting and static serving
     repo_root: Path = REPO_ROOT
     frontend_dist: Path = REPO_ROOT / "frontend" / "dist"

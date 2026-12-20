@@ -22,13 +22,14 @@ Bulk data is stored under `CHESSMYTHLAB_DATA_DIR` on an external drive, never in
 | Source | Licence | Intended use | Provenance recorded |
 |---|---|---|---|
 | Local PGN collections | Owned by their authors | Game-derived positions for local experiments | File SHA-256, game ID, ply |
+| Chess.com Published-Data API, one player's monthly archives (implemented in Milestone 3) | No redistribution licence stated | Game-derived positions for local experiments only; never published | Player, months, filters, retrieval date and file SHA-256; licence recorded as `not-cleared` |
 | Lichess open database, standard games | CC0 | Game-derived positions, human-outcome studies | Source file name, game ID, ply |
 | Lichess evaluation file | CC0 | Training labels for MythNet only | Label source flagged as `lichess_eval_db` (mixed engine versions and depths) |
 | Syzygy tablebases (3 to 5 pieces) | Freely downloadable | Exact results for small endgames | Table set and probe result |
 | Positions constructed by controlled transforms | Generated | Counterfactual experiment arms | Parent position, transform, `origin = constructed` |
 | Random-play positions | Generated | Baselines and tests only | Generator and seed, `origin = random_legal` |
 
-Downloads will only ever run on an explicit command that shows the URL first. Nothing is downloaded automatically.
+Downloads will only ever run on an explicit command that shows the URL first. Nothing is downloaded automatically. Chess.com imports likewise run only when the owner starts one, for a named player and a chosen range of months.
 
 ## 4. Dataset requirements
 

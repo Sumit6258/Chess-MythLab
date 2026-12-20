@@ -21,6 +21,12 @@ function StaticPrivacy() {
           Published research reports are read from files on this site.
         </p>
         <p>
+          &ldquo;Load a game from Chess.com&rdquo; on the analysis board is the one exception, and runs only when used:
+          the browser then asks the Chess.com Published-Data API (api.chess.com) for the named player&apos;s recent
+          games, without cookies or a referrer. Chess.com receives that request, including the network address, under
+          its own privacy policy. The games are shown and loaded in the browser only; nothing is stored.
+        </p>
+        <p>
           Cloudflare delivers the site and processes network addresses and other technical request data as part of
           doing so, under its own privacy policy.
         </p>

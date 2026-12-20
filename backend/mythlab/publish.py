@@ -18,6 +18,8 @@ Publishing is explicit and conservative:
   (owner "local") and curated ones (owner "public").
 * A dataset needs a recorded source and licence (its provenance); a
   synthetic dataset has no outside source and needs --allow-synthetic.
+* A dataset whose licence is marked not cleared (games imported from the
+  Chess.com Published-Data API, and anything derived from them) is refused.
 * Experiments must be locked. Drafts change, so they are never published.
 * An experiment's datasets must be published with it.
 * Every field is copied from an allow-list, never by dumping a record, so
@@ -47,6 +49,7 @@ import mythlab
 from mythlab.access.principal import LOCAL_OWNER, PUBLIC_OWNER
 from mythlab.config import Settings
 from mythlab.database.models import DatasetRecord, ExperimentRecord
+from mythlab.sources.provenance import is_not_cleared
 
 CATALOGUE_FORMAT = "chess-mythlab-research-catalogue"
 REPORT_FORMAT = "chess-mythlab-experiment-report"
@@ -175,6 +178,13 @@ def _dataset_entry(
         raise PublishError(
             f"Dataset {dataset.id} has no recorded source and licence. Only datasets whose origin is "
             "documented are published (record --source-name and --licence when creating it)."
+        )
+
+    if is_not_cleared(provenance):
+        raise PublishError(
+            f"Dataset {dataset.id} comes from {_text(provenance.get('source_name')) or 'a source'} "
+            "that grants no licence to redistribute its games, so it stays in the local lab and "
+            "is never published."
         )
 
     manifest = _manifest(settings, dataset)

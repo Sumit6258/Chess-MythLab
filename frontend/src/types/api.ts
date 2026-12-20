@@ -437,6 +437,19 @@ export interface SessionInfo {
   privacy: { deletion_grace_days: number; backup_retention_days: number; session_days: number } | null;
 }
 
+/** Where the games of a file the lab imported itself came from (local lab only). */
+export interface UploadSource {
+  kind: string;
+  source_name: string;
+  source_url: string | null;
+  licence: string;
+  redistribution: string;
+  username?: string;
+  months?: string[];
+  games?: number;
+  retrieved_at?: string;
+}
+
 export interface Upload {
   id: string;
   filename: string;
@@ -444,6 +457,30 @@ export interface Upload {
   sha256: string;
   status: string;
   created_at: string;
+  source?: UploadSource;
+}
+
+// ------------------------------------------------------------------ Chess.com imports (local lab)
+
+export type ChessComTimeClass = "bullet" | "blitz" | "rapid" | "daily";
+
+export interface ChessComInfo {
+  source_name: string;
+  contact_configured: boolean;
+  max_months: number;
+  max_games: number;
+  time_classes: ChessComTimeClass[];
+  redistribution: string;
+}
+
+export interface ChessComImportRequest {
+  username: string;
+  first_month: string;
+  last_month: string;
+  time_classes: ChessComTimeClass[] | null;
+  rated_only: boolean;
+  max_games: number;
+  dataset: { name: string; max_per_game: number } | null;
 }
 
 export interface AccountInfo {

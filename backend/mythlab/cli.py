@@ -285,6 +285,75 @@ def cmd_foundry(args: argparse.Namespace, settings: Settings) -> ExitCode:
     )
 
 
+def cmd_chesscom_archives(args: argparse.Namespace, settings: Settings) -> ExitCode:
+    from mythlab.sources.chesscom import ChessComClient, ChessComError  # noqa: PLC0415
+    from mythlab.storage import DataDirError, require_ready  # noqa: PLC0415
+
+    if settings.is_public:
+        print("error: Chess.com imports run only in the local research lab.", file=sys.stderr)
+        return 1
+    try:
+        status = require_ready(settings)
+        assert status.path is not None
+        client = ChessComClient(
+            cache_dir=status.path / "cache" / "chesscom", contact=settings.chesscom_contact
+        )
+        months = client.archives(args.username)
+    except (ChessComError, DataDirError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    if not months:
+        print(f"{args.username} has no game archives.")
+    for month in reversed(months):
+        print(month)
+    return 0
+
+
+def cmd_chesscom_import(args: argparse.Namespace, settings: Settings) -> ExitCode:
+    from pydantic import ValidationError  # noqa: PLC0415
+
+    from mythlab.database import session_scope  # noqa: PLC0415
+    from mythlab.jobs import run_job_now  # noqa: PLC0415
+    from mythlab.jobs.queue import enqueue  # noqa: PLC0415
+    from mythlab.sources.jobs import JOB_TYPE, ChessComImportParams  # noqa: PLC0415
+    from mythlab.storage import DataDirError, require_ready  # noqa: PLC0415
+
+    if settings.is_public:
+        print("error: Chess.com imports run only in the local research lab.", file=sys.stderr)
+        return 1
+    body: dict[str, Any] = {
+        "username": args.username,
+        "first_month": args.first,
+        "last_month": args.last or args.first,
+        "time_classes": args.time_class or None,
+        "rated_only": args.rated_only,
+        "max_games": args.max_games,
+    }
+    if args.dataset:
+        body["dataset"] = {"name": args.dataset, "max_per_game": args.per_game, "seed": args.seed}
+    try:
+        require_ready(settings)
+        params = ChessComImportParams.model_validate(body)
+        with session_scope(_session_factory(settings)) as session:
+            job_id = enqueue(session, JOB_TYPE, params.model_dump(mode="json")).id
+    except (ValidationError, DataDirError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    if not settings.chesscom_contact:
+        print(
+            "note: CHESSMYTHLAB_CHESSCOM_CONTACT is not set. Chess.com asks API clients to "
+            "send contact details; set an email address or URL in .env."
+        )
+    print(f"Chess.com import of {params.username} queued as job {job_id}.")
+    if not args.now:
+        print("Start 'mythlab worker' (or 'mythlab serve --worker') to run it.")
+        return 0
+    status = run_job_now(settings, job_id, handle_signals=True)
+    print(f"Job {job_id}: {status}")
+    cmd_jobs_show(argparse.Namespace(job_id=job_id), settings)
+    return 0 if status == "completed" else 1
+
+
 def cmd_jobs_list(_args: argparse.Namespace, settings: Settings) -> ExitCode:
     from mythlab.jobs import job_to_dict, list_jobs, worker_status  # noqa: PLC0415
 
@@ -609,6 +678,37 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 - declarative pa
             p.add_argument("--quiet-only", action="store_true")
             p.add_argument("--quality-min", type=float, default=None)
         p.set_defaults(func=cmd_foundry)
+
+    chesscom = sub.add_parser(
+        "chesscom", help="import games from the Chess.com Published-Data API (local lab only)"
+    ).add_subparsers(dest="chesscom_command", required=True)
+    p = chesscom.add_parser("archives", help="list the months in which a player has games")
+    p.add_argument("username")
+    p.set_defaults(func=cmd_chesscom_archives)
+    p = chesscom.add_parser(
+        "import",
+        help="fetch a player's games over a range of months into an upload",
+        description=(
+            "Requests go one at a time. Only standard chess is kept, newest month first. "
+            "Imported games are not cleared for redistribution and are never published."
+        ),
+    )
+    p.add_argument("username")
+    p.add_argument("--from", dest="first", required=True, help="first month, YYYY-MM")
+    p.add_argument("--to", dest="last", default=None, help="last month, YYYY-MM (default: --from)")
+    p.add_argument(
+        "--time-class",
+        action="append",
+        choices=["bullet", "blitz", "rapid", "daily"],
+        help="keep only this time class (repeat for several)",
+    )
+    p.add_argument("--rated-only", action="store_true")
+    p.add_argument("--max-games", type=int, default=2000)
+    p.add_argument("--dataset", default=None, help="also build a dataset with this name")
+    p.add_argument("--per-game", type=int, default=4, help="positions per game for --dataset")
+    p.add_argument("--seed", type=int, default=0, help="sampling seed for --dataset")
+    p.add_argument("--now", action="store_true", help="run the import in this process")
+    p.set_defaults(func=cmd_chesscom_import)
 
     jobs = sub.add_parser("jobs", help="background jobs").add_subparsers(
         dest="jobs_command", required=True

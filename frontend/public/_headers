@@ -1,10 +1,12 @@
 # Chess MythLab | Copyright © 2026 Sumit Suman. All rights reserved.
 # Response headers for the public static site on Cloudflare Pages (https://chess.sumitsuman.com).
-# The static site has no backend: connect-src allows only its own origin, which serves the
-# published research files under /research/. No API origin is named here on purpose.
+# The static site has no backend: connect-src allows its own origin, which serves the
+# published research files under /research/, and https://api.chess.com, which the analysis
+# board asks for a player's recent games when a visitor uses "Load a game from Chess.com".
+# No API origin of this site is named here on purpose.
 # 'wasm-unsafe-eval' lets the Stockfish WebAssembly engine under /engine/ compile; it does not allow eval().
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://api.chess.com; form-action 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()

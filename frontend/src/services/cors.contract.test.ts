@@ -54,6 +54,18 @@ const CALLS: Record<keyof typeof api, Invocation> = {
   uploads: () => api.uploads(),
   uploadPgn: () => api.uploadPgn(new File(["1. e4 *"], "g.pgn")),
   removeUpload: () => api.removeUpload(ID),
+  chessComInfo: () => api.chessComInfo(),
+  chessComArchives: () => api.chessComArchives("alpha"),
+  startChessComImport: () =>
+    api.startChessComImport({
+      username: "alpha",
+      first_month: "2026-01",
+      last_month: "2026-03",
+      time_classes: null,
+      rated_only: false,
+      max_games: 100,
+      dataset: null,
+    }),
   templates: () => api.templates(),
   vocabulary: () => api.vocabulary(),
   parseQuestion: () => api.parseQuestion("q"),

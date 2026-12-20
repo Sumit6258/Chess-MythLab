@@ -124,6 +124,29 @@ Upstream links alone also satisfy the wording of section 6(d), but the obligatio
 |---|---|---|---|
 | Lichess open database | CC0-1.0 | The first curated dataset (Stage C) | None; the source, URL, licence, period, retrieval date and processing are recorded with the dataset as good practice |
 | Syzygy tablebases | Freely downloadable | Optional; not used on the public server | None |
+| Chess.com Published-Data API | No licence for redistribution stated (see below) | Local-lab imports of one player's games; the analysis board's game loader in the browser | Imported games are studied locally and never published; requests follow the API's documented etiquette |
+
+### Chess.com Published-Data API (Milestone 3)
+
+The [PubAPI documentation](https://www.chess.com/announcements/view/published-data-api) describes a read-only REST API that re-packages public data from the Chess.com website. It needs no key, but Chess.com asks for the following, and Chess MythLab follows each point:
+
+| Chess.com's guidance | What Chess MythLab does |
+|---|---|
+| Serial access is not rate limited; parallel requests may be refused with 429 | One request at a time, with at least one second between requests in the local import; the browser loader makes at most three requests, in sequence, per search |
+| 429 means slow down; 404 and 410 mean the data is not there | 429 and server errors are retried at most three times with a growing wait (Retry-After honoured, capped at 60 seconds), then reported; 404 and 410 are reported at once |
+| Responses carry ETag and Last-Modified | The local import caches each answer under `cache/chesscom/` in the data directory and revalidates it, so unchanged months cost a 304 |
+| A recognisable User-Agent with contact details | `ChessMythLab/<version> (local research lab; +<contact>)`, with the contact from `CHESSMYTHLAB_CHESSCOM_CONTACT`; the lab reminds the owner when it is not set. Browsers do not let pages set a User-Agent, so the public loader sends none of its own |
+| JSONP (`?callback=`) is available | Not used: it would run a third-party script on the site |
+
+**Data rights.** The documentation grants no licence to copy or redistribute the game data, and Chess.com reserves its intellectual property (board and piece designs, sounds, and its move-classification symbols). Chess MythLab therefore treats imported games as material for local study only:
+
+- the provenance of every dataset built from an import has a licence beginning with `not-cleared`, which the dataset service applies whatever is entered by hand;
+- `mythlab publish` refuses such datasets, datasets derived from them and experiments that use them;
+- the public site never stores or republishes Chess.com data: its loader fetches a player's games in the visitor's browser, on request, and keeps nothing.
+
+Chess MythLab uses no Chess.com artwork, sounds or classification symbols; its review marks (?!, ?, ??) are the standard annotation symbols of chess notation.
+
+**Owner check before relying on it.** These rules come from the public documentation as read in December 2026. Chess.com's terms of service govern use of its data; questions about other uses go to Chess.com (legal@chess.com).
 
 ## 7. Approved but not yet used
 

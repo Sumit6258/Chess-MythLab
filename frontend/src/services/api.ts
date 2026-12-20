@@ -11,6 +11,8 @@ import type {
   About,
   AccountInfo,
   ApiErrorDetail,
+  ChessComImportRequest,
+  ChessComInfo,
   BoardStateResponse,
   Dataset,
   DatasetDetail,
@@ -291,6 +293,22 @@ export const api = {
       method: "POST",
       body: file,
       headers: { "Content-Type": "application/octet-stream" },
+    });
+  },
+  chessComInfo(signal?: AbortSignal) {
+    return request<ChessComInfo>("/api/sources/chesscom", undefined, signal);
+  },
+  chessComArchives(username: string, signal?: AbortSignal) {
+    return request<{ username: string; months: string[] }>(
+      `/api/sources/chesscom/archives?${new URLSearchParams({ username }).toString()}`,
+      undefined,
+      signal,
+    );
+  },
+  startChessComImport(body: ChessComImportRequest) {
+    return request<{ job_id: string }>("/api/sources/chesscom/imports", {
+      method: "POST",
+      body: JSON.stringify(body),
     });
   },
   removeUpload(id: string) {

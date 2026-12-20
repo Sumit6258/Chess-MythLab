@@ -44,7 +44,7 @@ from mythlab.position_foundry.params import (
     TransformParams,
 )
 from mythlab.position_foundry.sources import SourceError, check_source_path, count_fen_lines
-from mythlab.position_foundry.uploads import UploadError, upload_path
+from mythlab.position_foundry.uploads import UploadError, upload_path, upload_source
 from mythlab.storage.atomic import write_json_atomic, write_text_atomic
 from mythlab.storage.datadir import DataDirError, require_ready
 from mythlab.storage.guard import ensure_path_headroom
@@ -184,6 +184,28 @@ def _resolve_upload(
     return params.model_copy(update={"path": str(path.resolve())})
 
 
+def _upload_provenance(
+    session: Session, settings: Settings, params: AnyParams
+) -> DatasetProvenance | None:
+    """Provenance a dataset must carry because of where its uploaded file came from.
+
+    A file the lab imported (from Chess.com, for example) records its source
+    beside it. That source always wins over anything given by hand, so its
+    redistribution status cannot be lost on the way to a dataset.
+    """
+    if not isinstance(params, PgnParams) or params.upload_id is None:
+        return None
+    upload = session.get(UploadRecord, params.upload_id)
+    if upload is None:
+        return None
+    source = upload_source(settings, upload)
+    if source is None or source.get("kind") != "chesscom":
+        return None
+    from mythlab.sources.provenance import provenance_from_source  # noqa: PLC0415
+
+    return DatasetProvenance(**provenance_from_source(source))
+
+
 def _enforce_limits(session: Session, params: AnyParams, owner_id: str, limits: OwnerLimits) -> int:
     """Check one account's limits before anything is created. Returns the row bound."""
     active = session.scalar(
@@ -250,6 +272,9 @@ def create_dataset(
     )
     if limits is not None:
         _enforce_limits(session, params, owner_id, limits)
+    inherited = _upload_provenance(session, settings, params)
+    if inherited is not None:
+        provenance = inherited
     ensure_path_headroom(status.path, _estimated_rows(session, params) * BYTES_PER_POSITION)
     record_data_dir(session, status.marker, status.path)
 

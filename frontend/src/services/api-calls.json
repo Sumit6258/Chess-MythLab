@@ -226,6 +226,21 @@
   },
   {
     "method": "GET",
+    "path": "/api/sources/chesscom",
+    "kind": "fetch"
+  },
+  {
+    "method": "GET",
+    "path": "/api/sources/chesscom/archives",
+    "kind": "fetch"
+  },
+  {
+    "method": "POST",
+    "path": "/api/sources/chesscom/imports",
+    "kind": "fetch"
+  },
+  {
+    "method": "GET",
     "path": "/api/system/about",
     "kind": "fetch"
   },

@@ -26,6 +26,7 @@ import { boardService } from "../board/service";
 import { FeaturesCard } from "../components/FeaturesCard";
 import { AnalysisPanel } from "../engines/AnalysisPanel";
 import { ApiError } from "../services/api";
+import { ChessComGamePicker } from "../sources/ChessComGamePicker";
 import type { BoardState, Colour, FeaturesResponse, FenProblem } from "../types/api";
 
 interface Notice {
@@ -174,9 +175,9 @@ export function ExplorerPage({ initialFen = null }: { initialFen?: string | null
     }
   };
 
-  const importPgn = async () => {
+  const importPgn = async (text = pgnText) => {
     try {
-      const res = await board.importPgn(pgnText);
+      const res = await board.importPgn(text);
       dispatch({ type: "load", startFen: res.start_fen, moves: res.moves });
       setView({ key: positionKey(res.start_fen, res.moves.map((m) => m.uci)), state: res.state });
       const notes = [
@@ -369,6 +370,12 @@ export function ExplorerPage({ initialFen = null }: { initialFen?: string | null
               Export current game
             </button>
           </div>
+          <ChessComGamePicker
+            onLoad={(pgn) => {
+              setPgnText(pgn);
+              void importPgn(pgn);
+            }}
+          />
         </div>
 
         <div className="card">

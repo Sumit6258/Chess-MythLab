@@ -182,6 +182,23 @@ def test_datasets_without_source_and_licence_are_refused(lab: dict[str, Any]) ->
         publish(lab, [lab["dataset"]], [])
 
 
+def test_datasets_not_cleared_for_redistribution_are_refused(lab: dict[str, Any]) -> None:
+    from mythlab.sources.provenance import CHESSCOM_LICENCE
+
+    imported = {
+        **PROVENANCE,
+        "source_name": "Chess.com Published-Data API",
+        "licence": CHESSCOM_LICENCE,
+    }
+    set_provenance(lab["factory"], lab["dataset"], imported)
+    with pytest.raises(PublishError, match="no licence to redistribute"):
+        publish(lab, [lab["dataset"]], [])
+    # An experiment over that dataset cannot be published either.
+    exp = experiment(lab)
+    with pytest.raises(PublishError):
+        publish(lab, [lab["dataset"]], [exp])
+
+
 def test_synthetic_datasets_need_explicit_permission(lab: dict[str, Any]) -> None:
     set_provenance(lab["factory"], lab["dataset"], None, kind="random")
     with pytest.raises(PublishError, match="--allow-synthetic"):

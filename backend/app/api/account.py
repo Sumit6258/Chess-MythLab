@@ -43,6 +43,7 @@ from mythlab.position_foundry.uploads import (
     list_uploads,
     store_upload,
     upload_path,
+    upload_source,
     upload_to_dict,
 )
 
@@ -297,8 +298,14 @@ def cancel_deletion(session: SessionDep, settings: SettingsDep, user: UserDep) -
 
 
 @router.get("/uploads")
-def uploads(session: SessionDep, principal: SignedInDep) -> list[dict[str, Any]]:
-    return [upload_to_dict(u) for u in list_uploads(session, principal.owner_id)]
+def uploads(
+    session: SessionDep, settings: SettingsDep, principal: SignedInDep
+) -> list[dict[str, Any]]:
+    found = list_uploads(session, principal.owner_id)
+    if settings.is_public:
+        return [upload_to_dict(u) for u in found]
+    # Local lab: files the lab imported say where their games came from.
+    return [upload_to_dict(u, upload_source(settings, u)) for u in found]
 
 
 @router.post("/uploads", status_code=201)

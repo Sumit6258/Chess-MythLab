@@ -113,6 +113,13 @@ mythlab foundry pgn /path/to/games.pgn.zst --name "Club games" --seed 1
 mythlab datasets list
 ```
 
+Real games of one player can also come from the Chess.com Published-Data API, from the Import from Chess.com card on the same page or from the command line. Imported games stay in the local lab: Chess.com grants no licence to redistribute them, so datasets built from them are never published.
+
+```bash
+mythlab chesscom archives PLAYER
+mythlab chesscom import PLAYER --from 2026-09 --to 2026-11 --time-class blitz --dataset "PLAYER blitz" --now
+```
+
 Full instructions, including macOS notes and troubleshooting: [docs/setup/INSTALLATION.md](docs/setup/INSTALLATION.md).
 
 ## Testing
@@ -129,7 +136,7 @@ The backend suite includes rules tests for edge cases, Hypothesis property tests
 - **Traceable numbers.** Every result will be linked to a locked specification, dataset manifests, engine identity, seeds and code version.
 - **Engine evaluations are not proof.** Findings will be labelled by evidence level (engine belief, engine play, tablebase result, human game outcomes), and these levels are never pooled.
 - **No universal verdicts.** Classifications state the conditions tested: supported, contradicted, no meaningful difference, inconclusive, or insufficient samples.
-- **Local by design.** No external AI services and no telemetry; models are trained and run on the local machine. A local installation makes no runtime network calls. The public site at chess.sumitsuman.com is a static build with no backend and no tracking: its analysis board checks moves in the browser, and research appears there only when it is published from the local lab.
+- **Local by design.** No external AI services and no telemetry; models are trained and run on the local machine. A local installation makes no runtime network calls of its own; the only outbound requests are Chess.com imports, made one at a time and only when the lab owner asks for them. The public site at chess.sumitsuman.com is a static build with no backend and no tracking: its analysis board checks moves in the browser, can load a player's recent games from Chess.com when a visitor asks, and shows research only when it is published from the local lab.
 - **Modest hardware.** The reference target is 8 GB of RAM, CPU only, limited internal storage and an external drive for bulk data.
 
 ## Documentation

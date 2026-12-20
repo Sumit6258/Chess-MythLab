@@ -4,6 +4,18 @@ All notable changes to Chess MythLab are documented in this file. The format fol
 
 ## [Unreleased]
 
+### Added (Milestone 3: games from Chess.com)
+
+- Local lab: one player's games can be imported from the Chess.com Published-Data API over a range of up to 24 months, from the new Import from Chess.com card on the Explore data page or with `mythlab chesscom archives` and `mythlab chesscom import`. Requests go one at a time with a pause between them, bounded retries on 429 and server errors, timeouts, a size limit and ETag revalidation; the User-Agent carries the contact set in `CHESSMYTHLAB_CHESSCOM_CONTACT`, as Chess.com asks.
+- The import runs as a background job, newest month first, keeping standard chess only, with optional time classes, rated games only and a game cap. It reports progress per month, can be cancelled and resumes from the last finished month with an identical result.
+- Imported games become an upload with a record of their source, and can build a dataset straight away or later. Those datasets carry Chess.com provenance marked as not cleared for redistribution, and `mythlab publish` refuses them and anything derived from them.
+- Public site and local lab: "Load a game from Chess.com" on the analysis board lists a player's recent standard games, fetched by the browser only when asked, and loads the chosen one into the board and the game review. When the browser cannot read Chess.com's answer, the page explains how to paste the game's PGN instead.
+
+### Changed (Milestone 3)
+
+- `frontend/public/_headers`: `connect-src` also allows `https://api.chess.com`, for the analysis board's Chess.com game loader. The Privacy page describes the request.
+- `GET /api/uploads` in the local lab includes the source of files the lab imported itself.
+
 ### Changed (game review usability)
 
 - Inaccuracies, mistakes and blunders are labelled in the move list with ?!, ? and ?? chips on their severity colours, explained in a legend under the moves.
