@@ -128,12 +128,13 @@ Labels describe what a visitor does, not how the lab is built. Internal names (P
 | (top) | Home | `#/home` | Implemented: purpose, how a test works, questions to test |
 | (top) | Analysis board | `#/explorer` | Implemented |
 | (top) | Practice | `#/practice` | Implemented: position editor and games against the browser engine |
+| (top) | Puzzles | `#/puzzles` | Implemented: six levels, motif filter, hints and solutions |
 | Research lab | Explore data | `#/foundry` | Implemented (Position Foundry) |
 | Research lab | Experiments | `#/experiments` | Implemented (builder and Myth Compiler) |
 | Research lab | Evidence | | Planned (Phases 5 and 6) |
 | Lab settings | Engines, System status, About | `#/engines`, `#/system`, `#/about` | Implemented; System status is local only |
 
-Practice sits next to the analysis board in the top group; when puzzles arrive, training sections may move into a "Play and practise" group. Sections that are not built yet are not shown, in line with the rule "no buttons that do nothing"; the home page may name them as in development, never as available.
+Practice and Puzzles sit next to the analysis board in the top group; if more training sections arrive they may move into a "Play and practise" group. The puzzle level picker is a row of six toggle buttons (three per row on phones), each with its name and rating range. Sections that are not built yet are not shown, in line with the rule "no buttons that do nothing"; the home page may name them as in development, never as available.
 
 ## 8. Branding
 

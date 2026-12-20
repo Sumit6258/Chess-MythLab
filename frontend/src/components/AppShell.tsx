@@ -10,6 +10,7 @@ export type Route =
   | "home"
   | "explorer"
   | "practice"
+  | "puzzles"
   | "foundry"
   | "experiments"
   | "engines"
@@ -38,6 +39,7 @@ export const NAV_GROUPS: { heading: string | null; items: NavItem[] }[] = [
       { route: "home", label: "Home", glyph: "⌂" },
       { route: "explorer", label: "Analysis board", glyph: "♞" },
       { route: "practice", label: "Practice", glyph: "♟" },
+      { route: "puzzles", label: "Puzzles", glyph: "♜" },
     ],
   },
   {

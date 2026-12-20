@@ -8,18 +8,19 @@
 
 Chess MythLab is a computational laboratory for chess. Its goal is to turn widely repeated chess wisdom, such as "the bishop pair is better than two knights" or "a knight on the rim is dim", into controlled, reproducible experiments, and to report what the evidence supports, what it contradicts and what it cannot yet decide, always together with the conditions under which it was measured.
 
-It is not a playing site or an engine wrapper. Chess engines are optional external instruments; the experiment design, statistics and machine-learning components are developed as part of the project. Alongside the research, the public site offers free training tools: an analysis board with game review, and practice from any position against Stockfish in the browser.
+It is not a playing site or an engine wrapper. Chess engines are optional external instruments; the experiment design, statistics and machine-learning components are developed as part of the project. Alongside the research, the public site offers free training tools: an analysis board with game review, practice from any position against Stockfish in the browser, and puzzles from the Lichess puzzle database.
 
 ## Project status
 
-**Version 0.3.0 plus unreleased work: experiment builder, Simulation Arena, Evidence Engine and practice from custom positions.** The chess core, storage layer, diagnostics, an interactive position explorer, the Position Foundry for reproducible position datasets, local UCI engine integration (registry, immutable profiles, benchmark, determinism check and capped analysis), the experiment builder with the Myth Compiler (templates, question parsing, validated specifications, locking, versioning and verification), and the evaluation of locked experiments are implemented and tested. Evaluation is engine belief (evidence level E1): every unit and arm is searched with the locked profile, and the Evidence Engine classifies the result exactly as the methodology describes. Engine games (E2) and MythNet are not implemented yet. No experimental findings have been published yet.
+**Version 0.3.0 plus unreleased work: experiment builder, Simulation Arena, Evidence Engine, practice from custom positions and puzzles.** The chess core, storage layer, diagnostics, an interactive position explorer, the Position Foundry for reproducible position datasets, local UCI engine integration (registry, immutable profiles, benchmark, determinism check and capped analysis), the experiment builder with the Myth Compiler (templates, question parsing, validated specifications, locking, versioning and verification), and the evaluation of locked experiments are implemented and tested. Evaluation is engine belief (evidence level E1): every unit and arm is searched with the locked profile, and the Evidence Engine classifies the result exactly as the methodology describes. Engine games (E2) and MythNet are not implemented yet. No experimental findings have been published yet.
 
 | Available | In development |
 |---|---|
 | Interactive board with complete chess rules | Engine games from experiment positions (evidence level E2) |
 | FEN and PGN import and export | MythNet, a locally trained evaluation model |
-| Position identity and feature extraction | Puzzles and learning progress |
+| Position identity and feature extraction | Learning progress |
 | Practice from custom positions against Stockfish in the browser | |
+| Puzzles at six levels, balanced across tactical motifs (Lichess puzzle database, CC0) | |
 | Light and dark themes | |
 | Position Foundry: reproducible, resumable position datasets | |
 | Local engines: registry, profiles, benchmark, determinism check, analysis | |
@@ -39,6 +40,11 @@ It is not a playing site or an engine wrapper. Chess engines are optional extern
 - Position editor: place pieces from a palette, drag to move or remove, side to move, castling rights, FEN in and out, with validation before a game starts
 - Games against Stockfish 19 in the browser at six levels (skill setting plus a short search; not ratings), with hints, take-back, restart, resign, draw claims and PGN export
 - Review any practice game on the analysis board; the game in progress survives a reload
+
+**Puzzles** (`backend/mythlab/puzzles`, `frontend/src/puzzles`)
+- About 3,000 puzzles from the Lichess puzzle database (CC0), balanced across six levels and ten motifs (forks, pins, skewers, discovered attacks, sacrifices, checkmates and more)
+- Every solution replayed with python-chess; duplicates by ID, position and source game removed; Lichess IDs, ratings, themes and provenance kept
+- Each level is its own file, so a visitor downloads only the level being played; hints, solutions, and solved puzzles remembered in the browser
 
 **Position Foundry** (`backend/mythlab/position_foundry`)
 - Datasets from PGN files (plain or `.pgn.zst`), random legal play, FEN lists, or a colour-swap transform of an existing dataset

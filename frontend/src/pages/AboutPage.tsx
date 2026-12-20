@@ -103,7 +103,8 @@ export function AboutPage() {
           <a href="/licences/chess.js-LICENSE.txt">chess.js licence</a>. The Stockfish engine comes with its licence
           and the location of its complete source code: <a href="/engine/NOTICE.txt">Stockfish notice and source</a>,{" "}
           <a href="/engine/COPYING.txt">GNU General Public License</a>. The QR code library&apos;s licence:{" "}
-          <a href="/licences/qrcode-generator-LICENSE.txt">qrcode-generator licence</a>.
+          <a href="/licences/qrcode-generator-LICENSE.txt">qrcode-generator licence</a>. Puzzles come from the Lichess
+          puzzle database (database.lichess.org), released under CC0.
         </p>
       </div>
       <p className="about__support small">

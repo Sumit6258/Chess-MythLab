@@ -21,9 +21,10 @@ function StaticPrivacy() {
           Published research reports are read from files on this site.
         </p>
         <p>
-          Two things are kept in this browser&apos;s own storage and never leave it: the colour theme, if the light
-          theme is chosen, and a practice game in progress, so a reload continues it. Clearing the site&apos;s data
-          in the browser removes both.
+          A few things are kept in this browser&apos;s own storage and never leave it: the colour theme, if the light
+          theme is chosen, a practice game in progress, so a reload continues it, and the puzzle level, motif and
+          solved puzzles. Clearing the site&apos;s data in the browser removes them. Puzzles are read from files on
+          this site; the links to a puzzle or its game on lichess.org open Lichess only when followed.
         </p>
         <p>
           &ldquo;Load a game from Chess.com&rdquo; on the analysis board is the one exception, and runs only when used:
@@ -59,8 +60,8 @@ export function PrivacyPage() {
           addresses as part of doing so.
         </p>
         <p>
-          The colour theme, if the light theme is chosen, and a practice game in progress are kept in the browser&apos;s
-          own storage and are not sent to the server.
+          The colour theme, if the light theme is chosen, a practice game in progress and puzzle progress are kept in
+          the browser&apos;s own storage and are not sent to the server.
         </p>
         <h2 className="card__title">With a GitHub account</h2>
         <p>

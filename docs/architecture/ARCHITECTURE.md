@@ -294,6 +294,10 @@ The Dirichlet posterior for win/draw/loss counts, pentanomial statistics and Ben
 
 Local PyTorch, CPU only, trained from scratch. Progression: hand-crafted features with a linear model and gradient boosting (scikit-learn) as baselines, then a small MLP on a 768-dimensional piece-square encoding plus features, then (only if the MLP is beaten by nothing simpler and data allows) a small residual CNN. Datasets are stored as packed bitboards (12 unsigned 64-bit integers per position, 96 bytes), so 500,000 positions take under 50 MB. See [HARDWARE_AND_STORAGE.md](HARDWARE_AND_STORAGE.md) for why this matters more than batch size.
 
+### 4.8.1 `mythlab.puzzles`
+
+Puzzles for the training pages, from the Lichess puzzle database (CC0). `download.py` fetches the file once into `<data dir>/imports/lichess-puzzles/` (data directory ready, external disk unless allowed, free space and size cap, resumable `.download` file, SHA-256 recorded). `lichess.py` streams the `.csv.zst` row by row. `validate.py` replays every line with python-chess. `selection.py` gives every puzzle a priority from SHA-256 of the seed and its ID, keeps for each of 6 bands times 10 motifs a heap of the best candidates (four times the cell's target), validates only candidates entering a heap, and then picks round robin per band, skipping duplicate IDs, solver positions and source games and moving the share of a motif that runs dry to the others. Memory and validation work therefore do not grow with the file (about 40,000 rows a second on a laptop CPU; the 6.2 million row file takes a few minutes). `engine_check.py` optionally confirms each solving move with a registered engine profile under capped limits, holding the engine slot. `collections.py` writes the immutable collection with its provenance and report under `<data dir>/puzzles/<id>/`, and the public packs (an index plus one compact file per band). `GET /api/puzzles/index.json` and `GET /api/puzzles/<band>.json` serve the newest collection read-only in the local lab.
+
 ### 4.9 `mythlab.provenance` and `mythlab.reports`
 
 One module owns ownership and provenance metadata so it is consistent everywhere:
@@ -345,6 +349,10 @@ The analysis board's game review (`frontend/src/analysis/`) runs Stockfish in th
 - `session.ts` keeps the game in progress in `localStorage` under `chess-mythlab-practice`, and checks stored data before using it.
 - The analysis board reads `moves=` next to `fen=` in its link (at most 1,200 UCI moves, otherwise ignored), which is how a practice game opens for review.
 
+### 5.3.1 Puzzles in the browser
+
+`frontend/src/puzzles/` reads the packs from `/research/puzzles/` on the public site and from `/api/puzzles/` in the local lab (`data.ts`, which checks the format and drops malformed puzzles). The index lists the bands; choosing one downloads that band's file only, cached for the page's lifetime. `PuzzleTrainer.tsx` shows the position before the opponent's move, plays it, and judges each move: the stored move, or any move the board service reports as checkmate. The board is locked while a move is checked, so a fast second move cannot be judged against a stale position. `progress.ts` keeps the level, motif and solved IDs in `localStorage` under `chess-mythlab-puzzles` (at most 5,000 IDs) and picks an unsolved puzzle next.
+
 ### 5.4 Themes and the Support dialog
 
 Colour tokens are role names (surfaces, text, accent, evidence, charts) defined in `frontend/src/styles/tokens.css`; `:root[data-theme="light"]` redefines them for the light theme. Components read only tokens, so both themes apply everywhere. Colours that depict White and Black (`--side-white`, `--side-black`, the evaluation bar) and the board squares do not change between themes. `frontend/src/theme/theme.ts` sets the attribute and keeps the choice in `localStorage` under `chess-mythlab-theme`; `public/theme-boot.js`, a same-origin script in `index.html`, applies it before the first paint because the CSP forbids inline scripts.
@@ -369,6 +377,7 @@ All routes under `/api`. JSON in and out. Interactive OpenAPI documentation is s
 | Experiments | `GET/POST /experiments`, `POST /experiments/{id}/lock`, `POST /experiments/{id}/verify`, `POST /experiments/{id}/versions` | 4 (implemented) |
 | Compiler | `POST /compiler/interpret` (text to proposed spec, never auto-saved) | 4 |
 | Runs and evidence (local lab only) | `GET /experiments/{id}/runs` (runs, readiness, budget profiles, latest analysis), `POST /experiments/{id}/runs` (queues or resumes a run), `POST /experiments/{id}/analyses` (queues an analysis), `GET /experiments/{id}/analysis` | 5, 6 (implemented for E1) |
+| Puzzles | `GET /puzzles/index.json`, `GET /puzzles/{band}.json` (newest collection, read-only, same format as the static packs) | Milestone 6 (implemented) |
 | Models | `GET /models`, `GET /models/{id}`, `POST /models/train` (job) | 7 |
 | Reports | `GET /reports/{experiment_id}?format=html|json|pdf` | 6, 8 |
 

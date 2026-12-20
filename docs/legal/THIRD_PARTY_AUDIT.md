@@ -125,6 +125,7 @@ Upstream links alone also satisfy the wording of section 6(d), but the obligatio
 | Source | Licence | Use | Obligation |
 |---|---|---|---|
 | Lichess open database | CC0-1.0 | The first curated dataset (Stage C) | None; the source, URL, licence, period, retrieval date and processing are recorded with the dataset as good practice |
+| Lichess puzzle database | CC0-1.0 | Puzzle collections and the public puzzle packs (Milestone 6) | None. The collection records the source URL, file hash, size and download time; the packs and the Puzzles page credit the database. No Lichess code or text is used: theme names are Chess MythLab's own labels, not copied from the Lichess theme descriptions |
 | Syzygy tablebases | Freely downloadable | Optional; not used on the public server | None |
 | Chess.com Published-Data API | No licence for redistribution stated (see below) | Local-lab imports of one player's games; the analysis board's game loader in the browser | Imported games are studied locally and never published; requests follow the API's documented etiquette |
 

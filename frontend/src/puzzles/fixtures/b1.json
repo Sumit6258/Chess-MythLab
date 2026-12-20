@@ -1,0 +1,159 @@
+{
+ "format": "chess-mythlab-puzzles",
+ "format_version": 1,
+ "collection": "pz_d555775425c7",
+ "band": "b1",
+ "puzzles": [
+  {
+   "id": "Taaaf",
+   "fen": "r1b1k2r/pp2b1pp/n1p4n/4p3/2P3P1/NP1P2K1/P1QP1N1P/R1B2B1R w kq - 0 16",
+   "moves": "c4c5 h8f8 f2d1 e8d7",
+   "rating": 830,
+   "themes": [
+    "fork",
+    "middlegame",
+    "short"
+   ],
+   "motif": "fork",
+   "popularity": 92,
+   "plays": 1500,
+   "game_url": "https://lichess.org/G0000005#20"
+  },
+  {
+   "id": "Taaas",
+   "fen": "rnbq1bnr/2p1pppp/ppkp4/8/6PP/1PN1PP2/P1PP4/R1BQKBNR b KQ - 0 6",
+   "moves": "e7e6 a2a3",
+   "rating": 761,
+   "themes": [
+    "pin",
+    "middlegame",
+    "short"
+   ],
+   "motif": "pin",
+   "popularity": 92,
+   "plays": 1500,
+   "game_url": "https://lichess.org/G0000018#20"
+  },
+  {
+   "id": "TaaaI",
+   "fen": "r1bqkb1r/1ppppp1p/5np1/p3Q3/8/3PP3/PPP2PPP/RNB1KBNR w KQkq - 0 7",
+   "moves": "h2h3 g6g5 e1d1 a8b8",
+   "rating": 800,
+   "themes": [
+    "skewer",
+    "middlegame",
+    "short"
+   ],
+   "motif": "skewer",
+   "popularity": 92,
+   "plays": 1500,
+   "game_url": "https://lichess.org/G0000034#20"
+  },
+  {
+   "id": "TaaaQ",
+   "fen": "r1bqkbnr/1ppnp2p/B5p1/p2p1pN1/8/P3P3/1PPP1PPP/RNBQK2R w KQkq - 2 6",
+   "moves": "g2g4 c7c5 e1g1 b7b5",
+   "rating": 829,
+   "themes": [
+    "discoveredAttack",
+    "middlegame",
+    "short"
+   ],
+   "motif": "discovered",
+   "popularity": 92,
+   "plays": 1500,
+   "game_url": "https://lichess.org/G0000042#20"
+  },
+  {
+   "id": "TaaaY",
+   "fen": "rn1qkbnr/pp2ppp1/B1pp4/7p/1P3P2/2N1P2b/P1PP1KPP/R1BQ2NR b q - 4 7",
+   "moves": "e8d7 c3b5",
+   "rating": 792,
+   "themes": [
+    "sacrifice",
+    "middlegame",
+    "short"
+   ],
+   "motif": "sacrifice",
+   "popularity": 92,
+   "plays": 1500,
+   "game_url": "https://lichess.org/G0000050#20"
+  },
+  {
+   "id": "TaakV",
+   "fen": "6k1/p4ppp/8/8/8/8/5PPP/1R4K1 b - - 0 1",
+   "moves": "a7a5 b1b8",
+   "rating": 800,
+   "themes": [
+    "mate",
+    "mateIn1",
+    "backRankMate",
+    "oneMove"
+   ],
+   "motif": "mate",
+   "popularity": 92,
+   "plays": 1500,
+   "game_url": "https://lichess.org/G0000667#20"
+  },
+  {
+   "id": "Taabb",
+   "fen": "r1q1kb1r/1pp1p2p/6pn/p2pnp2/4P3/2PPB2P/PP3PP1/RN1bKBNR w KQkq - 0 11",
+   "moves": "e3c5 e5g4 c5e3 d5e4",
+   "rating": 805,
+   "themes": [
+    "deflection",
+    "middlegame",
+    "short"
+   ],
+   "motif": "deflection",
+   "popularity": 92,
+   "plays": 1500,
+   "game_url": "https://lichess.org/G0000063#20"
+  },
+  {
+   "id": "Taabs",
+   "fen": "rn2q2r/p1p1p2p/b2p1nk1/1p3pN1/2N1PBP1/2PP1P2/PP2B2P/R3K2R b KQ - 0 13",
+   "moves": "g6g7 h1g1",
+   "rating": 772,
+   "themes": [
+    "attraction",
+    "middlegame",
+    "short"
+   ],
+   "motif": "attraction",
+   "popularity": 92,
+   "plays": 1500,
+   "game_url": "https://lichess.org/G0000080#20"
+  },
+  {
+   "id": "Taaby",
+   "fen": "1r4nr/pb2k1Pp/4p2b/2np4/p1PNPp2/N7/1P4PP/R3KB1R w - - 0 21",
+   "moves": "d4c6 e7f7 a1c1 a7a5",
+   "rating": 821,
+   "themes": [
+    "hangingPiece",
+    "middlegame",
+    "short"
+   ],
+   "motif": "hanging",
+   "popularity": 92,
+   "plays": 1500,
+   "game_url": "https://lichess.org/G0000086#20"
+  },
+  {
+   "id": "TaabN",
+   "fen": "r1bqkbnr/ppppppp1/2n5/7p/6P1/P4P1N/RPPPP2P/1NBQKBR1 b kq - 3 6",
+   "moves": "h8h7 d2d3 e7e5 h3g5",
+   "rating": 821,
+   "themes": [
+    "promotion",
+    "middlegame",
+    "short"
+   ],
+   "motif": "promotion",
+   "popularity": 92,
+   "plays": 1500,
+   "game_url": "https://lichess.org/G0000101#20"
+  }
+ ]
+}

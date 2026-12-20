@@ -753,11 +753,13 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 - declarative pa
     from mythlab.cli_engine import add_engine_commands  # noqa: PLC0415
     from mythlab.cli_experiment import add_experiment_commands  # noqa: PLC0415
     from mythlab.cli_publish import add_publish_command  # noqa: PLC0415
+    from mythlab.cli_puzzles import add_puzzle_commands  # noqa: PLC0415
 
     add_engine_commands(sub)
     add_admin_commands(sub)
     add_experiment_commands(sub)
     add_publish_command(sub)
+    add_puzzle_commands(sub)
 
     p = sub.add_parser("serve", help="run the API server")
     p.add_argument("--host", default="127.0.0.1")

@@ -12,6 +12,7 @@ import { FoundryPage } from "./pages/FoundryPage";
 import { HomePage } from "./pages/HomePage";
 import { LocalOnlyPage } from "./pages/LocalOnlyPage";
 import { PracticePage } from "./pages/PracticePage";
+import { PuzzlesPage } from "./pages/PuzzlesPage";
 import { PrivacyPage } from "./pages/PrivacyPage";
 import { PublishedDataPage } from "./pages/PublishedDataPage";
 import { PublishedExperimentsPage } from "./pages/PublishedExperimentsPage";
@@ -23,6 +24,7 @@ const ROUTES: readonly Route[] = [
   "home",
   "explorer",
   "practice",
+  "puzzles",
   "foundry",   "experiments",
   "engines",
   "system",
@@ -62,6 +64,17 @@ export function movesFromHash(hash: string): string[] {
   return moves;
 }
 
+/** The band and puzzle in a link such as #/puzzles?band=b3&id=abcde. */
+export function puzzleLinkFromHash(hash: string): { band: string | null; id: string | null } {
+  const query = new URLSearchParams(hash.split("?")[1] ?? "");
+  const band = query.get("band");
+  const id = query.get("id");
+  return {
+    band: band && /^b[1-9]$/.test(band) ? band : null,
+    id: id && /^[A-Za-z0-9]{5,8}$/.test(id) ? id : null,
+  };
+}
+
 /** A question passed in a link such as #/experiments?question=..., if any. */
 export function questionFromHash(hash: string): string | null {
   const query = hash.split("?")[1];
@@ -98,6 +111,7 @@ export function App() {
   const initialFen = fenFromHash(hash);
   const initialMoves = movesFromHash(hash);
   const explorerKey = `${initialFen ?? "start"}|${initialMoves.join(",")}`;
+  const puzzleLink = puzzleLinkFromHash(hash);
   if (isStatic()) {
     // The public static site: no API. Research pages read the published catalogue.
     return (
@@ -108,6 +122,9 @@ export function App() {
             <ExplorerPage key={explorerKey} initialFen={initialFen} initialMoves={initialMoves} />
           ) : null}
           {route === "practice" ? <PracticePage key={initialFen ?? "saved"} initialFen={initialFen} /> : null}
+          {route === "puzzles" ? (
+            <PuzzlesPage key={hash} initialBand={puzzleLink.band} initialId={puzzleLink.id} />
+          ) : null}
           {route === "foundry" ? <PublishedDataPage /> : null}
           {route === "experiments" ? <PublishedExperimentsPage reportId={reportFromHash(hash)} /> : null}
           {route === "engines" || route === "system" || route === "account" ? <LocalOnlyPage page={route} /> : null}
@@ -125,6 +142,9 @@ export function App() {
             <ExplorerPage key={explorerKey} initialFen={initialFen} initialMoves={initialMoves} />
           ) : null}
           {route === "practice" ? <PracticePage key={initialFen ?? "saved"} initialFen={initialFen} /> : null}
+          {route === "puzzles" ? (
+            <PuzzlesPage key={hash} initialBand={puzzleLink.band} initialId={puzzleLink.id} />
+          ) : null}
         {route === "foundry" ? <FoundryPage /> : null}
         {route === "experiments" ? (
           <ExperimentsPage key={questionFromHash(hash) ?? "none"} initialQuestion={questionFromHash(hash)} />

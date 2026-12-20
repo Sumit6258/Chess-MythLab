@@ -181,7 +181,21 @@ export function HomePage() {
             </a>
           </div>
         </div>
-        <p className="small muted home__later">Puzzles and learning progress are in development.</p>
+        <div className="questions__row">
+          <div>
+            <p className="questions__question">Puzzles</p>
+            <p className="small muted">
+              Tactics from real games at six levels, balanced across forks, pins, skewers, sacrifices, discovered
+              attacks, checkmates and more, from the Lichess puzzle database.
+            </p>
+          </div>
+          <div className="questions__action">
+            <a className="button" href="#/puzzles">
+              Solve puzzles
+            </a>
+          </div>
+        </div>
+        <p className="small muted home__later">Learning progress is in development.</p>
       </section>
     </div>
   );

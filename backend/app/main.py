@@ -28,7 +28,18 @@ from sqlalchemy import select, text
 from starlette.middleware.cors import CORSMiddleware
 
 import mythlab
-from app.api import account, board, datasets, engines, experiments, jobs, runs, sources, system
+from app.api import (
+    account,
+    board,
+    datasets,
+    engines,
+    experiments,
+    jobs,
+    puzzles,
+    runs,
+    sources,
+    system,
+)
 from app.redaction import mask_paths
 from app.security import BodySizeLimit, SecurityHeaders, request_guard
 from mythlab.access import AccessDeniedError
@@ -273,6 +284,7 @@ def create_app(  # noqa: PLR0915 - one exception handler per error type
         account.router,
         sources.router,
         runs.router,
+        puzzles.router,
     ):
         app.include_router(router, prefix="/api", dependencies=guard)
 

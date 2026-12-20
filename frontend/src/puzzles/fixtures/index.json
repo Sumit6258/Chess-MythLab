@@ -1,0 +1,192 @@
+{
+ "format": "chess-mythlab-puzzles",
+ "format_version": 1,
+ "collection": "pz_d555775425c7",
+ "generated_at": "2026-12-20T00:00:00+00:00",
+ "software": "Chess MythLab 0.3.0",
+ "attribution": "Puzzles from the Lichess puzzle database (database.lichess.org), released under CC0. Selected and checked by Chess MythLab.",
+ "source": {
+  "name": "Constructed test puzzles",
+  "url": null,
+  "licence": "CC0-1.0",
+  "file": "p.csv",
+  "size_bytes": 116879,
+  "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "retrieved_at": null
+ },
+ "selection": {
+  "seed": 5,
+  "filters": {
+   "max_rating_deviation": 90,
+   "min_popularity": 80,
+   "min_plays": 200,
+   "max_solver_moves": 5
+  },
+  "engine_check": null
+ },
+ "total": 60,
+ "bands": [
+  {
+   "id": "b1",
+   "label": "Starter",
+   "min_rating": 0,
+   "max_rating": 999,
+   "count": 10,
+   "file": "b1.json",
+   "motifs": {
+    "fork": 1,
+    "pin": 1,
+    "skewer": 1,
+    "discovered": 1,
+    "sacrifice": 1,
+    "mate": 1,
+    "deflection": 1,
+    "attraction": 1,
+    "hanging": 1,
+    "promotion": 1
+   }
+  },
+  {
+   "id": "b2",
+   "label": "Developing",
+   "min_rating": 1000,
+   "max_rating": 1299,
+   "count": 10,
+   "file": "b2.json",
+   "motifs": {
+    "fork": 1,
+    "pin": 1,
+    "skewer": 1,
+    "discovered": 1,
+    "sacrifice": 1,
+    "mate": 1,
+    "deflection": 1,
+    "attraction": 1,
+    "hanging": 1,
+    "promotion": 1
+   }
+  },
+  {
+   "id": "b3",
+   "label": "Club",
+   "min_rating": 1300,
+   "max_rating": 1599,
+   "count": 10,
+   "file": "b3.json",
+   "motifs": {
+    "fork": 1,
+    "pin": 1,
+    "skewer": 1,
+    "discovered": 1,
+    "sacrifice": 1,
+    "mate": 1,
+    "deflection": 1,
+    "attraction": 1,
+    "hanging": 1,
+    "promotion": 1
+   }
+  },
+  {
+   "id": "b4",
+   "label": "Strong club",
+   "min_rating": 1600,
+   "max_rating": 1899,
+   "count": 10,
+   "file": "b4.json",
+   "motifs": {
+    "fork": 1,
+    "pin": 1,
+    "skewer": 1,
+    "discovered": 1,
+    "sacrifice": 1,
+    "mate": 1,
+    "deflection": 1,
+    "attraction": 1,
+    "hanging": 1,
+    "promotion": 1
+   }
+  },
+  {
+   "id": "b5",
+   "label": "Expert",
+   "min_rating": 1900,
+   "max_rating": 2199,
+   "count": 10,
+   "file": "b5.json",
+   "motifs": {
+    "fork": 1,
+    "pin": 1,
+    "skewer": 1,
+    "discovered": 1,
+    "sacrifice": 1,
+    "mate": 1,
+    "deflection": 1,
+    "attraction": 1,
+    "hanging": 1,
+    "promotion": 1
+   }
+  },
+  {
+   "id": "b6",
+   "label": "Master",
+   "min_rating": 2200,
+   "max_rating": 4000,
+   "count": 10,
+   "file": "b6.json",
+   "motifs": {
+    "fork": 1,
+    "pin": 1,
+    "skewer": 1,
+    "discovered": 1,
+    "sacrifice": 1,
+    "mate": 1,
+    "deflection": 1,
+    "attraction": 1,
+    "hanging": 1,
+    "promotion": 1
+   }
+  }
+ ],
+ "motifs": [
+  {
+   "id": "fork",
+   "label": "Forks"
+  },
+  {
+   "id": "pin",
+   "label": "Pins"
+  },
+  {
+   "id": "skewer",
+   "label": "Skewers"
+  },
+  {
+   "id": "discovered",
+   "label": "Discovered attacks"
+  },
+  {
+   "id": "sacrifice",
+   "label": "Sacrifices"
+  },
+  {
+   "id": "mate",
+   "label": "Checkmates"
+  },
+  {
+   "id": "deflection",
+   "label": "Deflections"
+  },
+  {
+   "id": "attraction",
+   "label": "Decoys"
+  },
+  {
+   "id": "hanging",
+   "label": "Hanging pieces"
+  },
+  {
+   "id": "promotion",
+   "label": "Promotions"
+  }
+ ]
+}

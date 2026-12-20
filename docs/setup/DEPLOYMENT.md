@@ -82,6 +82,21 @@ $ cd backend && .venv/bin/mythlab publish --output ../frontend/public/research -
 
 Run it again without `--dry-run` to write. Review the files before committing: they become public with the next deployment.
 
+### Publishing puzzles to the site
+
+Puzzles are published separately, so research publishing and puzzle publishing never remove each other's files. With the lab running natively and the data drive mounted:
+
+```bash
+$ cd backend
+$ .venv/bin/mythlab puzzles download          # once: the Lichess file onto the data drive (resumable)
+$ .venv/bin/mythlab puzzles build             # about 3,000 puzzles, a few minutes; Ctrl-C writes nothing
+$ .venv/bin/mythlab puzzles show              # balance, filters, rejects and source hash
+$ .venv/bin/mythlab puzzles publish --output ../frontend/public/research --dry-run
+$ .venv/bin/mythlab puzzles publish --output ../frontend/public/research
+```
+
+`build --engine <engine-id> [--profile <profile-id>]` adds the optional engine check (slower). `publish` writes `research/puzzles/index.json` and one file per level, and removes level files it no longer writes. The source file stays on the data drive and is never committed.
+
 ## Server-backed public lab (not approved)
 
 Status: **on hold, not approved.** The owner has not approved paid hosting, and none of sections 3 to 15 has been carried out: there is no server, Cloudflare Tunnel, `api.chess.sumitsuman.com` route, R2 bucket, production OAuth app or published image. The DigitalOcean server in this procedure (about $24 a month) is one option under review, not a decision; a zero-cost architecture is being evaluated first. Section 8 (a sample of the Lichess monthly archive) is superseded: real games will come from small batches through public APIs instead.

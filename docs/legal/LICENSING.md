@@ -32,7 +32,7 @@ The full audit of third-party components, with versions and obligations, is in [
 
 | Source | Licence | State |
 |---|---|---|
-| Lichess open database (games, evaluations, puzzles) | CC0 | Not included in the repository; the curated dataset on the public server is built from it, with its source recorded |
+| Lichess open database (games, evaluations, puzzles) | CC0 | The source files are not included in the repository. A selected subset of the puzzle database (about 3,000 puzzles with their Lichess IDs, ratings, themes and game links) is published on the public site, credited on the Puzzles page; CC0 asks for nothing, the credit is good practice |
 | Syzygy endgame tablebases | Freely downloadable | Not included; optional, user-installed |
 
 No datasets or model checkpoints are distributed with this repository. See [DATA_AND_MODELS.md](../research/DATA_AND_MODELS.md).
