@@ -7,7 +7,7 @@ Status: Version 0.3.0 ships no datasets, no engine evaluations and no trained mo
 | Artefact | In the repository | Notes |
 |---|---|---|
 | Position datasets | None | Generated locally by the Position Foundry (implemented in 0.2.0) from PGN files the user provides, random play, FEN lists or transforms |
-| Engine evaluations | None | Produced locally by a user-installed engine. Engine integration exists since 0.3.0; stored bulk evaluations arrive with experiment runs (Phase 5) |
+| Engine evaluations | None | Produced locally by a user-installed engine. Experiment runs store one trial per unit and arm in the local SQLite database (Milestone 4); none are committed |
 | MythNet checkpoints | None | Trained locally (planned, Phase 7) |
 | Test fixtures | `backend/tests/fixtures/pgn/sample_games.pgn` | Four short games written for the test suite, with fictional player names |
 

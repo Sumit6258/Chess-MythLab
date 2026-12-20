@@ -269,6 +269,7 @@ export function ExperimentsPage({ initialQuestion = null }: { initialQuestion?: 
                 experiment={selected}
                 canModify={canModify}
                 canRun={session.canCreate}
+                localLab={!session.isPublic}
                 onOpen={open}
               />
             )

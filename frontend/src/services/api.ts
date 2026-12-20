@@ -13,6 +13,9 @@ import type {
   ApiErrorDetail,
   ChessComImportRequest,
   ChessComInfo,
+  ExperimentAnalysis,
+  ExperimentRun,
+  RunsOverview,
   BoardStateResponse,
   Dataset,
   DatasetDetail,
@@ -364,6 +367,21 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ confirm_id: confirmId }),
     });
+  },
+  experimentRuns(id: string, signal?: AbortSignal) {
+    return request<RunsOverview>(`/api/experiments/${encodeURIComponent(id)}/runs`, undefined, signal);
+  },
+  startRun(id: string, body: { purpose: "primary" | "sensitivity_budget"; profile_id?: string }) {
+    return request<{ run: ExperimentRun; job_id: string }>(`/api/experiments/${encodeURIComponent(id)}/runs`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  },
+  analyseExperiment(id: string) {
+    return request<{ job_id: string }>(`/api/experiments/${encodeURIComponent(id)}/analyses`, { method: "POST" });
+  },
+  experimentAnalysis(id: string, signal?: AbortSignal) {
+    return request<ExperimentAnalysis>(`/api/experiments/${encodeURIComponent(id)}/analysis`, undefined, signal);
   },
   experimentPositions(id: string, after = 0, limit = 60, signal?: AbortSignal) {
     return request<StoredPositionPage>(`${exp(id)}/positions?${toQuery({ after, limit })}`, undefined, signal);

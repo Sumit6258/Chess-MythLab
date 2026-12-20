@@ -8,6 +8,8 @@
 
 import { useEffect, useState } from "react";
 
+import { EvidenceReport } from "../evidence/EvidenceReport";
+import { CLASSIFICATION_TONE } from "../evidence/format";
 import { MiniBoard } from "../experiments/MiniBoard";
 import { type CatalogueExperiment, type ExperimentReport, loadReport } from "../research/catalogue";
 import { formatDate, useCatalogue } from "./PublishedDataPage";
@@ -33,14 +35,41 @@ function ReportView({ report, names }: { report: ExperimentReport; names: Record
         <h2 id="report-title" className="card__title">
           {report.title}
         </h2>
-        <span className="status-tag status-tag--partial">Awaiting evaluation</span>
+        {report.results ? (
+          <span className={`status-tag status-tag--${CLASSIFICATION_TONE[report.results.classification]}`}>Evaluated</span>
+        ) : (
+          <span className="status-tag status-tag--partial">Awaiting evaluation</span>
+        )}
       </div>
       <p className="question">{report.question}</p>
       {report.claim.statement ? <p className="small">Claim under test: {report.claim.statement}.</p> : null}
-      <p className="small muted">
-        The plan and the positions below were locked on {formatDate(report.locked_at)}. Measured results will appear here
-        once the locked positions have been evaluated with the engine named below; nothing is shown before then.
-      </p>
+      {report.results ? (
+        <p className="small muted">
+          The plan and the positions were locked on {formatDate(report.locked_at)}, before any of them was evaluated. The
+          result below comes from the analysis of {formatDate(report.analysis?.created_at ?? null)}, published as stored.
+        </p>
+      ) : (
+        <p className="small muted">
+          The plan and the positions below were locked on {formatDate(report.locked_at)}. Measured results will appear
+          here once the locked positions have been evaluated with the engine named below; nothing is shown before then.
+        </p>
+      )}
+      {report.results ? (
+        <EvidenceReport
+          results={report.results}
+          method={report.method}
+          meta={{
+            analysisId: report.analysis?.id,
+            runId: report.analysis?.run_id,
+            sensitivityRunId: report.analysis?.sensitivity_run_id,
+            analysedAt: report.analysis?.created_at,
+            codeVersion: report.analysis?.code_version,
+            specSha256: report.spec_sha256,
+          }}
+          armLabels={labels}
+          boardPrefix={`report-${report.id}`}
+        />
+      ) : null}
 
       <h3 className="section__subtitle">What is compared</h3>
       <ul className="published__arms">
@@ -134,6 +163,16 @@ function ExperimentRow({ experiment, active }: { experiment: CatalogueExperiment
         <p className="small muted">
           {experiment.unit_count.toLocaleString("en-GB")} matched units, locked {formatDate(experiment.locked_at)}
         </p>
+        {experiment.status === "evaluated" && experiment.classification && experiment.label ? (
+          <p className="small">
+            <span className={`status-tag status-tag--${CLASSIFICATION_TONE[experiment.classification]}`}>{experiment.label}</span>
+            {experiment.further_investigation ? <span className="muted">, requires further investigation</span> : null}
+          </p>
+        ) : (
+          <p className="small">
+            <span className="status-tag status-tag--partial">Awaiting evaluation</span>
+          </p>
+        )}
       </div>
       <div className="questions__action">
         <a className="button" href={reportLink(experiment.id)} aria-current={active ? "page" : undefined}>

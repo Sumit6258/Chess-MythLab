@@ -267,7 +267,12 @@ The draw orders eligible positions by `sha256(seed:position_id)`, skips position
 
 ### 4.6 `mythlab.simulation` and `mythlab.jobs`
 
-Simulation designs are plugins with one interface: `plan(spec) -> iterator of work items` and `execute(item) -> result row`. Work items have deterministic keys (`pair_id`, `arm`, `colour`), so a resumed run skips keys already stored. Results are appended in small batches inside SQLite transactions, which makes progress durable.
+Implemented for the paired counterfactual design at evidence level E1 (Milestone 4); colour-swapped engine games (E2) are not implemented yet.
+
+- `runs.py`: readiness, run creation and estimates. A run evaluates every unit and arm of a locked experiment with one profile: `primary` (the locked profile) or `sensitivity_budget` (the same engine and options at four times the node limit). Each experiment has at most one run of each purpose; starting an unfinished run resumes it. Before a run starts, and again when its job starts, the profile must be usable: engine active, binary SHA-256 unchanged, profile reproducible, determinism check passed (methodology 9.1).
+- `jobs.py`: the `experiment.run` job. It reads which trials exist, evaluates the rest one by one through `EngineSession` (cleared engine state per search, the profile's node limit and MultiPV) and inserts each trial with INSERT OR IGNORE on the unique `(run_id, item_key)` index, committing after every evaluation. A worker killed at any moment loses at most the search in flight, and the resumed job adds exactly the missing trials (tested by killing a real worker process). Scores are stored from the side that owns the pieces under study.
+
+Runs and analyses are local-lab only: their routes answer 404 in public mode and their jobs refuse to start there.
 
 Job table fields: `status`, `progress_done`, `progress_total`, `cancel_requested`, `heartbeat_at`, `attempt`. The worker checks `cancel_requested` between items and updates `heartbeat_at` every few seconds. On start-up, any job whose heartbeat is stale is marked `interrupted` and can be resumed.
 
@@ -275,7 +280,15 @@ Implemented in 0.2.0 (`mythlab/jobs`): jobs are claimed with a conditional `UPDA
 
 ### 4.7 `mythlab.evidence` (Evidence Engine)
 
-Pure functions over arrays: bootstrap, sign-flip permutation test, Wilcoxon signed-rank, Bayesian bootstrap, Dirichlet posterior for win/draw/loss, pentanomial statistics for colour-swapped game pairs, Holm and Benjamini-Hochberg corrections, and the classification rule based on a region of practical equivalence (ROPE). Details in the methodology document. Every function takes an explicit `numpy.random.Generator` so results are reproducible.
+Implemented for E1 (Milestone 4) in plain Python, without NumPy or SciPy, so the backend gains no dependency:
+
+- `stats.py`: descriptive statistics and histogram, the cluster bootstrap interval (resampling games), the sign-flip test (flipping games; exact up to 16 games), the Wilcoxon signed-rank test (checked against SciPy's exact and asymptotic methods), the Bayesian bootstrap with Dirichlet weights on games, and Holm's adjustment. Every method takes its own `random.Random`, seeded from the spec's seed and the test's name, so a stored seed reproduces every number on any machine.
+- `classify.py`: the decision rule of methodology section 7.
+- `analysis.py`: pure functions from units to a JSON-ready result: contrasts (C1 for every experiment, C2 for the bishop-pair template), the evaluation filter `abs_eval_cp_max`, subgroups, the budget sensitivity comparison, counterexamples and the stored method.
+- `service.py`: loads trials, stores analyses, the `experiment.analyse` job, `reproduce` (repeat from stored trials and compare every value) and `resample_trials` (search a seeded sample again).
+- `publishing.py`: the allow-list of what `mythlab publish` copies into a static report.
+
+The Dirichlet posterior for win/draw/loss counts, pentanomial statistics and Benjamini-Hochberg wait for engine games (E2) and exploratory scans.
 
 ### 4.8 `mythlab.ml` (MythNet)
 
@@ -337,9 +350,9 @@ All routes under `/api`. JSON in and out. Interactive OpenAPI documentation is s
 | Positions | `GET /datasets/{id}/positions?after=&limit=&<filters>`, `GET /datasets/{id}/positions/{position_id}`, `GET /datasets/{id}/export?format=fen|csv&limit=&<filters>` | 2 (implemented) |
 | Engines | `GET /engines?include_retired=`, `GET /engines/candidates`, `POST /engines` (register a path), `GET /engines/{id}` (options, profiles, checks), `POST /engines/{id}/retire`, `POST /engines/{id}/profiles`, `POST /engines/{id}/checks` (queues a benchmark or determinism job), `POST /engines/{id}/analyse` (synchronous, capped), `GET /engines/{id}/log?lines=` | 3 (implemented) |
 | Jobs | `GET /jobs` (with worker status), `GET /jobs/{id}`, `POST /jobs/{id}/cancel`, `POST /jobs/{id}/resume` | 2 (implemented) |
-| Experiments | `GET/POST /experiments`, `POST /experiments/{id}/lock`, `POST /experiments/{id}/runs` | 4 |
+| Experiments | `GET/POST /experiments`, `POST /experiments/{id}/lock`, `POST /experiments/{id}/verify`, `POST /experiments/{id}/versions` | 4 (implemented) |
 | Compiler | `POST /compiler/interpret` (text to proposed spec, never auto-saved) | 4 |
-| Runs and evidence | `GET /runs/{id}`, `GET /runs/{id}/trials?page=`, `GET /runs/{id}/evidence` | 5, 6 |
+| Runs and evidence (local lab only) | `GET /experiments/{id}/runs` (runs, readiness, budget profiles, latest analysis), `POST /experiments/{id}/runs` (queues or resumes a run), `POST /experiments/{id}/analyses` (queues an analysis), `GET /experiments/{id}/analysis` | 5, 6 (implemented for E1) |
 | Models | `GET /models`, `GET /models/{id}`, `POST /models/train` (job) | 7 |
 | Reports | `GET /reports/{experiment_id}?format=html|json|pdf` | 6, 8 |
 

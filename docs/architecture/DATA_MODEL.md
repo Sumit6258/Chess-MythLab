@@ -153,16 +153,16 @@ Profiles are immutable from creation: a `before_update` listener rejects every c
 
 A locked experiment never changes. A SQLAlchemy `before_update` listener refuses any change to a row whose stored status is `locked` and any change to a stored position; three SQLite triggers refuse the same through raw SQL (`experiments_locked_are_immutable`, `experiment_positions_are_immutable`, `experiment_positions_only_while_draft`). Locking inserts the positions first and sets the status last, in one transaction. Deletion is allowed only for drafts and for account deletion in public mode. A dataset that a locked experiment uses cannot be removed.
 
-**`runs`**: `id`, `experiment_id`, `experiment_version`, `engine_profile_id` (nullable), `model_id` (nullable), `evaluator_kind` (`engine`, `tablebase`, `mythnet`), `seed`, `status`, `started_at`, `finished_at`, `fingerprint_json` (code version, library versions, OS, engine identity), `notes`
+**`runs`** (implemented, migration 0007): `id`, `experiment_id` (FK, cascade), `purpose` (`primary` or `sensitivity_budget`), `evaluator_kind` (`engine`), `engine_profile_id` (FK), `owner_id`, `status` (`in_progress`, `complete`), `expected_trials`, `job_id`, `fingerprint_json` (code version, libraries, OS, engine identity and binary SHA-256, profile, options sent), `created_at`, `finished_at`. At most one run of each purpose per experiment.
 
-**`trials`**: one row per evaluation or game in a run.
-`id`, `run_id`, `item_key` (unique within run, used for resume), `pair_id`, `arm`, `position_id`, `fen`, `colour_perspective`, `score_cp`, `score_mate`, `wdl_w`, `wdl_d`, `wdl_l`, `expected_score`, `depth`, `nodes`, `time_ms`, `best_move_uci`, `pv_uci`, `tb_wdl` (nullable), `created_at`
+**`trials`** (implemented, migration 0007): one row per evaluation of one arm of one unit.
+`id`, `run_id` (FK, cascade), `item_key` (`<pair_id>:<arm>`), `pair_id`, `arm`, `position_id`, `fen`, `colour_perspective` (the side that owns the pieces under study; every score below is from that side), `score_cp`, `score_mate`, `wdl_w`, `wdl_d`, `wdl_l`, `wdl_source` (`engine` or `model_sf`), `expected_score`, `depth`, `nodes`, `time_ms`, `best_move_uci`, `pv_uci`, `stopped_by` (`limit` or `time_cap`), `created_at`
 
-Unique index on (`run_id`, `item_key`). The worker inserts with "insert or ignore", which makes resume idempotent.
+Unique index on (`run_id`, `item_key`). The worker inserts with "insert or ignore" and commits after every evaluation, which makes resume idempotent. Trials are never changed: an ORM listener and the `trials_are_immutable` trigger refuse it.
 
 **`games`**: `id`, `run_id`, `pair_id`, `start_position_id`, `white_agent`, `black_agent`, `result` (`1-0`, `0-1`, `1/2-1/2`, `*`), `termination`, `plies`, `pgn` (standard PGN, untouched by watermarks), `created_at`
 
-**`analyses`**: `id`, `run_id`, `method_json` (tests, bootstrap size, seed, ROPE, correction), `results_json`, `classification`, `subgroups_json`, `counterexample_ids_json`, `created_at`, `code_version`
+**`analyses`** (implemented, migration 0007): `id`, `run_id` (FK, cascade), `sensitivity_run_id` (FK, set null), `experiment_id`, `classification`, `method_json` (contrasts, interval level, ROPE, correction, subgroup bands, replicate counts, seed), `results_json` (the full result, see `backend/mythlab/evidence/analysis.py`), `code_version`, `created_at`. Re-analysing adds a record; the latest is the experiment's current result. `games` waits for engine games (E2).
 
 ### Jobs
 

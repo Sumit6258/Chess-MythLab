@@ -1,12 +1,14 @@
 // Chess MythLab
 // Copyright © 2026 Sumit Suman. All rights reserved.
-// A locked experiment: its permanent record, stored units, verification and versions.
+// A locked experiment: its permanent record, evaluation and evidence (local lab),
+// stored units, verification and versions.
 
 import { useCallback, useEffect, useState } from "react";
 
 import { api } from "../services/api";
 import type { Experiment, Job, StoredPosition } from "../types/api";
 import { groupByUnit } from "./logic";
+import { RunPanel } from "./RunPanel";
 import { SpecSummary } from "./SpecSummary";
 import { UnitArms } from "./UnitArms";
 import { useJobWatch } from "./useJobWatch";
@@ -162,11 +164,14 @@ export function LockedView({
   experiment,
   canModify,
   canRun,
+  localLab = false,
   onOpen,
 }: {
   experiment: Experiment;
   canModify: boolean;
   canRun: boolean;
+  /** Runs and analyses use the local engine, so they exist only in the local lab. */
+  localLab?: boolean;
   onOpen: (id: string) => void;
 }) {
   const [error, setError] = useState<string | null>(null);
@@ -198,11 +203,14 @@ export function LockedView({
               {report.evaluator.engine} · {report.evaluator.profile}
             </dd>
           </dl>
-          <p className="muted small">
-            Engine evaluation of these units is Phase 5 (Simulation Arena); results appear here once it runs.
-          </p>
+          {localLab ? null : (
+            <p className="muted small">
+              Engine evaluation runs in the local research lab; its results appear here once they are published.
+            </p>
+          )}
         </div>
       ) : null}
+      {localLab ? <RunPanel experiment={experiment} /> : null}
       <VerifyCard experiment={experiment} canRun={canRun} />
       {canModify ? (
         <div className="card">

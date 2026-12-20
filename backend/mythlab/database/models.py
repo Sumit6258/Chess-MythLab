@@ -415,3 +415,100 @@ def _forbid_position_changes(
     _mapper: Any, _connection: Any, target: ExperimentPositionRecord
 ) -> None:
     raise ExperimentLockedError("Stored experiment positions are never changed.")
+
+
+# ---------------------------------------------------------------- runs and evidence (0007)
+
+
+class TrialImmutableError(RuntimeError):
+    """A stored trial was about to be changed."""
+
+
+class RunRecord(Base):
+    """One evaluation of a locked experiment's positions with one engine profile.
+
+    ``purpose`` is ``primary`` (the experiment's own profile) or
+    ``sensitivity_budget`` (the same engine and options at four times the node
+    limit, for the methodology's sensitivity analysis). Progress lives in the
+    trials table: a run is complete when every unit and arm has a trial.
+    """
+
+    __tablename__ = "runs"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    experiment_id: Mapped[str] = mapped_column(
+        String(40), ForeignKey("experiments.id", ondelete="CASCADE"), index=True
+    )
+    purpose: Mapped[str] = mapped_column(String(30))  # primary | sensitivity_budget
+    evaluator_kind: Mapped[str] = mapped_column(String(20))  # engine
+    engine_profile_id: Mapped[str] = mapped_column(String(40), ForeignKey("engine_profiles.id"))
+    owner_id: Mapped[str] = mapped_column(String(40), index=True)
+    status: Mapped[str] = mapped_column(String(20), index=True)  # in_progress | complete
+    expected_trials: Mapped[int] = mapped_column(Integer)
+    job_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    fingerprint_json: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class TrialRecord(Base):
+    """One engine evaluation of one arm of one unit. Written once, never changed.
+
+    Scores are from the side that owns the pieces under study
+    (``colour_perspective``), so arms compare directly. ``item_key`` is
+    unique within a run; the worker inserts with INSERT OR IGNORE, which makes
+    a resumed run add only what is missing.
+    """
+
+    __tablename__ = "trials"
+    __table_args__ = (UniqueConstraint("run_id", "item_key", name="uq_trials_run_item"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    run_id: Mapped[str] = mapped_column(
+        String(40), ForeignKey("runs.id", ondelete="CASCADE"), index=True
+    )
+    item_key: Mapped[str] = mapped_column(String(40))
+    pair_id: Mapped[str] = mapped_column(String(20))
+    arm: Mapped[str] = mapped_column(String(16))
+    position_id: Mapped[str] = mapped_column(String(40))
+    fen: Mapped[str] = mapped_column(String(120))
+    colour_perspective: Mapped[str] = mapped_column(String(1))  # w | b
+    score_cp: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    score_mate: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    wdl_w: Mapped[int] = mapped_column(Integer)
+    wdl_d: Mapped[int] = mapped_column(Integer)
+    wdl_l: Mapped[int] = mapped_column(Integer)
+    wdl_source: Mapped[str] = mapped_column(String(20))  # engine | model_sf
+    expected_score: Mapped[float] = mapped_column(Float)
+    depth: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    nodes: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    time_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    best_move_uci: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    pv_uci: Mapped[str] = mapped_column(Text, default="")
+    stopped_by: Mapped[str] = mapped_column(String(20))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+@event.listens_for(TrialRecord, "before_update")
+def _forbid_trial_changes(_mapper: Any, _connection: Any, target: TrialRecord) -> None:
+    raise TrialImmutableError("Stored trials are never changed.")
+
+
+class AnalysisRecord(Base):
+    """The Evidence Engine's result for a run: method, numbers and classification."""
+
+    __tablename__ = "analyses"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    run_id: Mapped[str] = mapped_column(
+        String(40), ForeignKey("runs.id", ondelete="CASCADE"), index=True
+    )
+    sensitivity_run_id: Mapped[str | None] = mapped_column(
+        String(40), ForeignKey("runs.id", ondelete="SET NULL"), nullable=True
+    )
+    experiment_id: Mapped[str] = mapped_column(String(40), index=True)
+    classification: Mapped[str] = mapped_column(String(40))
+    method_json: Mapped[str] = mapped_column(Text)
+    results_json: Mapped[str] = mapped_column(Text)
+    code_version: Mapped[str] = mapped_column(String(40))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

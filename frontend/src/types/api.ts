@@ -2,6 +2,8 @@
 // Copyright © 2026 Sumit Suman. All rights reserved.
 // Types mirroring the backend schemas in backend/app/schemas.
 
+import type { EvidenceMethod, EvidenceResults } from "../evidence/types";
+
 export type Colour = "white" | "black";
 
 export interface LegalMove {
@@ -693,4 +695,65 @@ export interface StoredPosition {
 export interface StoredPositionPage {
   rows: StoredPosition[];
   next_after: number | null;
+}
+
+// ------------------------------------------------------------------ runs and analyses (local lab)
+
+export interface RunReadiness {
+  ready: boolean;
+  reason: string | null;
+  profile_id?: string;
+  profile?: EngineProfile;
+  engine?: { id: string; uci_id_name: string };
+  estimate_seconds?: number | null;
+}
+
+export interface ExperimentRun {
+  id: string;
+  experiment_id: string;
+  purpose: "primary" | "sensitivity_budget";
+  evaluator_kind: string;
+  engine_profile_id: string;
+  status: "in_progress" | "complete";
+  trials: number;
+  expected_trials: number;
+  job_id: string | null;
+  job_status: JobStatus | null;
+  engine: { uci_id_name?: string; binary_sha256?: string } | null;
+  created_at: string | null;
+  finished_at: string | null;
+}
+
+export interface BudgetCandidate {
+  profile_id: string;
+  name: string;
+  limit_value: number;
+  usable: boolean;
+  reason: string | null;
+}
+
+export interface RunsOverview {
+  experiment_id: string;
+  runs: ExperimentRun[];
+  analysis: {
+    id: string;
+    classification: string;
+    created_at: string;
+    run_id: string;
+    sensitivity_run_id: string | null;
+  } | null;
+  primary_readiness: RunReadiness | null;
+  budget_candidates: BudgetCandidate[];
+}
+
+export interface ExperimentAnalysis {
+  id: string;
+  experiment_id: string;
+  run_id: string;
+  sensitivity_run_id: string | null;
+  classification: string;
+  code_version: string;
+  created_at: string | null;
+  method: EvidenceMethod;
+  results: EvidenceResults;
 }

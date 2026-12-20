@@ -2265,3 +2265,251 @@ a.button {
   font-size: 0.875rem;
   overflow-wrap: anywhere;
 }
+
+/* ---------------------------------------------------------------- evidence (runs, analyses, reports) */
+
+.evidence {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.evidence-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+/* The classification always reads as text; the colour repeats it. */
+.evidence-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border: 1px solid var(--graphite-600);
+  border-radius: var(--radius-control);
+  font-weight: 600;
+  font-size: 0.9375rem;
+}
+
+.evidence-tag::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.evidence-tag--supported::before {
+  background: var(--evidence-supported);
+}
+
+.evidence-tag--contradicted::before {
+  background: var(--evidence-contradicted);
+}
+
+.evidence-tag--equivalent::before {
+  background: var(--evidence-equivalent);
+}
+
+.evidence-tag--inconclusive::before {
+  background: var(--evidence-inconclusive);
+}
+
+.evidence-tag--insufficient::before {
+  background: var(--evidence-insufficient);
+}
+
+.evidence-tag--flag {
+  font-weight: 500;
+  color: var(--ivory-300);
+}
+
+.evidence-tag--flag::before {
+  border-radius: 1px;
+  background: var(--evidence-inconclusive);
+}
+
+.evidence__claim {
+  margin: 0 0 var(--space-2);
+  max-width: 72ch;
+}
+
+.evidence__reasons,
+.evidence__notes {
+  margin: var(--space-2) 0;
+  padding-left: 1.2em;
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: var(--space-3) 0 var(--space-1);
+  font-size: 0.8125rem;
+  color: var(--ivory-300);
+}
+
+.chart-legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chart-legend__swatch {
+  display: inline-block;
+  width: 18px;
+  height: 0;
+  border-top: 2px solid;
+}
+
+.chart-legend__swatch--confidence {
+  border-color: var(--viz-confidence);
+}
+
+.chart-legend__swatch--credible {
+  border-color: var(--viz-credible);
+}
+
+.chart-legend__swatch--rope {
+  height: 10px;
+  border: 0;
+  background: var(--graphite-600);
+}
+
+.interval-chart,
+.histogram-chart {
+  margin: 0;
+}
+
+.interval-chart svg,
+.histogram-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.interval-chart__rope {
+  fill: var(--graphite-600);
+  opacity: 0.55;
+}
+
+.interval-chart__grid {
+  stroke: var(--graphite-700);
+  stroke-width: 1;
+}
+
+.interval-chart__zero {
+  stroke: var(--slate-400);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.interval-chart__hit {
+  fill: transparent;
+}
+
+.interval-chart__row {
+  cursor: default;
+  outline: none;
+}
+
+.interval-chart__row.is-active .interval-chart__hit,
+.interval-chart__row:focus-visible .interval-chart__hit {
+  fill: var(--graphite-700);
+  opacity: 0.6;
+}
+
+.interval-chart__ci,
+.interval-chart__cri {
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.interval-chart__ci {
+  stroke: var(--viz-confidence);
+}
+
+.interval-chart__cri {
+  stroke: var(--viz-credible);
+}
+
+.interval-chart__mean {
+  fill: var(--ivory-100);
+  stroke: var(--graphite-800);
+  stroke-width: 2;
+}
+
+.chart-label {
+  fill: var(--ivory-100);
+  font: 12px var(--font-sans);
+}
+
+.chart-axis {
+  fill: var(--slate-400);
+  font: 11px var(--font-mono);
+}
+
+.chart-tooltip {
+  min-height: 1.5em;
+  margin-top: var(--space-1);
+}
+
+.histogram-chart__bar {
+  fill: var(--viz-confidence);
+}
+
+.histogram-chart__bar.is-active {
+  fill: var(--ivory-300);
+}
+
+.run-state {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+
+.run-state .progress {
+  width: 100%;
+}
+
+.counterexamples {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: var(--space-4);
+}
+
+.evidence__numbers td.mono {
+  white-space: nowrap;
+}
+
+.evidence__numbers th[scope="row"] {
+  min-width: 11rem;
+}
+
+.counterexample__boards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: var(--space-2);
+}
+
+.status-tag--supported::before {
+  background: var(--evidence-supported);
+}
+
+.status-tag--contradicted::before {
+  background: var(--evidence-contradicted);
+}
+
+.status-tag--equivalent::before {
+  background: var(--evidence-equivalent);
+}
+
+.status-tag--inconclusive::before {
+  background: var(--evidence-inconclusive);
+}
+
+.status-tag--insufficient::before {
+  background: var(--evidence-insufficient);
+}

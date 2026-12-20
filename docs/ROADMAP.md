@@ -29,9 +29,10 @@ Outside the MVP: MythNet, engine-versus-engine matches, natural-language compila
 | 3.2 | Public static site (Milestone 1.5) | Separate local and static builds; board rules in the browser on chess.js; a published research catalogue (`mythlab publish`) with read-only reports; Cloudflare Pages free tier | owner review and deployment | Complete |
 | 3.3 | Browser game review (Milestone 2) | Stockfish WebAssembly in a Web Worker; every position evaluated; best moves, inaccuracies, mistakes, blunders, missed wins and mates; evaluation graph; alternative lines; presets, progress, cancellation | owner review; engine source mirror before deployment | Implemented and tested; awaiting the owner's review |
 | 3.4 | Games from Chess.com (Milestone 3) | Local import job from the Published-Data API (serial requests, retries, ETag cache, resumable per month) into uploads and datasets with not-cleared provenance that is never published; a browser game loader on the analysis board for review | owner review; live check of the API and of browser access (CORS) on the owner's machine | Implemented and tested against a simulated API; awaiting the owner's review |
+| 3.5 | Simulation Arena and Evidence Engine, E1 (Milestone 4) | Resumable runs of locked experiments with idempotent trials; statistics, classification, subgroups, budget sensitivity, counterexamples, reproduce; local run panel and report; evidence in published reports | owner review | Implemented and tested with a scripted engine; awaiting the owner's review |
 | 4 | Experiment builder and Myth Compiler | Templates, specification validation, locking and versioning, history | none | Implemented; awaiting review |
-| 5 | Simulation Arena | Paired evaluation runs with resume and cancel; colour-swapped game pairs | none | Planned |
-| 6 | Evidence Engine | Statistics, classification, sensitivity analysis, counterexamples, report view | none | Planned |
+| 5 | Simulation Arena | Paired evaluation runs with resume and cancel; colour-swapped game pairs | none | Evaluation runs implemented (3.5); game pairs planned |
+| 6 | Evidence Engine | Statistics, classification, sensitivity analysis, counterexamples, report view | none | Implemented for E1 (3.5); E2 statistics and HTML export planned |
 | 7 | MythNet | Baselines, MLP, training pipeline, model cards | storage guard passes for the PyTorch install | Planned |
 | 8 | Research visualisation | Heatmaps, structure overlays, comparisons, exports, end-to-end browser tests | storage guard passes for one Playwright browser | Planned |
 | 9 | Research memory and local NLP | BM25 and TF-IDF retrieval with citations, compiler improvements | none | Planned |
@@ -123,6 +124,8 @@ State: implemented. A locked experiment is refused by the ORM and by SQLite trig
 
 Exit criteria: a worker killed mid-run resumes to completion with no duplicate or missing trials.
 
+State: items 1, 2 and 4 implemented (Milestone 4). `backend/tests/test_simulation.py` kills a real worker process with SIGKILL mid-run, resumes the job and checks that every unit and arm has exactly one trial. Item 3 (engine games, E2) is not implemented.
+
 ## Phase 6: Evidence Engine
 
 1. Statistics module tested against reference values
@@ -132,6 +135,8 @@ Exit criteria: a worker killed mid-run resumes to completion with no duplicate o
 5. Report view and JSON and HTML export with provenance
 
 Exit criteria: simulated data with known effects (zero, inside the ROPE, clearly positive, clearly negative) produces the expected classifications at the expected rates.
+
+State: items 1 to 4 implemented for E1 (Milestone 4); the report view is the local lab's Evidence panel and the published report, and JSON export is `mythlab experiment report --json` plus `mythlab publish`. HTML export is not implemented. `backend/tests/test_evidence.py` checks the exit criterion with 40 simulated experiments for each of five effects (zero, inside the ROPE, on its boundary, clearly positive, clearly negative).
 
 ## Phase 7: MythNet
 

@@ -17,6 +17,9 @@
   --evidence-equivalent: #8fa6bd;
   --evidence-inconclusive: #e3a64a;
   --evidence-insufficient: #6e747c;
+  /* Interval chart series, validated as a categorical pair on --graphite-800. */
+  --viz-confidence: #338ced;
+  --viz-credible: #e76624;
   --error: #e0645c;
 
   --board-light: #d9ceb2;

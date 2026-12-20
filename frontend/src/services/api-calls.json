@@ -155,6 +155,16 @@
     "kind": "fetch"
   },
   {
+    "method": "POST",
+    "path": "/api/experiments/{id}/analyses",
+    "kind": "fetch"
+  },
+  {
+    "method": "GET",
+    "path": "/api/experiments/{id}/analysis",
+    "kind": "fetch"
+  },
+  {
     "method": "GET",
     "path": "/api/experiments/{id}/count",
     "kind": "fetch"
@@ -182,6 +192,16 @@
   {
     "method": "POST",
     "path": "/api/experiments/{id}/remove",
+    "kind": "fetch"
+  },
+  {
+    "method": "GET",
+    "path": "/api/experiments/{id}/runs",
+    "kind": "fetch"
+  },
+  {
+    "method": "POST",
+    "path": "/api/experiments/{id}/runs",
     "kind": "fetch"
   },
   {

@@ -5,9 +5,13 @@
 // site from /research/. These are the only files the public site fetches. A
 // missing catalogue means nothing is published yet, which is shown as such.
 
+import type { Classification, EvidenceMethod, EvidenceResults } from "../evidence/types";
+
 export const CATALOGUE_FORMAT = "chess-mythlab-research-catalogue";
 export const REPORT_FORMAT = "chess-mythlab-experiment-report";
 export const FORMAT_VERSION = 1;
+/** Report formats this site reads: 1 (plan only) and 2 (adds the analysis). */
+export const REPORT_FORMAT_VERSIONS: readonly number[] = [1, 2];
 
 export type OriginType = "real_games" | "imported_positions" | "synthetic" | "derived";
 
@@ -37,7 +41,10 @@ export interface CatalogueExperiment {
   version: number;
   title: string;
   question: string;
-  status: "awaiting_evaluation";
+  status: "awaiting_evaluation" | "evaluated";
+  classification?: Classification;
+  label?: string;
+  further_investigation?: boolean;
   unit_count: number;
   datasets: string[];
   locked_at: string | null;
@@ -62,7 +69,7 @@ export interface ExperimentReport {
   version: number;
   title: string;
   question: string;
-  status: "awaiting_evaluation";
+  status: "awaiting_evaluation" | "evaluated";
   published_at: string;
   locked_at: string | null;
   spec_sha256: string | null;
@@ -85,7 +92,15 @@ export interface ExperimentReport {
   };
   unit_count: number;
   positions: { pair_id: string; arm: string; fen: string; position_id: string; origin: string }[];
-  results: null;
+  results: EvidenceResults | null;
+  method?: EvidenceMethod | null;
+  analysis?: {
+    id: string;
+    created_at: string;
+    code_version: string;
+    run_id: string;
+    sensitivity_run_id: string | null;
+  } | null;
 }
 
 export const EMPTY_CATALOGUE: Catalogue = {
@@ -154,7 +169,7 @@ export async function loadReport(path: string, signal?: AbortSignal): Promise<Ex
   if (!isRecord(value) || value.format !== REPORT_FORMAT) {
     throw new CatalogueError("This report is not available.");
   }
-  if (value.format_version !== FORMAT_VERSION) {
+  if (typeof value.format_version !== "number" || !REPORT_FORMAT_VERSIONS.includes(value.format_version)) {
     throw new CatalogueError("This report uses a format this site does not read.");
   }
   return value as unknown as ExperimentReport;

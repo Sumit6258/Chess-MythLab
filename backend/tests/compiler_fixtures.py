@@ -103,6 +103,7 @@ def reproducible_profile(
     *,
     name: str = "lab",
     limit_type: str = "nodes",
+    limit_value: int | None = None,
     determinism: bool | None = True,
 ) -> str:
     """Register the fake engine and a profile; record a determinism check if asked."""
@@ -129,7 +130,7 @@ def reproducible_profile(
                 threads=1,
                 hash_mb=16,
                 limit_type=limit_type,
-                limit_value=50_000 if limit_type == "nodes" else 100,
+                limit_value=limit_value or (50_000 if limit_type == "nodes" else 100),
                 multipv=1,
             ),
         )

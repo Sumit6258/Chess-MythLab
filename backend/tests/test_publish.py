@@ -131,6 +131,88 @@ def test_publishes_a_documented_dataset_and_a_locked_experiment(lab: dict[str, A
     assert (lab["out"] / "catalogue.json").stat().st_mode & 0o777 == 0o644
 
 
+def evaluate(lab: dict[str, Any], exp_id: str) -> None:
+    """Run and analyse an experiment with the fake engine (fewer replicates for speed)."""
+    from mythlab.database.models import ExperimentRecord
+    from mythlab.evidence.service import store_analysis
+    from mythlab.jobs import run_job_now
+    from mythlab.simulation.runs import start_run
+
+    with session_scope(lab["factory"]) as session:
+        record = session.get(ExperimentRecord, exp_id)
+        assert record is not None
+        _, job = start_run(session, record)
+        job_id = job.id
+    assert run_job_now(lab["settings"], job_id, log=lambda _m: None) == "completed"
+    with session_scope(lab["factory"]) as session:
+        record = session.get(ExperimentRecord, exp_id)
+        assert record is not None
+        store_analysis(session, record, replicates=300)
+
+
+def test_an_analysed_experiment_is_published_with_its_evidence(lab: dict[str, Any]) -> None:
+    exp_id = experiment(lab)
+    evaluate(lab, exp_id)
+    publish(lab, [lab["dataset"]], [exp_id])
+    (summary,) = read(lab)["experiments"]
+    report = read(lab, summary["report"])
+    assert report["format_version"] == 2
+    assert report["status"] == summary["status"] == "evaluated"
+    results = report["results"]
+    assert summary["classification"] == results["classification"]
+    assert summary["label"] == results["label"]
+    assert summary["further_investigation"] == results["further_investigation"]["flag"]
+    assert results["n_units"] == 30 and results["evidence_level"] == "E1"
+    assert [c["id"] for c in results["contrasts"]] == ["C1", "C2"]
+    assert results["conditions"]["evaluator"]["engine"] == "FakeFish 1.0"
+    assert results["conditions"]["evaluator"]["options_sent"] == {
+        "Threads": 1,
+        "Hash": 16,
+        "UCI_ShowWDL": True,
+    }
+    assert report["method"]["bootstrap"]["replicates"] == 300
+    assert report["analysis"]["id"].startswith("ana_")
+    assert "experiment" not in report["method"]  # internal cross-reference, not published
+
+
+def test_published_evidence_is_allow_listed(lab: dict[str, Any]) -> None:
+    from mythlab.database.models import AnalysisRecord
+
+    exp_id = experiment(lab)
+    evaluate(lab, exp_id)
+    with session_scope(lab["factory"]) as session:
+        record = session.query(AnalysisRecord).one()
+        results = json.loads(record.results_json)
+        results["internal_note"] = "never published"
+        results["contrasts"][0]["raw_values"] = [0.1, 0.2]
+        results["conditions"]["evaluator"]["options_sent"] = {
+            "Threads": 1,
+            "SyzygyPath": "/Volumes/CHESSLAB/tb",
+            "EvalFile": "nn.nnue",
+            "Style": "Solid",
+            "Weird": "a/b",
+        }
+        results["conditions"]["evaluator"]["binary_path"] = "/usr/local/bin/stockfish"
+        record.results_json = json.dumps(results)
+    publish(lab, [lab["dataset"]], [exp_id])
+    text = (lab["out"] / f"experiments/{exp_id}.json").read_text()
+    report = json.loads(text)
+    for secret in (
+        "internal_note",
+        "raw_values",
+        "SyzygyPath",
+        "CHESSLAB",
+        "EvalFile",
+        "binary_path",
+        "a/b",
+    ):
+        assert secret not in text
+    assert report["results"]["conditions"]["evaluator"]["options_sent"] == {
+        "Threads": 1,
+        "Style": "Solid",
+    }
+
+
 def test_published_files_hold_no_paths_or_internal_ids(lab: dict[str, Any]) -> None:
     exp_id = experiment(lab)
     publish(lab, [lab["dataset"]], [exp_id])

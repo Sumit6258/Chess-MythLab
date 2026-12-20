@@ -29,7 +29,10 @@ Publishing is explicit and conservative:
 * Files are written atomically: a failed run leaves the old catalogue intact.
 
 No results are invented: experiments that have not been measured are
-published as awaiting evaluation, with no evidence fields at all.
+published as awaiting evaluation, with no evidence fields at all. An analysed
+experiment carries its latest stored analysis (Evidence Engine), copied
+through the allow-list in ``mythlab.evidence.publishing``; the analysis is
+never recomputed here.
 """
 
 from __future__ import annotations
@@ -49,11 +52,15 @@ import mythlab
 from mythlab.access.principal import LOCAL_OWNER, PUBLIC_OWNER
 from mythlab.config import Settings
 from mythlab.database.models import DatasetRecord, ExperimentRecord
+from mythlab.evidence.publishing import published_analysis
+from mythlab.evidence.service import latest_analysis
 from mythlab.sources.provenance import is_not_cleared
 
 CATALOGUE_FORMAT = "chess-mythlab-research-catalogue"
 REPORT_FORMAT = "chess-mythlab-experiment-report"
-FORMAT_VERSION = 1
+FORMAT_VERSION = 1  # catalogue.json
+# Report format 2 adds the analysis (results, method and where they came from).
+REPORT_FORMAT_VERSION = 2
 CATALOGUE_FILE = "catalogue.json"
 REPORTS_DIR = "experiments"
 PUBLISHABLE_OWNERS = frozenset({LOCAL_OWNER, PUBLIC_OWNER})
@@ -244,15 +251,17 @@ def _experiment_report(
     ).all()
     population = spec.get("population") if isinstance(spec.get("population"), dict) else {}
     evaluator = lock.get("evaluator") if isinstance(lock.get("evaluator"), dict) else {}
+    latest = latest_analysis(session, experiment.id)
+    evidence = published_analysis(latest) if latest else None
     return {
         "format": REPORT_FORMAT,
-        "format_version": FORMAT_VERSION,
+        "format_version": REPORT_FORMAT_VERSION,
         "id": experiment.id,
         "hypothesis_id": experiment.hypothesis_id,
         "version": experiment.version,
         "title": experiment.title,
         "question": experiment.question_text,
-        "status": "awaiting_evaluation",
+        "status": "evaluated" if evidence else "awaiting_evaluation",
         "published_at": published_at,
         "locked_at": _iso(experiment.locked_at),
         "spec_sha256": experiment.spec_sha256,
@@ -299,7 +308,9 @@ def _experiment_report(
             }
             for r in rows
         ],
-        "results": None,
+        "results": evidence["results"] if evidence else None,
+        "method": evidence["method"] if evidence else None,
+        "analysis": evidence["analysis"] if evidence else None,
     }
 
 
@@ -403,6 +414,15 @@ def plan_publication(
                 "title": exp.title,
                 "question": exp.question_text,
                 "status": report["status"],
+                **(
+                    {
+                        "classification": report["results"]["classification"],
+                        "label": report["results"]["label"],
+                        "further_investigation": report["results"]["further_investigation"]["flag"],
+                    }
+                    if report["results"]
+                    else {}
+                ),
                 "unit_count": exp.unit_count,
                 "datasets": report["population"]["datasets"],
                 "locked_at": report["locked_at"],

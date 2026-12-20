@@ -12,16 +12,17 @@ It is not a playing site, a trainer or an engine wrapper. Chess engines are opti
 
 ## Project status
 
-**Version 0.3.0 plus unreleased work: experiment builder.** The chess core, storage layer, diagnostics, an interactive position explorer, the Position Foundry for reproducible position datasets, local UCI engine integration (registry, immutable profiles, benchmark, determinism check and capped analysis), and the experiment builder with the Myth Compiler (templates, question parsing, validated specifications, locking, versioning and verification) are implemented and tested. Locked experiments are not evaluated yet: the Simulation Arena, Evidence Engine and MythNet are designed and documented but not implemented, and no experimental findings exist yet.
+**Version 0.3.0 plus unreleased work: experiment builder, Simulation Arena and Evidence Engine.** The chess core, storage layer, diagnostics, an interactive position explorer, the Position Foundry for reproducible position datasets, local UCI engine integration (registry, immutable profiles, benchmark, determinism check and capped analysis), the experiment builder with the Myth Compiler (templates, question parsing, validated specifications, locking, versioning and verification), and the evaluation of locked experiments are implemented and tested. Evaluation is engine belief (evidence level E1): every unit and arm is searched with the locked profile, and the Evidence Engine classifies the result exactly as the methodology describes. Engine games (E2) and MythNet are not implemented yet. No experimental findings have been published yet.
 
 | Available | In development |
 |---|---|
-| Interactive board with complete chess rules | Simulation Arena (evaluating locked experiments) |
-| FEN and PGN import and export | Evidence Engine (statistics and classification) |
-| Position identity and feature extraction | MythNet, a locally trained evaluation model |
+| Interactive board with complete chess rules | Engine games from experiment positions (evidence level E2) |
+| FEN and PGN import and export | MythNet, a locally trained evaluation model |
+| Position identity and feature extraction | |
 | Position Foundry: reproducible, resumable position datasets | |
 | Local engines: registry, profiles, benchmark, determinism check, analysis | |
 | Experiment builder and Myth Compiler: templates, locking, versions, verification | |
+| Simulation Arena and Evidence Engine: resumable runs, intervals, tests, classification, published reports | |
 | Hardware and storage diagnostics, external-drive storage with crash-safe writes | |
 
 ## Features
@@ -118,6 +119,14 @@ Real games of one player can also come from the Chess.com Published-Data API, fr
 ```bash
 mythlab chesscom archives PLAYER
 mythlab chesscom import PLAYER --from 2026-09 --to 2026-11 --time-class blitz --dataset "PLAYER blitz" --now
+```
+
+A locked experiment is evaluated, analysed and checked from its page in the local lab or from the command line:
+
+```bash
+mythlab experiment run MYTH-0001.v1 --now
+mythlab experiment analyse MYTH-0001.v1 --now
+mythlab experiment reproduce MYTH-0001.v1 --sample 20
 ```
 
 Full instructions, including macOS notes and troubleshooting: [docs/setup/INSTALLATION.md](docs/setup/INSTALLATION.md).

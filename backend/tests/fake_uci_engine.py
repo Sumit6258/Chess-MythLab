@@ -14,6 +14,7 @@ deterministic unless told otherwise. ``--mode`` selects a behaviour:
 * ``bad_handshake``: prints nonsense and exits instead of ``uciok``
 * ``silent``: reads input but never answers, like a program that is not an engine
 * ``no_options``: a minimal engine without Threads, Hash or MultiPV
+* ``slow``: deterministic answers after 50 ms per search (to interrupt runs mid-way)
 """
 
 from __future__ import annotations
@@ -138,6 +139,8 @@ def main() -> None:
                 sys.exit(3)
             if args.mode == "hang_on_go":
                 time.sleep(3600)
+            if args.mode == "slow":
+                time.sleep(0.05)
             search(board, tokens, multipv, wdl, args.mode == "noisy")
         elif cmd == "quit":
             return

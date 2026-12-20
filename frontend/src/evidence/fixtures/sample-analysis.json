@@ -1,0 +1,947 @@
+{
+ "method": {
+  "bands": {
+   "openness_band": {
+    "closed": [
+     0.0,
+     0.35
+    ],
+    "open": [
+     0.6,
+     1.0
+    ],
+    "semi_open": [
+     0.35,
+     0.6
+    ]
+   },
+   "phase_band": {
+    "endgame": [
+     0.0,
+     0.35
+    ],
+    "full": [
+     0.7,
+     1.0
+    ],
+    "reduced": [
+     0.35,
+     0.7
+    ]
+   }
+  },
+  "bayesian_bootstrap": {
+   "replicates": 400,
+   "weights": "Dirichlet(1, ..., 1) on games"
+  },
+  "bootstrap": {
+   "replicates": 400,
+   "resampling": "games (cluster bootstrap)"
+  },
+  "contrasts": [
+   {
+    "direction": "greater",
+    "id": "C1",
+    "primary": true,
+    "weights": {
+     "BB": 1,
+     "NN": -1
+    }
+   },
+   {
+    "direction": "greater",
+    "id": "C2",
+    "primary": false,
+    "weights": {
+     "BB": 1,
+     "BN": -2,
+     "NN": 1
+    }
+   }
+  ],
+  "interval_level": 0.95,
+  "max_counterexamples": 12,
+  "max_rejected_share": 0.3,
+  "method_version": 1,
+  "metric": "expected_score",
+  "min_units": 200,
+  "multiple_comparisons": "holm",
+  "perspective": "side that owns the pieces under study",
+  "rope": [
+   -0.02,
+   0.02
+  ],
+  "seed": 11,
+  "seed_derivation": "random.Random('<seed>:<test key>:<method>') per test",
+  "sign_flip": {
+   "exact_up_to_games": 16,
+   "flipping": "games",
+   "replicates": 400
+  },
+  "subgroup_min_units": 30,
+  "subgroups": [
+   "phase_band",
+   "openness_band"
+  ],
+  "wilcoxon": {
+   "exact_up_to": 50,
+   "zeros": "dropped"
+  }
+ },
+ "results": {
+  "arms": [
+   {
+    "id": "BB",
+    "label": "Bishop pair (original position)",
+    "mean_expected_score": 0.5345433805002734,
+    "mean_score_cp": 20.0
+   },
+   {
+    "id": "BN",
+    "label": "Bishop and knight",
+    "mean_expected_score": 0.5113379778180114,
+    "mean_score_cp": 10.0
+   },
+   {
+    "id": "NN",
+    "label": "Two knights",
+    "mean_expected_score": 0.4977217151670043,
+    "mean_score_cp": 0.0
+   }
+  ],
+  "classification": "supported",
+  "conditions": {
+   "datasets": [
+    "ds_demo"
+   ],
+   "evaluator": {
+    "binary_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "engine": "Stockfish 17",
+    "hash_mb": 64,
+    "kind": "engine",
+    "limit_type": "nodes",
+    "limit_value": 200000,
+    "multipv": 1,
+    "options_sent": {
+     "Hash": 64,
+     "Threads": 1
+    },
+    "threads": 1
+   },
+   "filters": {
+    "quiet": true
+   },
+   "origin": [
+    "game_derived"
+   ],
+   "run_finished_at": "2026-12-20T09:00:00+00:00",
+   "run_id": "run_demo",
+   "trials_stopped_by_time_cap": 0,
+   "wdl_sources": [
+    "engine"
+   ]
+  },
+  "contrasts": [
+   {
+    "confidence_interval": [
+     0.03009785516695868,
+     0.04313164665671841
+    ],
+    "credible": {
+     "high": 0.04342880531424624,
+     "low": 0.03079525222864168,
+     "mean": 0.03689765808489527,
+     "p_above_rope": 1.0,
+     "p_below_rope": 0.0,
+     "p_inside_rope": 0.0
+    },
+    "decision": {
+     "by_confidence_interval": "supported",
+     "by_credible_interval": "supported",
+     "classification": "supported",
+     "label": "Supported in tested conditions",
+     "reasons": []
+    },
+    "descriptive": {
+     "dz": 0.7641147513617261,
+     "histogram": {
+      "counts": [
+       1,
+       4,
+       9,
+       15,
+       24,
+       35,
+       37,
+       42,
+       35,
+       17,
+       6,
+       8,
+       6,
+       0,
+       1
+      ],
+      "start": -0.1,
+      "width": 0.02
+     },
+     "max": 0.19324710507384435,
+     "mean": 0.03682166533326896,
+     "median": 0.03717985868198492,
+     "min": -0.08224811445077451,
+     "n": 240,
+     "sd": 0.048188659187182556
+    },
+    "direction": "greater",
+    "games": 120,
+    "id": "C1",
+    "interval_level": 0.95,
+    "label": "C1, the stated principle: BB minus NN",
+    "mean_score_cp_difference": 20.0,
+    "p_adjusted": 0.0199501246882793,
+    "primary": true,
+    "sign_flip": {
+     "method": "monte_carlo",
+     "p": 0.0024937655860349127,
+     "replicates": 400
+    },
+    "units_with_cp": 240,
+    "weights": {
+     "BB": 1,
+     "NN": -1
+    },
+    "wilcoxon": {
+     "method": "normal",
+     "n": 240,
+     "p": 2.504969470995312e-22,
+     "statistic": 3996.0
+    }
+   },
+   {
+    "confidence_interval": [
+     0.0052919432972329955,
+     0.013343532138353438
+    ],
+    "credible": {
+     "high": 0.013658619320339125,
+     "low": 0.005505949140935539,
+     "mean": 0.009534351563596891,
+     "p_above_rope": 0.0,
+     "p_below_rope": 0.0,
+     "p_inside_rope": 1.0
+    },
+    "decision": {
+     "by_confidence_interval": "no_meaningful_difference",
+     "by_credible_interval": "no_meaningful_difference",
+     "classification": "no_meaningful_difference",
+     "label": "No meaningful difference observed",
+     "reasons": []
+    },
+    "descriptive": {
+     "dz": 0.3717467340706485,
+     "histogram": {
+      "counts": [
+       1,
+       7,
+       22,
+       57,
+       73,
+       49,
+       26,
+       5
+      ],
+      "start": -0.08,
+      "width": 0.02
+     },
+     "max": 0.07549863555547143,
+     "mean": 0.009589140031254745,
+     "median": 0.009539896857339969,
+     "min": -0.07325672158904428,
+     "n": 240,
+     "sd": 0.025794819839445798
+    },
+    "direction": "greater",
+    "games": 120,
+    "id": "C2",
+    "interval_level": 0.9928571428571429,
+    "label": "C2, pair synergy: BB minus 2 BN plus NN",
+    "mean_score_cp_difference": 0.0,
+    "p_adjusted": 0.0199501246882793,
+    "primary": false,
+    "sign_flip": {
+     "method": "monte_carlo",
+     "p": 0.0024937655860349127,
+     "replicates": 400
+    },
+    "units_with_cp": 240,
+    "weights": {
+     "BB": 1,
+     "BN": -2,
+     "NN": 1
+    },
+    "wilcoxon": {
+     "method": "normal",
+     "n": 240,
+     "p": 6.460068688655104e-08,
+     "statistic": 8640.0
+    }
+   }
+  ],
+  "counterexamples": [
+   {
+    "arms": {
+     "BB": {
+      "expected_score": 0.47229713699370324,
+      "fen": "r1b2rk1/pp3ppp/2n1p3/3p4/3P4/2PBPN2/P4PPP/R2Q1RK1 w - - 0 12"
+     },
+     "NN": {
+      "expected_score": 0.5545452514444777,
+      "fen": "r1n2rk1/pp3ppp/2n1p3/3p4/3P4/2PNPN2/P4PPP/R2Q1RK1 w - - 0 12"
+     }
+    },
+    "difference": -0.08224811445077451,
+    "material_signature": "KQBB-KQBN",
+    "openness_index": 0.0,
+    "pair_id": "U00180",
+    "phase": 0.0
+   },
+   {
+    "arms": {
+     "BB": {
+      "expected_score": 0.43987318581311324,
+      "fen": "r1b2rk1/pp3ppp/2n1p3/3p4/3P4/2PBPN2/P4PPP/R2Q1RK1 w - - 0 12"
+     },
+     "NN": {
+      "expected_score": 0.5101245791993214,
+      "fen": "r1n2rk1/pp3ppp/2n1p3/3p4/3P4/2PNPN2/P4PPP/R2Q1RK1 w - - 0 12"
+     }
+    },
+    "difference": -0.07025139338620817,
+    "material_signature": "KQBB-KQBN",
+    "openness_index": 0.3,
+    "pair_id": "U00069",
+    "phase": 0.9
+   },
+   {
+    "arms": {
+     "BB": {
+      "expected_score": 0.30487982131944374,
+      "fen": "r1b2rk1/pp3ppp/2n1p3/3p4/3P4/2PBPN2/P4PPP/R2Q1RK1 w - - 0 12"
+     },
+     "NN": {
+      "expected_score": 0.37092146089384065,
+      "fen": "r1n2rk1/pp3ppp/2n1p3/3p4/3P4/2PNPN2/P4PPP/R2Q1RK1 w - - 0 12"
+     }
+    },
+    "difference": -0.0660416395743969,
+    "material_signature": "KQBB-KQBN",
+    "openness_index": 0.9,
+    "pair_id": "U00147",
+    "phase": 0.7
+   },
+   {
+    "arms": {
+     "BB": {
+      "expected_score": 0.37452379291163584,
+      "fen": "r1b2rk1/pp3ppp/2n1p3/3p4/3P4/2PBPN2/P4PPP/R2Q1RK1 w - - 0 12"
+     },
+     "NN": {
+      "expected_score": 0.4383245236193711,
+      "fen": "r1n2rk1/pp3ppp/2n1p3/3p4/3P4/2PNPN2/P4PPP/R2Q1RK1 w - - 0 12"
+     }
+    },
+    "difference": -0.06380073070773523,
+    "material_signature": "KBB-KBN",
+    "openness_index": 0.4,
+    "pair_id": "U00232",
+    "phase": 0.2
+   },
+   {
+    "arms": {
+     "BB": {
+      "expected_score": 0.46043619338981434,
+      "fen": "r1b2rk1/pp3ppp/2n1p3/3p4/3P4/2PBPN2/P4PPP/R2Q1RK1 w - - 0 12"
+     },
+     "NN": {
+      "expected_score": 0.5232831326585645,
+      "fen": "r1n2rk1/pp3ppp/2n1p3/3p4/3P4/2PNPN2/P4PPP/R2Q1RK1 w - - 0 12"
+     }
+    },
+    "difference": -0.06284693926875018,
+    "material_signature": "KQBB-KQBN",
+    "openness_index": 0.5,
+    "pair_id": "U00075",
+    "phase": 0.5
+   },
+   {
+    "arms": {
+     "BB": {
+      "expected_score": 0.43444051789339166,
+      "fen": "r1b2rk1/pp3ppp/2n1p3/3p4/3P4/2PBPN2/P4PPP/R2Q1RK1 w - - 0 12"
+     },
+     "NN": {
+      "expected_score": 0.4922657305240226,
+      "fen": "r1n2rk1/pp3ppp/2n1p3/3p4/3P4/2PNPN2/P4PPP/R2Q1RK1 w - - 0 12"
+     }
+    },
+    "difference": -0.05782521263063095,
+    "material_signature": "KBB-KBN",
+    "openness_index": 0.1,
+    "pair_id": "U00223",
+    "phase": 0.3
+   },
+   {
+    "arms": {
+     "BB": {
+      "expected_score": 0.42825278853891824,
+      "fen": "r1b2rk1/pp3ppp/2n1p3/3p4/3P4/2PBPN2/P4PPP/R2Q1RK1 w - - 0 12"
+     },
+     "NN": {
+      "expected_score": 0.4853171018191141,
+      "fen": "r1n2rk1/pp3ppp/2n1p3/3p4/3P4/2PNPN2/P4PPP/R2Q1RK1 w - - 0 12"
+     }
+    },
+    "difference": -0.057064313280195844,
+    "material_signature": "KQBB-KQBN",
+    "openness_index": 0.9,
+    "pair_id": "U00027",
+    "phase": 0.7
+   },
+   {
+    "arms": {
+     "BB": {
+      "expected_score": 0.4230285810259763,
+      "fen": "r1b2rk1/pp3ppp/2n1p3/3p4/3P4/2PBPN2/P4PPP/R2Q1RK1 w - - 0 12"
+     },
+     "NN": {
+      "expected_score": 0.4743570694886585,
+      "fen": "r1n2rk1/pp3ppp/2n1p3/3p4/3P4/2PNPN2/P4PPP/R2Q1RK1 w - - 0 12"
+     }
+    },
+    "difference": -0.05132848846268223,
+    "material_signature": "KQBB-KQBN",
+    "openness_index": 0.9,
+    "pair_id": "U00057",
+    "phase": 0.7
+   },
+   {
+    "arms": {
+     "BB": {
+      "expected_score": 0.5382402490175043,
+      "fen": "r1b2rk1/pp3ppp/2n1p3/3p4/3P4/2PBPN2/P4PPP/R2Q1RK1 w - - 0 12"
+     },
+     "NN": {
+      "expected_score": 0.5872860459185525,
+      "fen": "r1n2rk1/pp3ppp/2n1p3/3p4/3P4/2PNPN2/P4PPP/R2Q1RK1 w - - 0 12"
+     }
+    },
+    "difference": -0.049045796901048155,
+    "material_signature": "KBB-KBN",
+    "openness_index": 0.8,
+    "pair_id": "U00044",
+    "phase": 0.4
+   },
+   {
+    "arms": {
+     "BB": {
+      "expected_score": 0.427292966874222,
+      "fen": "r1b2rk1/pp3ppp/2n1p3/3p4/3P4/2PBPN2/P4PPP/R2Q1RK1 w - - 0 12"
+     },
+     "NN": {
+      "expected_score": 0.47335857066126913,
+      "fen": "r1n2rk1/pp3ppp/2n1p3/3p4/3P4/2PNPN2/P4PPP/R2Q1RK1 w - - 0 12"
+     }
+    },
+    "difference": -0.046065603787047105,
+    "material_signature": "KBB-KBN",
+    "openness_index": 0.6,
+    "pair_id": "U00178",
+    "phase": 0.8
+   },
+   {
+    "arms": {
+     "BB": {
+      "expected_score": 0.4871579548425613,
+      "fen": "r1b2rk1/pp3ppp/2n1p3/3p4/3P4/2PBPN2/P4PPP/R2Q1RK1 w - - 0 12"
+     },
+     "NN": {
+      "expected_score": 0.5320581229795667,
+      "fen": "r1n2rk1/pp3ppp/2n1p3/3p4/3P4/2PNPN2/P4PPP/R2Q1RK1 w - - 0 12"
+     }
+    },
+    "difference": -0.04490016813700537,
+    "material_signature": "KBB-KBN",
+    "openness_index": 0.3,
+    "pair_id": "U00209",
+    "phase": 0.9
+   },
+   {
+    "arms": {
+     "BB": {
+      "expected_score": 0.4876865147930123,
+      "fen": "r1b2rk1/pp3ppp/2n1p3/3p4/3P4/2PBPN2/P4PPP/R2Q1RK1 w - - 0 12"
+     },
+     "NN": {
+      "expected_score": 0.5284125343792693,
+      "fen": "r1n2rk1/pp3ppp/2n1p3/3p4/3P4/2PNPN2/P4PPP/R2Q1RK1 w - - 0 12"
+     }
+    },
+    "difference": -0.04072601958625699,
+    "material_signature": "KBB-KBN",
+    "openness_index": 0.0,
+    "pair_id": "U00010",
+    "phase": 0.0
+   }
+  ],
+  "evaluation_filter": {
+   "applied": false
+  },
+  "evidence_level": "E1",
+  "further_investigation": {
+   "flag": false,
+   "reasons": []
+  },
+  "interval_level": 0.95,
+  "label": "Supported in tested conditions",
+  "method_version": 1,
+  "n_units": 240,
+  "notes": [],
+  "rope": [
+   -0.02,
+   0.02
+  ],
+  "secondary_interval_level": 0.9928571428571429,
+  "sensitivity": {
+   "budget": {
+    "agrees": true,
+    "confidence_interval": [
+     0.03463388866586939,
+     0.04671589578360793
+    ],
+    "credible": {
+     "high": 0.04714925020577891,
+     "low": 0.03490772177287282
+    },
+    "decision": {
+     "by_confidence_interval": "supported",
+     "by_credible_interval": "supported",
+     "classification": "supported",
+     "label": "Supported in tested conditions",
+     "reasons": []
+    },
+    "mean": 0.040821665333268954,
+    "n": 240,
+    "status": "run"
+   },
+   "openness_thresholds": {
+    "applies": false,
+    "note": "Shifting the openness thresholds by 0.1 needs units outside the locked draw; this analysis is not implemented yet.",
+    "status": "not_run"
+   }
+  },
+  "subgroups": {
+   "openness_band": [
+    {
+     "band": "closed",
+     "confidence_interval": [
+      0.0235936828895988,
+      0.049637369575117544
+     ],
+     "credible": {
+      "high": 0.04981361460814619,
+      "low": 0.025580174443401663,
+      "mean": 0.0375678702826484,
+      "p_above_rope": 1.0,
+      "p_below_rope": 0.0,
+      "p_inside_rope": 0.0
+     },
+     "decision": {
+      "by_confidence_interval": "supported",
+      "by_credible_interval": "supported",
+      "classification": "supported",
+      "label": "Supported in tested conditions",
+      "reasons": []
+     },
+     "descriptive": {
+      "dz": 0.7622756646325904,
+      "histogram": {
+       "counts": [
+        1,
+        1,
+        4,
+        5,
+        14,
+        10,
+        14,
+        12,
+        20,
+        6,
+        2,
+        4,
+        3
+       ],
+       "start": -0.1,
+       "width": 0.02
+      },
+      "max": 0.15636102855758954,
+      "mean": 0.03774955234230771,
+      "median": 0.03869218777279937,
+      "min": -0.08224811445077451,
+      "n": 96,
+      "sd": 0.04952217956544976
+     },
+     "games": 96,
+     "interval_level": 0.9928571428571429,
+     "n": 96,
+     "p_adjusted": 0.0199501246882793,
+     "sign_flip": {
+      "method": "monte_carlo",
+      "p": 0.0024937655860349127,
+      "replicates": 400
+     },
+     "wilcoxon": {
+      "method": "normal",
+      "n": 96,
+      "p": 1.2806146291404799e-09,
+      "statistic": 667.0
+     }
+    },
+    {
+     "band": "semi_open",
+     "confidence_interval": [
+      0.02892477788990453,
+      0.05974353020778215
+     ],
+     "credible": {
+      "high": 0.059703109892563326,
+      "low": 0.02797247538905522,
+      "mean": 0.04356397921705381,
+      "p_above_rope": 1.0,
+      "p_below_rope": 0.0,
+      "p_inside_rope": 0.0
+     },
+     "decision": {
+      "by_confidence_interval": "supported",
+      "by_credible_interval": "supported",
+      "classification": "supported",
+      "label": "Supported in tested conditions",
+      "reasons": []
+     },
+     "descriptive": {
+      "dz": 0.9509921964017364,
+      "histogram": {
+       "counts": [
+        2,
+        0,
+        4,
+        0,
+        6,
+        9,
+        9,
+        8,
+        5,
+        2,
+        3
+       ],
+       "start": -0.08,
+       "width": 0.02
+      },
+      "max": 0.13904225823166672,
+      "mean": 0.04403130071944028,
+      "median": 0.04333141186715017,
+      "min": -0.06380073070773523,
+      "n": 48,
+      "sd": 0.04630038068245066
+     },
+     "games": 48,
+     "interval_level": 0.9928571428571429,
+     "n": 48,
+     "p_adjusted": 0.0199501246882793,
+     "sign_flip": {
+      "method": "monte_carlo",
+      "p": 0.0024937655860349127,
+      "replicates": 400
+     },
+     "wilcoxon": {
+      "method": "exact",
+      "n": 48,
+      "p": 6.907644234388499e-08,
+      "statistic": 108.0
+     }
+    },
+    {
+     "band": "open",
+     "confidence_interval": [
+      0.019937671489932172,
+      0.043758611100267616
+     ],
+     "credible": {
+      "high": 0.045078304112616104,
+      "low": 0.018566342857497715,
+      "mean": 0.032261639874954805,
+      "p_above_rope": 0.9925,
+      "p_below_rope": 0.0,
+      "p_inside_rope": 0.007499999999999951
+     },
+     "decision": {
+      "by_confidence_interval": "inconclusive",
+      "by_credible_interval": "inconclusive",
+      "classification": "inconclusive",
+      "label": "Inconclusive",
+      "reasons": []
+     },
+     "descriptive": {
+      "dz": 0.6760530521935884,
+      "histogram": {
+       "counts": [
+        1,
+        5,
+        6,
+        10,
+        19,
+        14,
+        21,
+        7,
+        6,
+        2,
+        1,
+        3,
+        0,
+        1
+       ],
+       "start": -0.08,
+       "width": 0.02
+      },
+      "max": 0.19324710507384435,
+      "mean": 0.032288960631144545,
+      "median": 0.0340631535621122,
+      "min": -0.0660416395743969,
+      "n": 96,
+      "sd": 0.04776098639947945
+     },
+     "games": 96,
+     "interval_level": 0.9928571428571429,
+     "n": 96,
+     "p_adjusted": 0.0199501246882793,
+     "sign_flip": {
+      "method": "monte_carlo",
+      "p": 0.0024937655860349127,
+      "replicates": 400
+     },
+     "wilcoxon": {
+      "method": "normal",
+      "n": 96,
+      "p": 1.04874727571649e-08,
+      "statistic": 762.0
+     }
+    }
+   ],
+   "phase_band": [
+    {
+     "band": "endgame",
+     "confidence_interval": [
+      0.025126158406857727,
+      0.049094623170211744
+     ],
+     "credible": {
+      "high": 0.051581397641893637,
+      "low": 0.023090622227064296,
+      "mean": 0.03706153233459152,
+      "p_above_rope": 1.0,
+      "p_below_rope": 0.0,
+      "p_inside_rope": 0.0
+     },
+     "decision": {
+      "by_confidence_interval": "supported",
+      "by_credible_interval": "supported",
+      "classification": "supported",
+      "label": "Supported in tested conditions",
+      "reasons": []
+     },
+     "descriptive": {
+      "dz": 0.7697844263500352,
+      "histogram": {
+       "counts": [
+        1,
+        1,
+        3,
+        5,
+        13,
+        10,
+        18,
+        14,
+        15,
+        8,
+        4,
+        3,
+        0,
+        0,
+        1
+       ],
+       "start": -0.1,
+       "width": 0.02
+      },
+      "max": 0.19324710507384435,
+      "mean": 0.036935740746820024,
+      "median": 0.03484854404436799,
+      "min": -0.08224811445077451,
+      "n": 96,
+      "sd": 0.047981927774185265
+     },
+     "games": 48,
+     "interval_level": 0.9928571428571429,
+     "n": 96,
+     "p_adjusted": 0.0199501246882793,
+     "sign_flip": {
+      "method": "monte_carlo",
+      "p": 0.0024937655860349127,
+      "replicates": 400
+     },
+     "wilcoxon": {
+      "method": "normal",
+      "n": 96,
+      "p": 6.583541585533519e-10,
+      "statistic": 638.0
+     }
+    },
+    {
+     "band": "reduced",
+     "confidence_interval": [
+      0.03145323042093342,
+      0.060769818427518836
+     ],
+     "credible": {
+      "high": 0.06084417499798965,
+      "low": 0.02944586451039442,
+      "mean": 0.045330719351366094,
+      "p_above_rope": 1.0,
+      "p_below_rope": 0.0,
+      "p_inside_rope": 0.0
+     },
+     "decision": {
+      "by_confidence_interval": "supported",
+      "by_credible_interval": "supported",
+      "classification": "supported",
+      "label": "Supported in tested conditions",
+      "reasons": []
+     },
+     "descriptive": {
+      "dz": 0.9282202595316983,
+      "histogram": {
+       "counts": [
+        1,
+        1,
+        5,
+        4,
+        13,
+        10,
+        13,
+        12,
+        4,
+        1,
+        3,
+        5
+       ],
+       "start": -0.08,
+       "width": 0.02
+      },
+      "max": 0.15080856738857584,
+      "mean": 0.04516600609497617,
+      "median": 0.040561855375671585,
+      "min": -0.06284693926875018,
+      "n": 72,
+      "sd": 0.04865871610878557
+     },
+     "games": 48,
+     "interval_level": 0.9928571428571429,
+     "n": 72,
+     "p_adjusted": 0.0199501246882793,
+     "sign_flip": {
+      "method": "monte_carlo",
+      "p": 0.0024937655860349127,
+      "replicates": 400
+     },
+     "wilcoxon": {
+      "method": "normal",
+      "n": 72,
+      "p": 9.55054695000814e-10,
+      "statistic": 224.0
+     }
+    },
+    {
+     "band": "full",
+     "confidence_interval": [
+      0.012139478503791837,
+      0.044332288565435876
+     ],
+     "credible": {
+      "high": 0.04666429542811958,
+      "low": 0.01374414125958382,
+      "mean": 0.028576399215714875,
+      "p_above_rope": 0.9225,
+      "p_below_rope": 0.0,
+      "p_inside_rope": 0.07750000000000001
+     },
+     "decision": {
+      "by_confidence_interval": "inconclusive",
+      "by_credible_interval": "inconclusive",
+      "classification": "inconclusive",
+      "label": "Inconclusive",
+      "reasons": []
+     },
+     "descriptive": {
+      "dz": 0.6005198499573344,
+      "histogram": {
+       "counts": [
+        2,
+        5,
+        5,
+        7,
+        12,
+        9,
+        15,
+        8,
+        5,
+        1,
+        2,
+        1
+       ],
+       "start": -0.08,
+       "width": 0.02
+      },
+      "max": 0.15636102855758954,
+      "mean": 0.028325224020160317,
+      "median": 0.033061503634614575,
+      "min": -0.07025139338620817,
+      "n": 72,
+      "sd": 0.04716783970117351
+     },
+     "games": 48,
+     "interval_level": 0.9928571428571429,
+     "n": 72,
+     "p_adjusted": 0.0199501246882793,
+     "sign_flip": {
+      "method": "monte_carlo",
+      "p": 0.004987531172069825,
+      "replicates": 400
+     },
+     "wilcoxon": {
+      "method": "normal",
+      "n": 72,
+      "p": 1.0569637449397337e-05,
+      "statistic": 529.0
+     }
+    }
+   ]
+  },
+  "units_expected": 240,
+  "validation": {
+   "rejected": {
+    "group_limit": 60,
+    "hanging_substituted_piece": 11,
+    "illegal": 4
+   },
+   "rejected_share": 0.058823529411764705
+  }
+ }
+}

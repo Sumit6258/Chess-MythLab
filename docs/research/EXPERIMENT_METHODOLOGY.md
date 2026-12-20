@@ -1,6 +1,6 @@
 # Experiment Methodology
 
-Status: Methodology specification. This document defines what Chess MythLab means by "testing a chess principle". The feature definitions in section 4 are implemented in `backend/mythlab/chess/features.py` (feature version 1); the quiet-position test is implemented in `backend/mythlab/position_foundry/quality.py` (quiet test version 2). The designs, statistics and decision rule are not implemented yet; when they are, any disagreement between the code and this document is treated as a bug.
+Status: Methodology specification. This document defines what Chess MythLab means by "testing a chess principle". The feature definitions in section 4 are implemented in `backend/mythlab/chess/features.py` (feature version 1); the quiet-position test is implemented in `backend/mythlab/position_foundry/quality.py` (quiet test version 2). The paired counterfactual design at evidence level E1, the statistics of section 6 for paired differences and the decision rule of section 7 are implemented in `backend/mythlab/simulation/` and `backend/mythlab/evidence/` (Milestone 4); section 12 records the choices the code makes where this document leaves room. Engine games (E2) are not implemented yet. Any disagreement between the code and this document is treated as a bug.
 
 ---
 
@@ -68,6 +68,7 @@ Every feature used in a filter has one versioned definition in code and in this 
 | Openness index | `O = 0.5 * (1 - P/16) + 0.3 * (F_open + 0.5 * F_half) / 8 + 0.2 * (1 - L/8)`, where P is the total number of pawns, F_open the number of open files, F_half the number of files half-open for exactly one side, L the number of locked pawn pairs. Range 0 to 1. |
 | Open / semi-open / closed | O at least 0.60 / 0.35 to 0.60 / below 0.35 |
 | Bishop pair | A side has bishops on both a light and a dark square |
+| Phase band | Version 1, for subgroups: endgame below 0.35, reduced material 0.35 to 0.70, full material 0.70 and above (phase as defined above) |
 
 The openness formula and its thresholds are a starting point, not a truth. Since version 0.2.0 their distribution can be inspected on any dataset through the Position Foundry statistics. Calibration against positions that a strong player would call open or closed has not been done yet and must be completed on game-derived positions before an experiment filters on openness. Every experiment that filters on openness runs a **sensitivity analysis** with thresholds shifted by plus and minus 0.1 and reports whether the classification changes.
 
@@ -207,6 +208,22 @@ MultiPV is part of the profile, because several lines share one node budget and 
 - Operational definitions (openness, quietness, space) are choices. Different reasonable choices can change results, which is why sensitivity analysis is mandatory.
 - Human game data is observational and confounded.
 - Small samples, a single engine and a single budget limit generality; reports say "in tested conditions" for this reason.
+
+## 12. Implementation notes (Evidence Engine version 1)
+
+These are the choices the code makes where the sections above leave room. Each analysis stores them in its method record.
+
+- **Perspective.** Every trial stores the expected score of the side that owns the pieces under study, so a unit's arms compare directly.
+- **Evaluation filter.** `abs_eval_cp_max` ("balanced positions only") needs the engine, so it is applied at analysis time: a unit is kept only when its original position scored within the window and not as a forced mate. The minimum sample size counts kept units, and the number left out is reported.
+- **Clustering.** The bootstrap resamples games, the sign-flip test flips the sign of a whole game's differences, and the Bayesian bootstrap puts its Dirichlet weights on games. With 16 games or fewer the sign-flip test enumerates every sign vector and is exact.
+- **Wilcoxon.** Zero differences are dropped. With up to 50 differences and no ties or zeros the exact distribution is used; otherwise the normal approximation with the tie correction and no continuity correction.
+- **Intervals.** Both interval types are percentile intervals at the pre-registered level. A boundary point of the ROPE belongs to the ROPE. For a two-sided claim, a whole interval outside the ROPE on either side reads as Supported, inside as No meaningful difference, and anything else as Inconclusive.
+- **Rejected by validation.** The 30% rule counts failed constructed-position checks only, against failed checks plus units drawn; the per-game limit and positions the transform does not apply to are not validation failures.
+- **Multiple comparisons.** C1 is the primary contrast and is read at the pre-registered level. Secondary readings (C2 and every subgroup cell) use intervals widened for their number (Bonferroni intervals, the interval counterpart of Holm's procedure) when the spec asks for a correction, and the p-values of all tests are adjusted together as the spec asks.
+- **Subgroups.** Each band of a pre-registered subgroup is read with the primary contrast and needs at least 30 units; with fewer it reads Insufficient samples. Opposite readings (Supported in one band, Contradicted in another) raise the further investigation flag.
+- **Sensitivity.** The node budget check is a second run of the same positions with a profile identical to the locked one except for four times the node limit; a different classification raises the flag. The openness threshold check (section 4) is not implemented yet, because shifting the thresholds outwards needs units outside the locked draw; reports say so whenever the population filters on openness.
+- **Counterexamples.** At most 12, at most one per game, taken in turn from each material signature and shown largest first.
+- **Seeds.** Each test draws from its own generator seeded with the spec's seed and the test's name, so `mythlab experiment reproduce` repeats every number exactly from the stored trials.
 
 ---
 

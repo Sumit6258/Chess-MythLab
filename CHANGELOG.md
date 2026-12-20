@@ -4,6 +4,19 @@ All notable changes to Chess MythLab are documented in this file. The format fol
 
 ## [Unreleased]
 
+### Added (Milestone 4: Simulation Arena and Evidence Engine, evidence level E1)
+
+- Runs of locked experiments in the local lab: every unit and arm is searched with the locked engine profile from a cleared engine state, after rechecking the binary's SHA-256, the profile and its passed determinism check. Each evaluation is stored once as a trial (migration 0007: `runs`, `trials`, `analyses`); cancelling, a crash or a killed worker loses at most the search in flight, and resuming adds exactly the missing trials. Scores are from the side that owns the pieces under study.
+- An optional budget sensitivity run with a profile identical to the locked one at four times the node limit.
+- The Evidence Engine, on the Python standard library with stored seeds: descriptive statistics, the effect and d_z, a bootstrap interval and a Bayesian credible interval that resample by game, a sign-flip permutation test, a Wilcoxon signed-rank test, Holm adjustment, the classification rule of the methodology with the further investigation flag, subgroups by openness and phase band, the evaluation filter for balanced positions, counterexamples, and the pair-synergy contrast (C2) for the bishop-pair template.
+- `mythlab experiment run`, `runs`, `analyse`, `report` and `reproduce` (repeat an analysis from the stored trials and compare every value, optionally searching a sample of positions again), and local-lab API routes for runs and analyses.
+- An Evaluation panel on locked experiments with readiness, an estimate from the latest benchmark, progress, cancel and resume, and an evidence report: classification and conditions, intervals against the ROPE, the spread of differences, tables, subgroups, sensitivity, counterexamples on boards and reproducibility details.
+- `mythlab publish` includes an experiment's latest analysis in its report (report format 2, copied through an allow-list); the public report page shows the same evidence read-only and still reads format 1.
+
+### Changed (Milestone 4)
+
+- `docs/research/EXPERIMENT_METHODOLOGY.md`: status, a phase band definition for subgroups, and implementation notes for the choices the code makes.
+
 ### Added (Milestone 3: games from Chess.com)
 
 - Local lab: one player's games can be imported from the Chess.com Published-Data API over a range of up to 24 months, from the new Import from Chess.com card on the Explore data page or with `mythlab chesscom archives` and `mythlab chesscom import`. Requests go one at a time with a pause between them, bounded retries on 429 and server errors, timeouts, a size limit and ETag revalidation; the User-Agent carries the contact set in `CHESSMYTHLAB_CHESSCOM_CONTACT`, as Chess.com asks.

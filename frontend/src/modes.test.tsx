@@ -14,6 +14,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App, reportFromHash } from "./App";
+import sample from "./evidence/fixtures/sample-analysis.json";
 import { browserBoard, boardService, serverBoard } from "./board/service";
 import { BuildModeError, DEFAULT_LOCAL_API, resolveBuildConfig } from "./build-mode";
 import { EMPTY_CATALOGUE, loadCatalogue, loadReport, parseCatalogue } from "./research/catalogue";
@@ -328,13 +329,55 @@ describe("published research catalogue", () => {
     expect(reportFromHash("#/experiments?report=MYTH-0001.v1")).toBe("MYTH-0001.v1");
     openRoute("#/experiments?report=MYTH-0001.v1");
     await screen.findByRole("heading", { name: "Bishop pair versus two knights", level: 2 });
-    expect(screen.getByText("Awaiting evaluation")).toBeTruthy();
+    const report = screen.getByRole("article");
+    expect(within(report).getByText("Awaiting evaluation")).toBeTruthy();
     expect(screen.getByText(/nothing is shown before then/)).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Result" })).toBeNull();
     expect(screen.getByText("Stockfish 18, profile lab")).toBeTruthy();
     for (const name of [/Lock/, /Create/, /Save/, /Delete/, /New experiment/, /Run/, /Evaluate/]) {
       expect(screen.queryByRole("button", { name })).toBeNull();
     }
     expect(document.body.textContent).not.toMatch(/supports the belief|contradicts|verdict/i);
+  });
+
+  it("shows the published evidence of an evaluated experiment", async () => {
+    const evaluated = {
+      ...REPORT,
+      format_version: 2,
+      status: "evaluated",
+      results: sample.results,
+      method: sample.method,
+      analysis: { id: "ana_1", created_at: "2026-12-20T09:05:00+00:00", code_version: "0.4.0", run_id: "run_demo", sensitivity_run_id: null },
+    };
+    serve({
+      "/research/catalogue.json": json({
+        ...CATALOGUE,
+        experiments: [{ ...CATALOGUE.experiments[0], status: "evaluated", classification: "supported", label: "Supported in tested conditions", further_investigation: false }],
+      }),
+      "/research/experiments/MYTH-0001.v1.json": json(evaluated),
+    });
+    openRoute("#/experiments?report=MYTH-0001.v1");
+    await screen.findByRole("heading", { name: "Result" });
+    const report = screen.getByRole("article");
+    expect(within(report).getByText("Evaluated")).toBeTruthy();
+    expect(within(report).getByText(/locked on .* before any of them was evaluated/)).toBeTruthy();
+    expect(screen.getByRole("img", { name: /Intervals for each contrast/ })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Counterexamples" })).toBeTruthy();
+    const list = screen.getByRole("heading", { name: "Published experiments" }).closest(".card") as HTMLElement;
+    expect(within(list).getByText("Supported in tested conditions")).toBeTruthy();
+    for (const name of [/Lock/, /Analyse/, /Run/, /Evaluate/, /Resume/]) {
+      expect(screen.queryByRole("button", { name })).toBeNull();
+    }
+    expect(document.body.textContent).not.toMatch(/\b(proven|debunked)\b/i);
+  });
+
+  it("refuses report formats it does not know", async () => {
+    serve({
+      "/research/catalogue.json": json(CATALOGUE),
+      "/research/experiments/MYTH-0001.v1.json": json({ ...REPORT, format_version: 3 }),
+    });
+    openRoute("#/experiments?report=MYTH-0001.v1");
+    await waitFor(() => expect(screen.getByText("This report uses a format this site does not read.")).toBeTruthy());
   });
 
   it("says when a linked experiment is not published", async () => {
