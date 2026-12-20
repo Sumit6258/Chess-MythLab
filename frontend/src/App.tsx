@@ -11,6 +11,7 @@ import { ExplorerPage } from "./pages/ExplorerPage";
 import { FoundryPage } from "./pages/FoundryPage";
 import { HomePage } from "./pages/HomePage";
 import { LocalOnlyPage } from "./pages/LocalOnlyPage";
+import { PracticePage } from "./pages/PracticePage";
 import { PrivacyPage } from "./pages/PrivacyPage";
 import { PublishedDataPage } from "./pages/PublishedDataPage";
 import { PublishedExperimentsPage } from "./pages/PublishedExperimentsPage";
@@ -18,12 +19,25 @@ import { SystemPage } from "./pages/SystemPage";
 import { isStatic } from "./services/mode";
 import { SessionProvider } from "./services/session";
 
-const ROUTES: readonly Route[] = ["home", "explorer", "foundry", "experiments", "engines", "system", "about", "account", "privacy"];
+const ROUTES: readonly Route[] = [
+  "home",
+  "explorer",
+  "practice",
+  "foundry",   "experiments",
+  "engines",
+  "system",
+  "about",
+  "account",
+  "privacy",
+];
 
 /**
  * Hash routing (#/explorer) keeps the built app servable as static files with no server rewrites.
  * Route names are stable link targets; the labels people see are in AppShell.
  */
+/** Plies a review link may carry; longer lists are ignored rather than truncated. */
+export const MAX_LINK_PLIES = 1200;
+
 export function routeFromHash(hash: string): Route {
   const name = hash.replace(/^#\/?/, "").split("?")[0] ?? "";
   return (ROUTES as readonly string[]).includes(name) ? (name as Route) : "home";
@@ -35,6 +49,17 @@ export function fenFromHash(hash: string): string | null {
   if (!query) return null;
   const fen = new URLSearchParams(query).get("fen");
   return fen?.trim() ? fen.trim() : null;
+}
+
+/** Moves after the position in a link such as #/explorer?fen=...&moves=e2e4,e7e5. */
+export function movesFromHash(hash: string): string[] {
+  const query = hash.split("?")[1];
+  if (!query) return [];
+  const text = new URLSearchParams(query).get("moves");
+  if (!text?.trim()) return [];
+  const moves = text.trim().split(",");
+  if (moves.length > MAX_LINK_PLIES || !moves.every((m) => /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(m))) return [];
+  return moves;
 }
 
 /** A question passed in a link such as #/experiments?question=..., if any. */
@@ -71,13 +96,18 @@ export function App() {
 
   const route = routeFromHash(hash);
   const initialFen = fenFromHash(hash);
+  const initialMoves = movesFromHash(hash);
+  const explorerKey = `${initialFen ?? "start"}|${initialMoves.join(",")}`;
   if (isStatic()) {
     // The public static site: no API. Research pages read the published catalogue.
     return (
       <SessionProvider>
         <AppShell route={route}>
           {route === "home" ? <HomePage /> : null}
-          {route === "explorer" ? <ExplorerPage key={initialFen ?? "start"} initialFen={initialFen} /> : null}
+          {route === "explorer" ? (
+            <ExplorerPage key={explorerKey} initialFen={initialFen} initialMoves={initialMoves} />
+          ) : null}
+          {route === "practice" ? <PracticePage key={initialFen ?? "saved"} initialFen={initialFen} /> : null}
           {route === "foundry" ? <PublishedDataPage /> : null}
           {route === "experiments" ? <PublishedExperimentsPage reportId={reportFromHash(hash)} /> : null}
           {route === "engines" || route === "system" || route === "account" ? <LocalOnlyPage page={route} /> : null}
@@ -91,7 +121,10 @@ export function App() {
     <SessionProvider>
       <AppShell route={route}>
         {route === "home" ? <HomePage /> : null}
-        {route === "explorer" ? <ExplorerPage key={initialFen ?? "start"} initialFen={initialFen} /> : null}
+        {route === "explorer" ? (
+            <ExplorerPage key={explorerKey} initialFen={initialFen} initialMoves={initialMoves} />
+          ) : null}
+          {route === "practice" ? <PracticePage key={initialFen ?? "saved"} initialFen={initialFen} /> : null}
         {route === "foundry" ? <FoundryPage /> : null}
         {route === "experiments" ? (
           <ExperimentsPage key={questionFromHash(hash) ?? "none"} initialQuestion={questionFromHash(hash)} />

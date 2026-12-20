@@ -1,7 +1,16 @@
 /* Chess MythLab | Copyright © 2026 Sumit Suman. All rights reserved.
-   Design tokens. See docs/design/DESIGN_SYSTEM.md. */
+   Design tokens. See docs/design/DESIGN_SYSTEM.md.
+
+   Two themes share these names. Dark is the default; [data-theme="light"] on
+   <html> (set by public/theme-boot.js before the first paint, and by the
+   header's chess-piece toggle) swaps the values. The names describe roles:
+   ink and graphite are surfaces from deepest to raised, ivory and slate are
+   text from strongest to muted, so every component follows the theme without
+   its own rules. Colours that stand for White and Black (--side-*) and the
+   board squares stay the same in both themes. */
 
 :root {
+  color-scheme: dark;
   --ink-950: #0b0d10;
   --ink-900: #111418;
   --graphite-800: #1a1e23;
@@ -25,16 +34,70 @@
   --board-light: #d9ceb2;
   --board-dark: #6e7a6c;
 
+  /* White and Black as pieces, the same in both themes (eval bar, piece icons). */
+  --side-white: #f1ece0;
+  --side-black: #15171a;
+  /* Evaluation graph: the region for Black, White's share and the line between. */
+  --eval-black-area: #111418;
+  --eval-white-area: rgba(239, 232, 216, 0.12);
+  --eval-line: #cfc6b2;
+
+  /* Game review severity, an ordinal ramp: each step stands out more against the surface. */
+  --review-inaccuracy: #a35048;
+  --review-mistake: #d4665b;
+  --review-blunder: #ff958a;
+
+  --shadow-overlay: 0 8px 32px rgba(0, 0, 0, 0.5);
+  --backdrop: rgba(5, 6, 8, 0.72);
+
   --font-sans: "IBM Plex Sans", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
   --font-serif: "Source Serif 4", Georgia, serif;
 
-  --radius-control: 2px;
+  --radius-control: 3px;
   --radius-panel: 4px;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
+  --space-5: 20px;
   --space-6: 24px;
   --space-8: 32px;
+}
+
+/* Light theme: paper surfaces, ink text, the same identity. Accents are darkened
+   to keep at least 4.5:1 contrast for text; chart series were re-validated on
+   white (scripts in the dataviz skill). */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --ink-950: #f2f1ed;
+  --ink-900: #e8e7e2;
+  --graphite-800: #ffffff;
+  --graphite-700: #e3e1db;
+  --graphite-600: #c7c4bc;
+  --ivory-100: #1a1c20;
+  --ivory-300: #3b4047;
+  --slate-400: #5d636c;
+
+  --teal-400: #17736a;
+  --evidence-supported: #2e8540;
+  --evidence-contradicted: #c23a31;
+  --evidence-equivalent: #50708f;
+  --evidence-inconclusive: #a8701a;
+  --evidence-insufficient: #737981;
+  --viz-confidence: #2a78d6;
+  --viz-credible: #d45a1b;
+  --error: #b3261e;
+
+  --eval-black-area: #474c54;
+  --eval-white-area: #fbfaf6;
+  --eval-line: #8a9099;
+
+  /* On paper the ramp darkens with severity. */
+  --review-inaccuracy: #e3958c;
+  --review-mistake: #c9473c;
+  --review-blunder: #8f2219;
+
+  --shadow-overlay: 0 8px 28px rgba(20, 22, 26, 0.18);
+  --backdrop: rgba(26, 28, 32, 0.45);
 }

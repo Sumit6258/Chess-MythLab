@@ -157,7 +157,7 @@ export function HomePage() {
             <p className="questions__question">Analysis board</p>
             <p className="small muted">
               {isStatic
-                ? "Play through a game, or paste a FEN for one position or a PGN for a whole game. Moves are checked in the browser; engine analysis for this site is in development."
+                ? "Play through a game, or paste a FEN for one position or a PGN for a whole game, then review it with Stockfish running in the browser."
                 : "Play through a game, paste a FEN for one position or a PGN for a whole game, and ask Stockfish for its view."}
             </p>
           </div>
@@ -167,9 +167,21 @@ export function HomePage() {
             </a>
           </div>
         </div>
-        <p className="small muted home__later">
-          Puzzles, full game review and practice from custom positions are in development.
-        </p>
+        <div className="questions__row">
+          <div>
+            <p className="questions__question">Practice</p>
+            <p className="small muted">
+              Set up any position, from a textbook endgame to a middlegame from a real game, and play it out against
+              Stockfish at six strengths. The engine runs in the browser.
+            </p>
+          </div>
+          <div className="questions__action">
+            <a className="button" href="#/practice">
+              Set up a position
+            </a>
+          </div>
+        </div>
+        <p className="small muted home__later">Puzzles and learning progress are in development.</p>
       </section>
     </div>
   );

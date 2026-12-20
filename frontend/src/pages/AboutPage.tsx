@@ -1,10 +1,11 @@
 // Chess MythLab
 // Copyright © 2026 Sumit Suman. All rights reserved.
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { ENGINE_VERSION } from "../analysis/engine";
 import { api } from "../services/api";
 import { useSession } from "../services/session";
+import { SupportDialog } from "../support/SupportDialog";
 import type { About } from "../types/api";
 
 // Frontend components bundled into the built application.
@@ -15,11 +16,14 @@ const FRONTEND_COMPONENTS = [
   { name: "Vite", licence: "MIT" },
   { name: "IBM Plex Sans and Mono", licence: "SIL Open Font License 1.1" },
   { name: "Source Serif 4", licence: "SIL Open Font License 1.1" },
+  { name: "qrcode-generator (the QR code in the Support dialog)", licence: "MIT" },
 ];
 
 export function AboutPage() {
   const { isStatic } = useSession();
   const [about, setAbout] = useState<About | null>(null);
+  const [supportOpen, setSupportOpen] = useState(false);
+  const closeSupport = useCallback(() => setSupportOpen(false), []);
 
   useEffect(() => {
     if (isStatic) return; // the public site has no server to describe
@@ -98,9 +102,16 @@ export function AboutPage() {
           Full notices: THIRD_PARTY_NOTICES.md in the repository. The chess.js licence ships with this site:{" "}
           <a href="/licences/chess.js-LICENSE.txt">chess.js licence</a>. The Stockfish engine comes with its licence
           and the location of its complete source code: <a href="/engine/NOTICE.txt">Stockfish notice and source</a>,{" "}
-          <a href="/engine/COPYING.txt">GNU General Public License</a>.
+          <a href="/engine/COPYING.txt">GNU General Public License</a>. The QR code library&apos;s licence:{" "}
+          <a href="/licences/qrcode-generator-LICENSE.txt">qrcode-generator licence</a>.
         </p>
       </div>
+      <p className="about__support small">
+        <button type="button" className="link-button" onClick={() => setSupportOpen(true)}>
+          Support
+        </button>
+      </p>
+      {supportOpen ? <SupportDialog onClose={closeSupport} /> : null}
     </div>
   );
 }

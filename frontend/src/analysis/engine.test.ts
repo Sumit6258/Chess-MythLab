@@ -113,6 +113,28 @@ describe("engine client", () => {
     expect(fakes[0]?.received).toEqual(["uci", "setoption name Hash value 16", "setoption name MultiPV value 1", "isready"]);
   });
 
+  it("sets the skill level, clamped to the engine's 0 to 20 range", async () => {
+    const { engine, fakes } = setup();
+    await engine.setSkillLevel(6);
+    await engine.setSkillLevel(-4);
+    await engine.setSkillLevel(37.6);
+    await engine.setSkillLevel(Number.NaN);
+    const levels = (fakes[0]?.received ?? []).filter((c) => c.startsWith("setoption name Skill Level"));
+    expect(levels).toEqual([
+      "setoption name Skill Level value 6",
+      "setoption name Skill Level value 0",
+      "setoption name Skill Level value 20",
+      "setoption name Skill Level value 20",
+    ]);
+  });
+
+  it("waits for a level change before the next search", async () => {
+    const { engine, fakes } = setup();
+    await Promise.all([engine.setSkillLevel(3), engine.search(START, LIMITS)]);
+    const sent = fakes[0]?.received ?? [];
+    expect(sent.indexOf("setoption name Skill Level value 3")).toBeLessThan(sent.findIndex((c) => c.startsWith("go")));
+  });
+
   it("searches a position given as a start and moves", async () => {
     const { engine, fakes } = setup();
     const result = await engine.search({ startFen: START.startFen, moves: ["e2e4", "e7e5"] }, { depth: 12, movetimeMs: 500, multipv: 2 });

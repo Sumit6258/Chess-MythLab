@@ -4,6 +4,25 @@ All notable changes to Chess MythLab are documented in this file. The format fol
 
 ## [Unreleased]
 
+### Added (Milestone 5: custom position practice)
+
+- A Practice page (`#/practice`, in both builds): a position editor and games against Stockfish 19 running in the browser. The editor places pieces from a palette by click, moves them by drag, removes them by dragging off the board or with the eraser, sets the side to move and the castling rights the placement allows, and reads or copies a FEN. Practice starts only from a playable position: one king each, no pawns on the first or eighth rank, plausible material, the side not to move not in check, the analysis board's own position checks, and a game that is not already over.
+- Six engine levels combine Stockfish's Skill Level with a short search (depth 1 and 0.1 s up to depth 16 and 1.5 s). They are not ratings and make no Elo claims. Every search is bounded by depth and time and is cancelled when the game changes under it, the level changes or the page is left.
+- During a game: hints (a full-strength search drawn as an arrow), take-back of the player's last move and the reply, restart, resign with confirmation, draw claims when threefold repetition or the fifty-move rule allows them, earlier positions from the move list, PGN download and copy with practice headers and the result, and a link that opens the game on the analysis board for review. The game in progress is kept in the browser's storage, so a reload continues it.
+- The analysis board opens a start position plus moves from a link (`#/explorer?fen=...&moves=e2e4,e7e5`), and has a "Practise from here" link for the current position.
+- `UciEngine.setSkillLevel`, queued like searches and clamped to 0 to 20.
+
+### Added (alongside Milestone 5)
+
+- A light theme. The dark theme stays the default; a pawn button in the header switches themes (a white pawn in the dark theme, a black pawn in the light theme), and the choice is kept in the browser. `public/theme-boot.js` applies a saved choice before the first paint, as the CSP allows no inline scripts. Every page, board panel, chart, modal and component reads the same tokens; colours that depict White and Black, and the board squares, stay the same in both themes.
+- An optional Support link at the bottom of the About page. It opens a dialog with the Solana (SOL) network, the existing public receiving address, a QR code of that address alone and a Copy address button. It states that support is entirely optional; it connects no wallet, requests no transaction and sends no request. The QR code is drawn by qrcode-generator 2.0.4 (MIT), loaded only when the dialog opens.
+- A shared modal component with focus moved in and kept inside, Escape and backdrop to close, and focus returned to the opener.
+
+### Changed (alongside Milestone 5)
+
+- Typography and consistency: medium and semibold weights of IBM Plex Sans and Source Serif 4 for buttons, labels and headings, a slightly larger body size and line height, consistent 36 px controls (44 px on phones) and card padding, and sentence case where two pages still had all-capital labels.
+- The header stays in view while scrolling. The home page lists Practice and describes the in-browser game review on the public site.
+
 ### Added (Milestone 4: Simulation Arena and Evidence Engine, evidence level E1)
 
 - Runs of locked experiments in the local lab: every unit and arm is searched with the locked engine profile from a cleared engine state, after rechecking the binary's SHA-256, the profile and its passed determinism check. Each evaluation is stored once as a trial (migration 0007: `runs`, `trials`, `analyses`); cancelling, a crash or a killed worker loses at most the search in flight, and resuming adds exactly the missing trials. Scores are from the side that owns the pieces under study.

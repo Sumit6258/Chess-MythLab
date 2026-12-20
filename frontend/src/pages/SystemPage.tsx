@@ -92,7 +92,7 @@ function LocalSystem() {
           <ul className="verdict">
             {r.verdict.map((finding) => (
               <li key={finding.message} className={`verdict__item verdict__item--${finding.level}`}>
-                <span className="verdict__level">{finding.level}</span> {finding.message}
+                <span className="verdict__level">{finding.level.charAt(0).toUpperCase() + finding.level.slice(1)}:</span> {finding.message}
               </li>
             ))}
           </ul>

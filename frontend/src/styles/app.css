@@ -16,9 +16,10 @@ body,
 body {
   background: var(--ink-950);
   color: var(--ivory-100);
-  font: 15px/1.5 var(--font-sans);
+  font: 15px/1.55 var(--font-sans);
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 a {
@@ -31,7 +32,8 @@ a {
 }
 
 h1,
-h2 {
+h2,
+h3 {
   font-weight: 600;
   margin: 0;
 }
@@ -50,19 +52,67 @@ h2 {
   background: var(--ink-900);
   border-right: 1px solid var(--graphite-600);
   padding: var(--space-4) var(--space-3);
+  /* Navigation and the theme switch stay in place while a long page scrolls. */
+  position: sticky;
+  top: 0;
+  align-self: start;
+  height: 100vh;
+  overflow-y: auto;
+  z-index: 20;
 }
 
 .rail__brand {
   display: block;
   color: var(--ivory-100);
   text-decoration: none;
-  margin: 0 var(--space-2) var(--space-6);
+  margin: 0 auto 0 var(--space-2);
 }
 
 .rail__bar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-6);
+}
+
+/* The theme switch: a pawn of the colour the board would show in this theme. */
+.theme-toggle {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  background: transparent;
+  border: 1px solid var(--graphite-600);
+  border-radius: 50%;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+
+.theme-toggle:hover {
+  border-color: var(--slate-400);
+  background: var(--graphite-800);
+}
+
+.pawn__edge {
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+
+.pawn--white .pawn__edge {
+  fill: var(--side-black);
+  stroke: var(--side-black);
+}
+
+.pawn--white .pawn__fill {
+  fill: var(--side-white);
+}
+
+.pawn--black .pawn__edge,
+.pawn--black .pawn__fill {
+  fill: var(--side-black);
+  stroke: none;
 }
 
 .rail__toggle {
@@ -119,6 +169,7 @@ h2 {
 .rail__link--active {
   background: var(--graphite-700);
   color: var(--ivory-100);
+  font-weight: 500;
   box-shadow: inset 2px 0 0 var(--teal-400);
 }
 
@@ -224,7 +275,7 @@ h2 {
   background: var(--graphite-800);
   border: 1px solid var(--graphite-600);
   border-radius: var(--radius-panel);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--shadow-overlay);
   padding: var(--space-4);
   z-index: 10;
 }
@@ -260,28 +311,32 @@ h2 {
   background: var(--graphite-800);
   border: 1px solid var(--graphite-600);
   border-radius: var(--radius-panel);
-  padding: var(--space-4);
+  padding: var(--space-5);
   min-width: 0;
 }
 
 .card__title {
   font-family: var(--font-serif);
-  font-weight: 400;
+  font-weight: 600;
   font-size: 1.125rem;
   line-height: 1.3;
+  letter-spacing: -0.005em;
   color: var(--ivory-100);
   margin-bottom: var(--space-3);
 }
 
 .button {
   font: inherit;
+  font-weight: 500;
   color: var(--ivory-100);
   background: var(--graphite-700);
   border: 1px solid var(--graphite-600);
   border-radius: var(--radius-control);
-  padding: var(--space-1) var(--space-3);
-  min-height: 32px;
+  padding: 6px 14px;
+  min-height: 36px;
+  line-height: 1.3;
   cursor: pointer;
+  transition: border-color 0.12s ease, background-color 0.12s ease;
 }
 
 .button:hover:not(:disabled) {
@@ -312,7 +367,11 @@ h2 {
   border: 1px solid var(--graphite-600);
   border-radius: var(--radius-control);
   padding: var(--space-2);
-  min-height: 32px;
+  min-height: 36px;
+}
+
+.input:hover {
+  border-color: var(--slate-400);
 }
 
 .textarea {
@@ -325,6 +384,7 @@ h2 {
   margin: var(--space-3) 0 var(--space-1);
   color: var(--ivory-300);
   font-size: 0.875rem;
+  font-weight: 500;
 }
 
 .field-row {
@@ -441,7 +501,7 @@ h2 {
 
 .table thead th {
   color: var(--slate-400);
-  font-weight: 400;
+  font-weight: 500;
   font-size: 0.8125rem;
 }
 
@@ -489,9 +549,8 @@ h2 {
 }
 
 .verdict__level {
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  text-transform: uppercase;
+  font-size: 0.8125rem;
+  font-weight: 500;
   color: var(--slate-400);
   margin-right: var(--space-2);
 }
@@ -516,13 +575,16 @@ h2 {
 
 .page__title {
   font-family: var(--font-serif);
-  font-weight: 400;
-  font-size: 2rem;
+  font-weight: 600;
+  font-size: 1.875rem;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
 }
 
 .lede {
   font-family: var(--font-serif);
-  font-size: 1.25rem;
+  font-size: 1.1875rem;
+  line-height: 1.5;
   color: var(--ivory-300);
   margin: 0;
   max-width: 62ch;
@@ -556,14 +618,26 @@ h2 {
     border-right: 0;
     border-bottom: 1px solid var(--graphite-600);
     padding: var(--space-2) var(--space-3);
+    height: auto;
+    max-height: 100vh;
+  }
+
+  .rail__bar {
+    margin-bottom: 0;
   }
 
   .rail__brand {
-    margin: 0;
+    margin: 0 auto 0 0;
+  }
+
+  .theme-toggle {
+    width: 44px;
+    height: 44px;
   }
 
   .rail__toggle {
     display: block;
+    min-height: 44px;
   }
 
   .rail__menu {
@@ -1202,7 +1276,7 @@ a.button {
 /* White's expected score: the board's own colours, not a data palette. */
 .evalbar {
   height: 10px;
-  background: var(--ink-900);
+  background: var(--side-black);
   border: 1px solid var(--graphite-600);
   border-radius: 5px;
   overflow: hidden;
@@ -1210,7 +1284,7 @@ a.button {
 
 .evalbar__white {
   height: 100%;
-  background: var(--ivory-100);
+  background: var(--side-white);
   transition: width 0.3s ease;
 }
 
@@ -1304,8 +1378,6 @@ a.button {
 
 .engine-section {
   margin-top: var(--space-4);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
 }
 
 .select--inline {
@@ -1447,7 +1519,7 @@ a.button {
 
 .hero__title {
   font-family: var(--font-serif);
-  font-weight: 400;
+  font-weight: 600;
   font-size: clamp(2.25rem, 4.6vw, 3.5rem);
   line-height: 1.08;
   letter-spacing: -0.01em;
@@ -1789,12 +1861,7 @@ a.button {
 
 /* ---------------------------------------------------------------- game review (browser engine) */
 
-/* Severity is ordinal: one hue, brighter as it gets worse (validated as an ordinal ramp on --graphite-800). */
-:root {
-  --review-inaccuracy: #a35048;
-  --review-mistake: #d4665b;
-  --review-blunder: #ff958a;
-}
+/* Severity is ordinal: one hue that stands out more as it gets worse; the values live in tokens.css per theme. */
 
 /* A review mark: the symbol on its severity colour, with a text colour that passes contrast on each. */
 .mark-chip {
@@ -2102,9 +2169,9 @@ a.button {
   outline-offset: 2px;
 }
 
-.evalgraph__plot { fill: var(--ink-900); }
-.evalgraph__area { fill: var(--ivory-100); opacity: 0.12; }
-.evalgraph__line { fill: none; stroke: var(--ivory-300); stroke-width: 2px; stroke-linejoin: round; stroke-linecap: round; }
+.evalgraph__plot { fill: var(--eval-black-area); }
+.evalgraph__area { fill: var(--eval-white-area); }
+.evalgraph__line { fill: none; stroke: var(--eval-line); stroke-width: 2px; stroke-linejoin: round; stroke-linecap: round; }
 .evalgraph__equal { stroke: var(--slate-400); stroke-width: 1.5px; stroke-dasharray: 6 4; }
 .evalgraph__cursor { stroke: var(--teal-400); stroke-width: 1px; }
 .evalgraph__mark { stroke: var(--graphite-800); stroke-width: 2px; }
@@ -2512,4 +2579,280 @@ a.button {
 
 .status-tag--insufficient::before {
   background: var(--evidence-insufficient);
+}
+
+/* ---------------------------------------------------------------- modal and support */
+
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  background: var(--backdrop);
+}
+
+.modal__panel {
+  width: min(100%, 560px);
+  max-height: calc(100vh - 2 * var(--space-4));
+  overflow-y: auto;
+  background: var(--graphite-800);
+  border: 1px solid var(--graphite-600);
+  border-radius: 8px;
+  box-shadow: var(--shadow-overlay);
+  padding: var(--space-6);
+  outline: none;
+}
+
+.modal__title {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  font-size: 1.5rem;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  margin: 0 0 var(--space-3);
+}
+
+.modal__body > p {
+  margin: 0 0 var(--space-3);
+  max-width: 62ch;
+}
+
+.modal__footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--space-4);
+}
+
+/* A control that reads as a link (it opens a dialog rather than a page). */
+.link-button {
+  font: inherit;
+  color: var(--slate-400);
+  background: none;
+  border: 0;
+  padding: var(--space-1) 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.link-button:hover {
+  color: var(--ivory-100);
+}
+
+.about__support {
+  margin: var(--space-2) 0 0;
+}
+
+.support__term {
+  display: block;
+  font-weight: 600;
+  margin: 0 0 var(--space-1);
+}
+
+.support__network {
+  margin: var(--space-4) 0 var(--space-3);
+}
+
+.support__network .support__term {
+  display: inline;
+  margin-right: var(--space-1);
+}
+
+.support__network .support__term::after {
+  content: ":";
+}
+
+.support__address {
+  display: flex;
+  gap: var(--space-2);
+  align-items: stretch;
+}
+
+.support__value {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--graphite-600);
+  border-radius: var(--radius-control);
+  background: var(--ink-950);
+  color: var(--ivory-100);
+  font-size: 0.875rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.support__copy {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+.support__status {
+  min-height: 1.4em;
+  margin: var(--space-1) 0 var(--space-2);
+}
+
+.support__scan {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.support__qr {
+  flex: none;
+  width: 168px;
+  height: 168px;
+  border-radius: 6px;
+  border: 1px solid var(--graphite-600);
+  background: #ffffff;
+}
+
+.support__qr--loading {
+  display: block;
+}
+
+.support__thanks {
+  margin: var(--space-4) 0 0;
+}
+
+@media (max-width: 520px) {
+  .modal__panel {
+    padding: var(--space-4);
+  }
+
+  .support__address,
+  .support__scan {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .support__qr {
+    align-self: center;
+  }
+}
+
+/* ---------------------------------------------------------------- practice */
+
+.practice-page {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.practice {
+  display: grid;
+  grid-template-columns: minmax(300px, 600px) minmax(320px, 1fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.practice__board {
+  position: sticky;
+  top: var(--space-6);
+  display: grid;
+  gap: var(--space-3);
+}
+
+.practice__panel {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.practice__status {
+  margin: 0;
+  font-weight: 500;
+  color: var(--ivory-100);
+}
+
+.practice__issues {
+  margin: var(--space-3) 0 0;
+  padding-left: var(--space-5);
+  color: var(--error);
+}
+
+.practice__start {
+  margin-top: var(--space-4);
+}
+
+.practice__resume {
+  margin: 0;
+  color: var(--ivory-300);
+}
+
+.practice .toolbar + .toolbar {
+  margin-top: var(--space-2);
+}
+
+.practice .select {
+  width: 100%;
+}
+
+.palette {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+.palette__piece {
+  min-height: 44px;
+  border: 1px solid var(--graphite-600);
+  border-radius: var(--radius-control);
+  background: var(--graphite-800);
+  color: var(--ivory-100);
+  font: inherit;
+  font-size: 1.75rem;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease;
+}
+
+.palette__piece:hover {
+  border-color: var(--slate-400);
+}
+
+.palette__piece.is-active {
+  border-color: var(--teal-400);
+  background: var(--graphite-700);
+  box-shadow: inset 0 0 0 1px var(--teal-400);
+}
+
+.palette__image {
+  display: block;
+  width: 34px;
+  height: 34px;
+  margin: 0 auto;
+}
+
+.palette__erase {
+  grid-column: span 2;
+  font-size: 0.875rem;
+}
+
+@media (max-width: 1100px) {
+  .practice {
+    grid-template-columns: 1fr;
+  }
+
+  .practice__board {
+    position: static;
+    max-width: 600px;
+  }
+}
+
+@media (max-width: 520px) {
+  .palette {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .palette__erase {
+    grid-column: 1 / -1;
+  }
 }

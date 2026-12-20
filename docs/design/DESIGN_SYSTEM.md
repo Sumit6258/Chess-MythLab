@@ -1,6 +1,6 @@
 # Design System: "The Specimen"
 
-Status: Partly implemented. The tokens, typography, application shell, Specimen Board, the Position Foundry components (status badges, progress bars, histograms) and the engine components (evaluation bar, analysis lines) are in `frontend/src` (version 0.3.0). The evaluation bar uses the board's ivory and ink colours rather than a data palette, because it depicts White and Black. Evidence components are specified here for later phases. Colour contrast is to be verified against WCAG AA during the Phase 10 accessibility review.
+Status: Partly implemented. The tokens, typography, application shell, Specimen Board, the Position Foundry components (status badges, progress bars, histograms) and the engine components (evaluation bar, analysis lines) are in `frontend/src` (version 0.3.0). The evaluation bar uses the board's ivory and ink colours rather than a data palette, because it depicts White and Black. Evidence components are specified here for later phases. A light theme redefines the surface, text, accent, evidence and chart tokens (section 2.1). Colour contrast is to be verified against WCAG AA during the Phase 10 accessibility review.
 
 ## 1. Idea
 
@@ -57,6 +57,21 @@ Green and red alone are hard to tell apart for many people with colour-vision de
 - Intervals: interval bar in `--ivory-100`, ROPE band as a translucent `--evidence-equivalent` rectangle behind it, zero line in `--slate-400`.
 - Real data only. Empty states say "No data yet" with the action that would create it.
 
+### 2.1 Light theme
+
+The dark theme is the default. The light theme (`:root[data-theme="light"]`, chosen with the pawn button in the header) keeps every token name and changes its value, so components need no theme-specific rules.
+
+| Token | Light value | Note |
+|---|---|---|
+| `--ink-950`, `--ink-900` | `#F2F1ED`, `#E8E7E2` | Paper background and sunken areas |
+| `--graphite-800`, `--graphite-700`, `--graphite-600` | `#FFFFFF`, `#E3E1DB`, `#C7C4BC` | Panels, raised areas, borders |
+| `--ivory-100`, `--ivory-300`, `--slate-400` | `#1A1C20`, `#3B4047`, `#5D636C` | Primary, secondary and tertiary text |
+| `--teal-400` | `#17736A` | Accent, dark enough for text and white labels |
+| Evidence | `#2E8540`, `#C23A31`, `#50708F`, `#A8701A`, `#737981` | Supported, contradicted, equivalent, inconclusive, insufficient |
+| `--viz-confidence`, `--viz-credible` | `#2A78D6`, `#D45A1B` | Interval series, validated for colour-vision separation and contrast on white |
+
+Unchanged in both themes: the board squares and highlights, `--side-white` and `--side-black` (anything that depicts White or Black, such as the evaluation bar), and the QR code, which is always black on white so it scans.
+
 ## 3. Typography
 
 All three families are licensed under the SIL Open Font License and are **self-hosted** (no requests to font CDNs).
@@ -67,7 +82,7 @@ All three families are licensed under the SIL Open Font License and are **self-h
 | Data | IBM Plex Mono | FEN, PGN, IDs, numbers in tables, seeds, hashes |
 | Research voice | Source Serif 4 | Hypothesis statements, report titles, classification sentences |
 
-Scale (rem): 0.75, 0.875, 1, 1.125, 1.375, 1.75, 2.25. Numbers use tabular figures (`font-variant-numeric: tabular-nums`) so columns align.
+Scale (rem): 0.75, 0.875, 1, 1.125, 1.375, 1.75, 2.25. Body text is 15 px with a line height of 1.55. Weights: sans 400 for text and 500 for buttons, labels and table headings; serif 600 for page and panel titles. Numbers use tabular figures (`font-variant-numeric: tabular-nums`) so columns align.
 
 The serif is used sparingly and on purpose: whenever the interface states a claim ("The bishop pair scored higher than two knights in 1,000 open middlegame positions") or a question, it switches to the serif. Page titles, panel titles and section headings are also set in the serif, in sentence case. Readers learn that serif text is a question, a finding or a heading, sans text is interface.
 
@@ -76,8 +91,9 @@ No tracked all-capital labels: panel titles, badges and status tags are sentence
 ## 4. Shape, spacing and motion
 
 - Spacing grid: 4 px base, 8 px rhythm.
-- Corner radius: 2 px for controls, 4 px for panels. No pill shapes except tags.
-- Borders: 1 px `--graphite-600`. No glows, no gradients, no drop shadows larger than 1 px.
+- Corner radius: 3 px for controls, 4 px for panels, 8 px for modal panels. No pill shapes except tags; the header's theme button is round.
+- Borders: 1 px `--graphite-600`. No glows and no gradients. The only drop shadows larger than 1 px are on overlays that float above the page (modals, the promotion picker), from `--shadow-overlay`.
+- Controls are at least 36 px high, and 44 px on touch layouts.
 - Density: research tools are read closely; default to compact rows (32 px) with a comfortable mode toggle.
 - Motion: piece movement 120 ms ease-out; panel transitions 150 ms; nothing loops; everything respects `prefers-reduced-motion`.
 
@@ -100,6 +116,9 @@ Mobile input: tap a piece, tap a destination (drag also works but is not require
 - **JobStrip**: one-line status for the running job (progress, current position thumbnail, cancel).
 - **PositionTable**: virtualised, paginated; clicking a row loads the specimen.
 
+- **Modal**: overlay dialog with a title, body and footer actions; focus moves in and stays inside, Escape or the backdrop closes it, focus returns to the opener. Used by the Support dialog.
+- **ThemeToggle**: round header button with a drawn pawn, white in the dark theme and black in the light theme, labelled with the theme it switches to.
+
 ## 7. Navigation
 
 Labels describe what a visitor does, not how the lab is built. Internal names (Position Foundry, Myth Compiler, Simulation Arena) stay in the code and documentation; route names stay stable so old links keep working.
@@ -108,12 +127,13 @@ Labels describe what a visitor does, not how the lab is built. Internal names (P
 |---|---|---|---|
 | (top) | Home | `#/home` | Implemented: purpose, how a test works, questions to test |
 | (top) | Analysis board | `#/explorer` | Implemented |
+| (top) | Practice | `#/practice` | Implemented: position editor and games against the browser engine |
 | Research lab | Explore data | `#/foundry` | Implemented (Position Foundry) |
 | Research lab | Experiments | `#/experiments` | Implemented (builder and Myth Compiler) |
 | Research lab | Evidence | | Planned (Phases 5 and 6) |
 | Lab settings | Engines, System status, About | `#/engines`, `#/system`, `#/about` | Implemented; System status is local only |
 
-Training sections (puzzles, game review, position practice) will form a "Play and practise" group when they work. Sections that are not built yet are not shown, in line with the rule "no buttons that do nothing"; the home page may name them as in development, never as available.
+Practice sits next to the analysis board in the top group; when puzzles arrive, training sections may move into a "Play and practise" group. Sections that are not built yet are not shown, in line with the rule "no buttons that do nothing"; the home page may name them as in development, never as available.
 
 ## 8. Branding
 

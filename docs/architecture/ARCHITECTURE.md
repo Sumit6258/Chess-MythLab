@@ -335,6 +335,22 @@ The analysis board's game review (`frontend/src/analysis/`) runs Stockfish in th
 
 `frontend/src/sources/chesscom.ts` lets the analysis board, in both builds, list a player's recent standard games and load one into the board and the game review. The browser fetches the player's archive list and the newest month (and the month before when the newest has fewer than ten games) from `https://api.chess.com`, in sequence, with plain GETs that carry no cookies, no referrer and no custom headers. It runs only when a visitor presses "Find games", keeps nothing, and fails with instructions to paste the PGN when the browser cannot read the answer (a network failure or a CORS refusal look the same to the page). The static site's CSP allows this one outside origin in `connect-src`.
 
+### 5.3 Practice from custom positions
+
+`frontend/src/practice/` adds a position editor and games against the browser engine, in both builds, with no server involved beyond the board service.
+
+- `editor.ts` holds the editor's rules as pure functions: placing and moving pieces, the castling rights a placement allows, building the FEN, reading a pasted FEN, and `problems()`, which explains why a position cannot be played. After its own checks (kings, back-rank pawns, piece counts, the side not to move in check) it calls `board/rules.ts` `parseFen`, so a position the editor accepts is one the board accepts, and it refuses positions that are already over.
+- `PracticeGame.tsx` checks every move with the board service (python-chess in the local lab, chess.js on the public site) and asks the engine only for the reply. `levels.ts` defines six levels as Stockfish's Skill Level plus a depth and time limit; `UciEngine.setSkillLevel` sends the option through the same queue as searches. A search is cancelled (UCI `stop`, with the engine's watchdog behind it) when the moves, the level or the page change, and the worker is terminated when the game is left.
+- `game.ts` decides whose move a ply is, what a take-back removes (the player's last move and the reply), how the result reads, and rewrites the exported PGN's headers with chess.js.
+- `session.ts` keeps the game in progress in `localStorage` under `chess-mythlab-practice`, and checks stored data before using it.
+- The analysis board reads `moves=` next to `fen=` in its link (at most 1,200 UCI moves, otherwise ignored), which is how a practice game opens for review.
+
+### 5.4 Themes and the Support dialog
+
+Colour tokens are role names (surfaces, text, accent, evidence, charts) defined in `frontend/src/styles/tokens.css`; `:root[data-theme="light"]` redefines them for the light theme. Components read only tokens, so both themes apply everywhere. Colours that depict White and Black (`--side-white`, `--side-black`, the evaluation bar) and the board squares do not change between themes. `frontend/src/theme/theme.ts` sets the attribute and keeps the choice in `localStorage` under `chess-mythlab-theme`; `public/theme-boot.js`, a same-origin script in `index.html`, applies it before the first paint because the CSP forbids inline scripts.
+
+The About page's Support dialog (`frontend/src/support/`) shows a fixed Solana address, pinned by a test, and a QR code drawn in the browser by qrcode-generator (MIT), which is imported only when the dialog opens. It makes no network requests and does not interact with wallets.
+
 ---
 
 ## 6. API boundaries

@@ -4,10 +4,12 @@ import { type ReactNode, useEffect, useState } from "react";
 
 import { api } from "../services/api";
 import { useSession } from "../services/session";
+import { ThemeToggle } from "../theme/ThemeToggle";
 
 export type Route =
   | "home"
   | "explorer"
+  | "practice"
   | "foundry"
   | "experiments"
   | "engines"
@@ -35,6 +37,7 @@ export const NAV_GROUPS: { heading: string | null; items: NavItem[] }[] = [
     items: [
       { route: "home", label: "Home", glyph: "⌂" },
       { route: "explorer", label: "Analysis board", glyph: "♞" },
+      { route: "practice", label: "Practice", glyph: "♟" },
     ],
   },
   {
@@ -110,6 +113,7 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
               Chess <em>Myth</em>Lab
             </span>
           </a>
+          <ThemeToggle />
           <button
             type="button"
             className="rail__toggle"

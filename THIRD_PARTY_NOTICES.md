@@ -43,12 +43,15 @@ Development tools (pytest, Hypothesis, httpx2, Ruff, mypy, types-psutil, types-p
 | scheduler | 0.28.0 | MIT |
 | react-chessboard | 5.12.4 | MIT, copyright (c) 2022 Ryan Gregory |
 | chess.js | 1.4.0 | BSD-2-Clause, copyright (c) 2025 Jeff Hlywa |
+| qrcode-generator | 2.0.4 | MIT, copyright (c) 2009 Kazuhiko Arase |
 | @dnd-kit/core, accessibility, utilities, modifiers | 6.3.1, 3.1.1, 3.2.2, 9.0.0 | MIT |
 | tslib | 2.9.1 | 0BSD |
 | @fontsource/ibm-plex-sans, @fontsource/ibm-plex-mono (IBM Plex, copyright IBM Corp.) | 5.3.1, 5.3.2 | SIL Open Font License 1.1 |
 | @fontsource/source-serif-4 (Source Serif 4, copyright Adobe) | 5.3.2 | SIL Open Font License 1.1 |
 
-The chess piece artwork shown on the board and in the promotion picker is the default piece set distributed inside the react-chessboard package under its MIT licence.
+qrcode-generator draws the QR code in the About page's Support dialog and is loaded only when the dialog opens. Its MIT notice is served at `/licences/qrcode-generator-LICENSE.txt`. The word "QR Code" is a registered trademark of DENSO WAVE INCORPORATED.
+
+The chess piece artwork shown on the board, in the promotion picker and in the practice editor's palette is the default piece set distributed inside the react-chessboard package under its MIT licence.
 
 chess.js generates legal moves and move notation, checks FEN, and reads and writes PGN for the analysis board on the public static site (the local research lab uses python-chess on the server). Its licence requires this notice in binary distributions; the built site also serves it at `/licences/chess.js-LICENSE.txt`:
 

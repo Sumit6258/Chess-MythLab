@@ -56,7 +56,13 @@ function statusLine(state: BoardState): string {
   return `${side} to move${extras.length ? `, ${extras.join(", ")}` : ""}`;
 }
 
-export function ExplorerPage({ initialFen = null }: { initialFen?: string | null }) {
+export function ExplorerPage({
+  initialFen = null,
+  initialMoves = [],
+}: {
+  initialFen?: string | null;
+  initialMoves?: string[];
+}) {
   const board = boardService();
   const [review, setReview] = useState<GameReview | null>(null);
   const [showBest, setShowBest] = useState(true);
@@ -134,21 +140,24 @@ export function ExplorerPage({ initialFen = null }: { initialFen?: string | null
     [board, game.startFen, prefix],
   );
 
-  // A link such as #/explorer?fen=... opens that position once, validated by the board service.
+  // A link such as #/explorer?fen=...&moves=... opens that position (and the
+  // moves after it, as from a practice game) once, validated by the board service.
+  const linkedMoves = initialMoves.join(",");
   useEffect(() => {
     if (!initialFen) return;
     const controller = new AbortController();
+    const moves = linkedMoves ? linkedMoves.split(",") : [];
     board
-      .boardState(initialFen, [], controller.signal)
+      .boardState(initialFen, moves, controller.signal)
       .then((res) => {
-        dispatch({ type: "load", startFen: res.start_fen, moves: [] });
-        setView({ key: positionKey(res.start_fen, []), state: res.state });
+        dispatch({ type: "load", startFen: res.start_fen, moves: res.moves });
+        setView({ key: positionKey(res.start_fen, moves), state: res.state });
       })
       .catch((error: unknown) => {
         if ((error as Error).name !== "AbortError") setNotice(describeError(error));
       });
     return () => controller.abort();
-  }, [initialFen, board]);
+  }, [initialFen, linkedMoves, board]);
 
   // Arrow keys step through the game when focus is not in a text field.
   useEffect(() => {
@@ -279,6 +288,11 @@ export function ExplorerPage({ initialFen = null }: { initialFen?: string | null
           >
             Reset
           </button>
+          {state && !state.outcome ? (
+            <a className="button" href={`#/practice?fen=${encodeURIComponent(state.fen)}`}>
+              Practise from here
+            </a>
+          ) : null}
         </div>
         {game.cursor < game.moves.length ? (
           <p className="muted small">Viewing an earlier position. A new move here replaces the later moves.</p>

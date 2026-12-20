@@ -218,6 +218,20 @@ export class UciEngine {
     });
   }
 
+  /**
+   * Playing strength for practice games: Stockfish's "Skill Level", 0 (weakest)
+   * to 20 (full strength). Only this option is exposed; values are clamped to
+   * whole numbers in range, so no arbitrary command reaches the engine.
+   */
+  setSkillLevel(level: number): Promise<void> {
+    const value = Math.max(0, Math.min(20, Math.round(Number.isFinite(level) ? level : 20)));
+    return this.enqueue(async () => {
+      await this.start();
+      this.send(`setoption name Skill Level value ${value}`);
+      await this.ready(this.options.startTimeoutMs);
+    });
+  }
+
   /** Search one position. Searches are queued so only one runs at a time. */
   search(position: SearchPosition, limits: SearchLimits, signal?: AbortSignal): Promise<SearchResult> {
     return this.enqueue(() => this.runSearch(position, limits, signal));

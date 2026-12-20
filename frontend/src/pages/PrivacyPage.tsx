@@ -21,6 +21,11 @@ function StaticPrivacy() {
           Published research reports are read from files on this site.
         </p>
         <p>
+          Two things are kept in this browser&apos;s own storage and never leave it: the colour theme, if the light
+          theme is chosen, and a practice game in progress, so a reload continues it. Clearing the site&apos;s data
+          in the browser removes both.
+        </p>
+        <p>
           &ldquo;Load a game from Chess.com&rdquo; on the analysis board is the one exception, and runs only when used:
           the browser then asks the Chess.com Published-Data API (api.chess.com) for the named player&apos;s recent
           games, without cookies or a referrer. Chess.com receives that request, including the network address, under
@@ -52,6 +57,10 @@ export function PrivacyPage() {
           requests per network address. Addresses are stored only as salted one-way hashes, and the counters are
           discarded after a few days. Cloudflare, which delivers the site and carries its traffic, processes network
           addresses as part of doing so.
+        </p>
+        <p>
+          The colour theme, if the light theme is chosen, and a practice game in progress are kept in the browser&apos;s
+          own storage and are not sent to the server.
         </p>
         <h2 className="card__title">With a GitHub account</h2>
         <p>
