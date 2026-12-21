@@ -126,6 +126,7 @@ Upstream links alone also satisfy the wording of section 6(d), but the obligatio
 |---|---|---|---|
 | Lichess open database | CC0-1.0 | The first curated dataset (Stage C) | None; the source, URL, licence, period, retrieval date and processing are recorded with the dataset as good practice |
 | Lichess puzzle database | CC0-1.0 | Puzzle collections and the public puzzle packs (Milestone 6) | None. The collection records the source URL, file hash, size and download time; the packs and the Puzzles page credit the database. No Lichess code or text is used: theme names are Chess MythLab's own labels, not copied from the Lichess theme descriptions |
+| Lichess game export (`lichess.org/game/export/<id>`) | Public API; no redistribution | Opening one game from its link on the analysis board, in the visitor's browser (Milestone 7) | One request per game opened, only when asked, without cookies; the game is not stored by or sent to Chess MythLab |
 | Syzygy tablebases | Freely downloadable | Optional; not used on the public server | None |
 | Chess.com Published-Data API | No licence for redistribution stated (see below) | Local-lab imports of one player's games; the analysis board's game loader in the browser | Imported games are studied locally and never published; requests follow the API's documented etiquette |
 
@@ -145,7 +146,7 @@ The [PubAPI documentation](https://www.chess.com/announcements/view/published-da
 
 - the provenance of every dataset built from an import has a licence beginning with `not-cleared`, which the dataset service applies whatever is entered by hand;
 - `mythlab publish` refuses such datasets, datasets derived from them and experiments that use them;
-- the public site never stores or republishes Chess.com data: its loader fetches a player's games in the visitor's browser, on request, and keeps nothing.
+- the public site never stores or republishes Chess.com data: its loader fetches a player's games in the visitor's browser, on request. A game the visitor reviews is remembered in that browser's own storage (its moves, the player names and the review counts) and can be exported by the visitor; nothing reaches Chess MythLab.
 
 Chess MythLab uses no Chess.com artwork, sounds or classification symbols; its review marks (?!, ?, ??) are the standard annotation symbols of chess notation.
 

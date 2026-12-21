@@ -12,6 +12,7 @@ import { FoundryPage } from "./pages/FoundryPage";
 import { HomePage } from "./pages/HomePage";
 import { LocalOnlyPage } from "./pages/LocalOnlyPage";
 import { PracticePage } from "./pages/PracticePage";
+import { ProgressPage } from "./pages/ProgressPage";
 import { PuzzlesPage } from "./pages/PuzzlesPage";
 import { PrivacyPage } from "./pages/PrivacyPage";
 import { PublishedDataPage } from "./pages/PublishedDataPage";
@@ -25,7 +26,9 @@ const ROUTES: readonly Route[] = [
   "explorer",
   "practice",
   "puzzles",
-  "foundry",   "experiments",
+  "progress",
+  "foundry",
+  "experiments",
   "engines",
   "system",
   "about",
@@ -37,6 +40,13 @@ const ROUTES: readonly Route[] = [
  * Hash routing (#/explorer) keeps the built app servable as static files with no server rewrites.
  * Route names are stable link targets; the labels people see are in AppShell.
  */
+/** The ply a shared analysis link opens at (#/explorer?...&ply=12), or null. */
+export function plyFromHash(hash: string): number | null {
+  const text = new URLSearchParams(hash.split("?")[1] ?? "").get("ply");
+  if (!text || !/^\d{1,4}$/.test(text)) return null;
+  return Number(text);
+}
+
 /** Plies a review link may carry; longer lists are ignored rather than truncated. */
 export const MAX_LINK_PLIES = 1200;
 
@@ -110,7 +120,8 @@ export function App() {
   const route = routeFromHash(hash);
   const initialFen = fenFromHash(hash);
   const initialMoves = movesFromHash(hash);
-  const explorerKey = `${initialFen ?? "start"}|${initialMoves.join(",")}`;
+  const initialPly = plyFromHash(hash);
+  const explorerKey = `${initialFen ?? "start"}|${initialMoves.join(",")}|${initialPly ?? ""}`;
   const puzzleLink = puzzleLinkFromHash(hash);
   if (isStatic()) {
     // The public static site: no API. Research pages read the published catalogue.
@@ -119,9 +130,15 @@ export function App() {
         <AppShell route={route}>
           {route === "home" ? <HomePage /> : null}
           {route === "explorer" ? (
-            <ExplorerPage key={explorerKey} initialFen={initialFen} initialMoves={initialMoves} />
+            <ExplorerPage
+              key={explorerKey}
+              initialFen={initialFen}
+              initialMoves={initialMoves}
+              initialPly={initialPly}
+            />
           ) : null}
           {route === "practice" ? <PracticePage key={initialFen ?? "saved"} initialFen={initialFen} /> : null}
+          {route === "progress" ? <ProgressPage /> : null}
           {route === "puzzles" ? (
             <PuzzlesPage key={hash} initialBand={puzzleLink.band} initialId={puzzleLink.id} />
           ) : null}
@@ -139,12 +156,13 @@ export function App() {
       <AppShell route={route}>
         {route === "home" ? <HomePage /> : null}
         {route === "explorer" ? (
-            <ExplorerPage key={explorerKey} initialFen={initialFen} initialMoves={initialMoves} />
-          ) : null}
-          {route === "practice" ? <PracticePage key={initialFen ?? "saved"} initialFen={initialFen} /> : null}
-          {route === "puzzles" ? (
-            <PuzzlesPage key={hash} initialBand={puzzleLink.band} initialId={puzzleLink.id} />
-          ) : null}
+          <ExplorerPage key={explorerKey} initialFen={initialFen} initialMoves={initialMoves} initialPly={initialPly} />
+        ) : null}
+        {route === "practice" ? <PracticePage key={initialFen ?? "saved"} initialFen={initialFen} /> : null}
+        {route === "progress" ? <ProgressPage /> : null}
+        {route === "puzzles" ? (
+          <PuzzlesPage key={hash} initialBand={puzzleLink.band} initialId={puzzleLink.id} />
+        ) : null}
         {route === "foundry" ? <FoundryPage /> : null}
         {route === "experiments" ? (
           <ExperimentsPage key={questionFromHash(hash) ?? "none"} initialQuestion={questionFromHash(hash)} />

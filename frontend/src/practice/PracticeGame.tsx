@@ -11,6 +11,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { UciEngine, type WorkerFactory, browserCanRunEngine, browserWorkerFactory } from "../analysis/engine";
 import { deviceProfile } from "../analysis/presets";
 import { boardService } from "../board/service";
+import { recordPractice } from "../learning/store";
+import { CopyLinkButton } from "../links/CopyLinkButton";
 import { MoveList } from "../chessboard/MoveList";
 import { SpecimenBoard } from "../chessboard/SpecimenBoard";
 import { positionKey } from "../chessboard/game";
@@ -132,6 +134,28 @@ export function PracticeGame({ session, onChange, onEditPosition, workerFactory 
     };
     // The session's moves are encoded in `key`; listing the session object would restart on every render.
   }, [engineTurn, key, session.level, retry, supported]);
+
+  // A finished game goes into the learning progress once. A take-back after
+  // that continues the same game without counting it again; Restart starts a new one.
+  useEffect(() => {
+    if (!outcome || session.recorded) return;
+    const playerWon = outcome.score === (session.player === "white" ? "1-0" : "0-1");
+    const draw = outcome.score === "1/2-1/2";
+    const reason =
+      session.ended === "resigned"
+        ? "resigned"
+        : session.ended === "draw"
+          ? "draw claimed"
+          : (state?.outcome?.termination ?? "finished").replaceAll("_", " ").toLowerCase();
+    recordPractice({
+      level: session.level,
+      colour: session.player,
+      result: draw ? "draw" : playerWon ? "win" : "loss",
+      reason: /^[a-z_ ]{1,40}$/.test(reason) ? reason : "finished",
+      plies: session.moves.length,
+    });
+    onChange({ ...session, recorded: true });
+  }, [outcome?.score, session.recorded]);
 
   const playMove = async (uci: string) => {
     if (!playerTurn || cursor !== null) return;
@@ -279,7 +303,11 @@ export function PracticeGame({ session, onChange, onEditPosition, workerFactory 
             >
               Take back
             </button>
-            <button type="button" className="button" onClick={() => update({ moves: [], ended: null })}>
+            <button
+              type="button"
+              className="button"
+              onClick={() => update({ moves: [], ended: null, recorded: false })}
+            >
               Restart
             </button>
             {claimable ? (
@@ -380,6 +408,10 @@ export function PracticeGame({ session, onChange, onEditPosition, workerFactory 
             <button type="button" className="button" onClick={() => onEditPosition(shownFen)}>
               Set up a new position
             </button>
+            <CopyLinkButton
+              route={`#/practice?fen=${encodeURIComponent(shownFen)}`}
+              label="Copy link to this position"
+            />
           </div>
           <div className="toolbar">
             <button type="button" className="button" onClick={() => void exportGame(false)}>

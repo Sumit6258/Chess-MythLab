@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { movesFromHash, routeFromHash } from "../App";
 import type { WorkerLike } from "../analysis/engine";
 import { PracticePage } from "../pages/PracticePage";
+import { getProgress } from "../learning/store";
 import { SESSION_KEY } from "./session";
 
 /** Answers UCI commands; "go" is answered with the first legal move, or "hang" ignores it. */
@@ -158,6 +159,13 @@ describe("practice game", () => {
     fireEvent.click(screen.getByRole("button", { name: "Confirm resignation" }));
     expect(await screen.findByText(/Game over, 0-1\. The player resigned/)).toBeTruthy();
     expect(stored()?.ended).toBe("resigned");
+    // The finished game is in the learning progress once, also after a reload.
+    await waitFor(() => expect(getProgress().practice).toHaveLength(1));
+    expect(getProgress().practice[0]).toMatchObject({ result: "loss", reason: "resigned", colour: "white", level: 3 });
+    cleanup();
+    renderPage(null);
+    await screen.findByText(/Game over, 0-1/);
+    expect(getProgress().practice).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Restart" }));
     await screen.findByText(/the player's turn/);
     expect(stored()).toMatchObject({ moves: [], ended: null });

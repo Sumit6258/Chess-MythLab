@@ -6,7 +6,7 @@
 // chess.js) on the public site. The game review runs Stockfish in the browser
 // in both.
 
-import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 
 import { SYMBOLS, LABELS } from "../analysis/format";
 import { MarkLegend } from "../analysis/MarkLegend";
@@ -14,18 +14,14 @@ import { ReviewPanel } from "../analysis/ReviewPanel";
 import type { GameReview } from "../analysis/review";
 import { type MoveMark, MoveList } from "../chessboard/MoveList";
 import { SpecimenBoard } from "../chessboard/SpecimenBoard";
-import {
-  currentFen,
-  gameReducer,
-  initialGame,
-  lastMove,
-  movesToCursor,
-  positionKey,
-} from "../chessboard/game";
+import { currentFen, gameReducer, initialGame, lastMove, movesToCursor, positionKey } from "../chessboard/game";
 import { boardService } from "../board/service";
 import { FeaturesCard } from "../components/FeaturesCard";
 import { AnalysisPanel } from "../engines/AnalysisPanel";
 import { ApiError } from "../services/api";
+import { CopyLinkButton } from "../links/CopyLinkButton";
+import { GameLinkLoader } from "../links/GameLinkLoader";
+import { explorerRoute } from "../links/gameLinks";
 import { ChessComGamePicker } from "../sources/ChessComGamePicker";
 import type { BoardState, Colour, FeaturesResponse, FenProblem } from "../types/api";
 
@@ -56,15 +52,29 @@ function statusLine(state: BoardState): string {
   return `${side} to move${extras.length ? `, ${extras.join(", ")}` : ""}`;
 }
 
+/** "White vs Black" from a PGN's tags, for the review history; null when the tags are missing. */
+export function titleFromPgn(pgn: string): string | null {
+  const tag = (name: string) => new RegExp(`\\[${name} "([^"\\]]{1,60})"\\]`).exec(pgn)?.[1]?.trim();
+  const white = tag("White");
+  const black = tag("Black");
+  if (!white || !black || white === "?" || black === "?") return null;
+  return `${white} vs ${black}`;
+}
+
 export function ExplorerPage({
   initialFen = null,
   initialMoves = [],
+  initialPly = null,
 }: {
   initialFen?: string | null;
   initialMoves?: string[];
+  /** The ply a shared link opens at (the end of the game when absent). */
+  initialPly?: number | null;
 }) {
   const board = boardService();
   const [review, setReview] = useState<GameReview | null>(null);
+  const [gameTitle, setGameTitle] = useState<string | null>(null);
+  const pgnBox = useRef<HTMLTextAreaElement | null>(null);
   const [showBest, setShowBest] = useState(true);
   const [game, dispatch] = useReducer(gameReducer, initialGame);
   const [view, setView] = useState<{ key: string; state: BoardState } | null>(null);
@@ -129,6 +139,7 @@ export function ExplorerPage({
         setBusy(true);
         const res = await board.boardState(game.startFen, moves);
         dispatch({ type: "played", moves: res.moves });
+        setGameTitle(null); // the line is no longer the game that was loaded
         setView({ key: positionKey(res.start_fen, moves), state: res.state });
         setNotice(null);
       } catch (error) {
@@ -152,6 +163,7 @@ export function ExplorerPage({
       .then((res) => {
         dispatch({ type: "load", startFen: res.start_fen, moves: res.moves });
         setView({ key: positionKey(res.start_fen, moves), state: res.state });
+        if (initialPly !== null && initialPly < res.moves.length) dispatch({ type: "goto", ply: initialPly });
       })
       .catch((error: unknown) => {
         if ((error as Error).name !== "AbortError") setNotice(describeError(error));
@@ -177,6 +189,7 @@ export function ExplorerPage({
     try {
       const res = await board.boardState(fenInput, []);
       dispatch({ type: "load", startFen: res.start_fen, moves: [] });
+      setGameTitle(null);
       setView({ key: positionKey(res.start_fen, []), state: res.state });
       setNotice({ kind: "info", message: "Position loaded." });
     } catch (error) {
@@ -184,11 +197,19 @@ export function ExplorerPage({
     }
   };
 
-  const importPgn = async (text = pgnText) => {
+  const importPgn = async (text = pgnText, ply: number | null = null) => {
     try {
       const res = await board.importPgn(text);
       dispatch({ type: "load", startFen: res.start_fen, moves: res.moves });
-      setView({ key: positionKey(res.start_fen, res.moves.map((m) => m.uci)), state: res.state });
+      if (ply !== null && ply < res.moves.length) dispatch({ type: "goto", ply });
+      setGameTitle(titleFromPgn(text));
+      setView({
+        key: positionKey(
+          res.start_fen,
+          res.moves.map((m) => m.uci),
+        ),
+        state: res.state,
+      });
       const notes = [
         `Imported ${res.moves.length} plies.`,
         res.has_variations ? "Variations were ignored; only the main line is shown." : null,
@@ -202,7 +223,10 @@ export function ExplorerPage({
 
   const exportPgn = async () => {
     try {
-      const res = await board.exportPgn(game.startFen, game.moves.map((m) => m.uci));
+      const res = await board.exportPgn(
+        game.startFen,
+        game.moves.map((m) => m.uci),
+      );
       setPgnText(res.pgn);
       const url = URL.createObjectURL(new Blob([res.pgn], { type: "application/x-chess-pgn" }));
       const link = document.createElement("a");
@@ -257,13 +281,28 @@ export function ExplorerPage({
           </p>
         ) : null}
         <div className="toolbar">
-          <button type="button" className="button" onClick={() => dispatch({ type: "goto", ply: 0 })} aria-label="First position">
+          <button
+            type="button"
+            className="button"
+            onClick={() => dispatch({ type: "goto", ply: 0 })}
+            aria-label="First position"
+          >
             {"⏮"}
           </button>
-          <button type="button" className="button" onClick={() => dispatch({ type: "step", delta: -1 })} aria-label="Previous move">
+          <button
+            type="button"
+            className="button"
+            onClick={() => dispatch({ type: "step", delta: -1 })}
+            aria-label="Previous move"
+          >
             {"◀"}
           </button>
-          <button type="button" className="button" onClick={() => dispatch({ type: "step", delta: 1 })} aria-label="Next move">
+          <button
+            type="button"
+            className="button"
+            onClick={() => dispatch({ type: "step", delta: 1 })}
+            aria-label="Next move"
+          >
             {"▶"}
           </button>
           <button
@@ -275,7 +314,11 @@ export function ExplorerPage({
             {"⏭"}
           </button>
           <span className="toolbar__spacer" />
-          <button type="button" className="button" onClick={() => setOrientation((o) => (o === "white" ? "black" : "white"))}>
+          <button
+            type="button"
+            className="button"
+            onClick={() => setOrientation((o) => (o === "white" ? "black" : "white"))}
+          >
             Flip board
           </button>
           <button
@@ -283,6 +326,7 @@ export function ExplorerPage({
             className="button"
             onClick={() => {
               dispatch({ type: "reset" });
+              setGameTitle(null);
               setNotice(null);
             }}
           >
@@ -293,6 +337,13 @@ export function ExplorerPage({
               Practise from here
             </a>
           ) : null}
+          <CopyLinkButton
+            route={explorerRoute(
+              game.startFen,
+              game.moves.map((m) => m.uci),
+              game.cursor,
+            )}
+          />
         </div>
         {game.cursor < game.moves.length ? (
           <p className="muted small">Viewing an earlier position. A new move here replaces the later moves.</p>
@@ -341,6 +392,7 @@ export function ExplorerPage({
             cursor={game.cursor}
             onSelect={selectPly}
             onReview={setReview}
+            title={gameTitle}
           />
         </div>
 
@@ -350,6 +402,13 @@ export function ExplorerPage({
             A FEN describes one position. A PGN records a whole game; its main line is loaded so it can be stepped
             through.
           </p>
+          <GameLinkLoader
+            onLoad={async (pgn, ply) => {
+              setPgnText(pgn);
+              await importPgn(pgn, ply);
+            }}
+            onPasteInstead={() => pgnBox.current?.focus()}
+          />
           <label className="label" htmlFor="fen-input">
             Position (FEN)
           </label>
@@ -361,7 +420,12 @@ export function ExplorerPage({
               placeholder="Paste a FEN"
               onChange={(e) => setFenInput(e.target.value)}
             />
-            <button type="button" className="button button--primary" disabled={!fenInput.trim()} onClick={() => void loadFen()}>
+            <button
+              type="button"
+              className="button button--primary"
+              disabled={!fenInput.trim()}
+              onClick={() => void loadFen()}
+            >
               Load
             </button>
           </div>
@@ -369,6 +433,7 @@ export function ExplorerPage({
             Game (PGN)
           </label>
           <textarea
+            ref={pgnBox}
             id="pgn-input"
             className="input mono textarea"
             rows={5}
@@ -377,7 +442,12 @@ export function ExplorerPage({
             onChange={(e) => setPgnText(e.target.value)}
           />
           <div className="field-row">
-            <button type="button" className="button button--primary" disabled={!pgnText.trim()} onClick={() => void importPgn()}>
+            <button
+              type="button"
+              className="button button--primary"
+              disabled={!pgnText.trim()}
+              onClick={() => void importPgn()}
+            >
               Import game
             </button>
             <button type="button" className="button" onClick={() => void exportPgn()}>
@@ -401,7 +471,9 @@ export function ExplorerPage({
           <summary className="disclosure__summary">
             <span className="card__title">Position details</span>
             <span className="muted small">
-              {board.features ? "Material, pawn structure, mobility, the FEN and the position ID" : "The FEN and the position ID"}
+              {board.features
+                ? "Material, pawn structure, mobility, the FEN and the position ID"
+                : "The FEN and the position ID"}
             </span>
           </summary>
           <div className="field-row disclosure__body">

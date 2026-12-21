@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { replay } from "../board/rules";
 import { MoveList } from "../chessboard/MoveList";
+import { getProgress } from "../learning/store";
 import { MarkLegend } from "./MarkLegend";
 import type { GameReview } from "./review";
 import { ReviewPanel, clearReviewCache } from "./ReviewPanel";
@@ -86,6 +87,7 @@ async function renderPanel(uci: string[], scores: Record<number, number[]> = {},
 afterEach(() => {
   cleanup();
   clearReviewCache();
+  window.localStorage.clear();
 });
 
 describe("game review panel", () => {
@@ -111,6 +113,17 @@ describe("game review panel", () => {
     expect(review?.moves).toHaveLength(2);
     expect(screen.getByRole("slider", { name: /Evaluation graph/ })).toBeTruthy();
     expect(screen.getByRole("table")).toBeTruthy();
+    // The finished review is in the learning progress, with the counts the panel shows.
+    const [record] = getProgress().reviews;
+    expect(record).toMatchObject({ plies: 2, moves: "a2a3 a7a6", startFen: START, title: null });
+    expect(record?.white.blunders).toBe(review?.summary.white.blunders);
+  });
+
+  it("keeps single positions out of the review history", async () => {
+    await renderPanel([]);
+    fireEvent.click(screen.getByRole("button", { name: "Analyse position" }));
+    await screen.findByText("Engine lines from this position");
+    expect(getProgress().reviews).toEqual([]);
   });
 
   it("shows the judgement, the better options and a preview of an engine line", async () => {

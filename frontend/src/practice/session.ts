@@ -17,6 +17,8 @@ export interface PracticeSession {
   level: number;
   /** How the player ended the game early, if they did; the board decides every other ending. */
   ended: "resigned" | "draw" | null;
+  /** Set once the finished game is in the learning progress, so it is counted once. */
+  recorded?: boolean;
 }
 
 const UCI = /^[a-h][1-8][a-h][1-8][qrbn]?$/;

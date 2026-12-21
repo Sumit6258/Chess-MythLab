@@ -13,8 +13,8 @@ function StaticPrivacy() {
       <p className="lede">What this site stores, and what stays in the browser.</p>
       <div className="card prose">
         <p>
-          This public site is a set of static files with no Chess MythLab server behind it. There are no accounts,
-          no cookies set by Chess MythLab, no tracking and no third-party analytics.
+          This public site is a set of static files with no Chess MythLab server behind it. There are no accounts, no
+          cookies set by Chess MythLab, no tracking and no third-party analytics.
         </p>
         <p>
           Positions and games loaded on the analysis board are processed in the browser and are not sent anywhere.
@@ -22,19 +22,22 @@ function StaticPrivacy() {
         </p>
         <p>
           A few things are kept in this browser&apos;s own storage and never leave it: the colour theme, if the light
-          theme is chosen, a practice game in progress, so a reload continues it, and the puzzle level, motif and
-          solved puzzles. Clearing the site&apos;s data in the browser removes them. Puzzles are read from files on
-          this site; the links to a puzzle or its game on lichess.org open Lichess only when followed.
+          theme is chosen, a practice game in progress, so a reload continues it, the puzzle level and motif, and
+          learning progress (puzzle attempts, practice results and reviewed games with their moves). Progress leaves the
+          browser only as a file, when it is exported by hand. Clearing the site&apos;s data in the browser removes
+          them. Puzzles are read from files on this site; the links to a puzzle or its game on lichess.org open Lichess
+          only when followed.
         </p>
         <p>
-          &ldquo;Load a game from Chess.com&rdquo; on the analysis board is the one exception, and runs only when used:
-          the browser then asks the Chess.com Published-Data API (api.chess.com) for the named player&apos;s recent
-          games, without cookies or a referrer. Chess.com receives that request, including the network address, under
-          its own privacy policy. The games are shown and loaded in the browser only; nothing is stored.
+          Loading a game from Chess.com and opening a game link on the analysis board are the exceptions, and run only
+          when used. For Chess.com the browser asks the Published-Data API (api.chess.com) for the named player&apos;s
+          games; for a Lichess link it asks lichess.org for that one game. No cookies or referrer are sent. The site
+          asked receives the request, including the network address, under its own privacy policy. The game is loaded in
+          the browser only, and is remembered there only if it is reviewed.
         </p>
         <p>
-          Cloudflare delivers the site and processes network addresses and other technical request data as part of
-          doing so, under its own privacy policy.
+          Cloudflare delivers the site and processes network addresses and other technical request data as part of doing
+          so, under its own privacy policy.
         </p>
       </div>
     </div>
@@ -60,8 +63,10 @@ export function PrivacyPage() {
           addresses as part of doing so.
         </p>
         <p>
-          The colour theme, if the light theme is chosen, a practice game in progress and puzzle progress are kept in
-          the browser&apos;s own storage and are not sent to the server.
+          The colour theme, if the light theme is chosen, a practice game in progress and learning progress are kept in
+          the browser&apos;s own storage and are not sent to the server. Loading a game from Chess.com or opening a
+          Lichess or Chess.com game link asks that site for the game from the browser, without cookies, and only when
+          used.
         </p>
         <h2 className="card__title">With a GitHub account</h2>
         <p>
@@ -70,8 +75,8 @@ export function PrivacyPage() {
           identifier, is sent only to the Chess MythLab API and expires after {sessionDays} days without use.
         </p>
         <p>
-          Content created while signed in (datasets, uploaded PGN files, job history) is private to that account. Curated public
-          datasets are visible to everyone.
+          Content created while signed in (datasets, uploaded PGN files, job history) is private to that account.
+          Curated public datasets are visible to everyone.
         </p>
         <h2 className="card__title">Deletion</h2>
         <p>
@@ -80,19 +85,19 @@ export function PrivacyPage() {
           signing in again within those {grace} days allows cancelling.
         </p>
         <p>
-          For disaster recovery the server keeps backups, encrypted at rest, for up to {backups} days. Deleted data can remain in
-          a backup until that backup expires, so it is gone from all copies at most {grace + backups} days after the
-          request. Every deletion is recorded in a deletion ledger, which is applied again whenever a backup is
-          restored, so deleted data is never brought back into service.
+          For disaster recovery the server keeps backups, encrypted at rest, for up to {backups} days. Deleted data can
+          remain in a backup until that backup expires, so it is gone from all copies at most {grace + backups} days
+          after the request. Every deletion is recorded in a deletion ledger, which is applied again whenever a backup
+          is restored, so deleted data is never brought back into service.
         </p>
         <h2 className="card__title">Engine analyses</h2>
         <p>
-          Positions submitted for analysis are sent to the server, analysed and returned. They are not stored, except in short
-          technical logs used to diagnose engine failures.
+          Positions submitted for analysis are sent to the server, analysed and returned. They are not stored, except in
+          short technical logs used to diagnose engine failures.
         </p>
         <p className="muted small">
-          Chess MythLab is operated by Sumit Suman. Questions about personal data: use the contact details in the project's
-          SECURITY.md or SUPPORT.md on GitHub.
+          Chess MythLab is operated by Sumit Suman. Questions about personal data: use the contact details in the
+          project's SECURITY.md or SUPPORT.md on GitHub.
         </p>
       </div>
     </div>

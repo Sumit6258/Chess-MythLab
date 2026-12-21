@@ -4,6 +4,18 @@ All notable changes to Chess MythLab are documented in this file. The format fol
 
 ## [Unreleased]
 
+### Added (Milestone 7: game links and learning progress)
+
+- Game links on the analysis board. A Lichess link opens that game at the linked move, fetched by the browser from `lichess.org/game/export/<id>`. A Chess.com link needs the username of either player, because the Chess.com public API has no lookup by game number; the browser then searches that player's last 12 months, newest first. Only Lichess and Chess.com game URLs are accepted, checked before any request. Requests carry no cookies or referrer, can be cancelled, time out after 20 seconds and are capped in size. Missing games, rate limits, blocked connections, variant games and bad links are explained, with a button to paste the PGN instead.
+- Copy link buttons for games and positions (with the current move), puzzles and practice positions. The links are Chess MythLab URLs that hold only the position, moves or puzzle ID.
+- A Progress page (`#/progress`) in both builds: puzzle rating with its history, first-try accuracy by motif and level, weakest motifs, activity calendar and streaks, practice results by engine level, and reviewed games that can be reopened. The rating is Glicko-2 against each puzzle's Lichess rating; only the first try at a puzzle counts, and a hint, a wrong move or the shown solution counts as a miss.
+- Progress is kept in the browser only, with no account, server or sync. Export writes a versioned JSON file. Import checks every entry, shows what the file holds before anything changes, and merges by default; replacing or resetting needs a confirmation. Damaged, foreign and newer-version files are refused with a reason. A stored record that cannot be read is copied aside, never overwritten.
+
+### Changed (Milestone 7)
+
+- The Content-Security-Policy `connect-src` in `frontend/public/_headers` allows `https://lichess.org` as well as `https://api.chess.com`.
+- Puzzles solved before this version are carried over into the progress record.
+
 ### Fixed (Milestone 6)
 
 - `mythlab puzzles build` rejected every row of the real Lichess puzzle database. The database writes game links as `https://lichess.org/game/<id>...`, but the reader only accepted `https://lichess.org/<id>...`, so every row was counted as unreadable. Both forms are now accepted, and the source game ID used for duplicate detection is taken from the matched pattern (with the old slicing it would have been `game` for every puzzle, leaving one puzzle in the whole selection). The test fixtures now use the real link form, and regression tests use real records from the database.

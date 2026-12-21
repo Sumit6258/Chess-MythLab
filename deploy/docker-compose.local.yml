@@ -8,7 +8,7 @@
 x-local-app: &local-app
   env_file: !reset []
   environment:
-    CHESSMYTHLAB_MODE: public
+    CHESSMYTHLAB_MODE: local
     CHESSMYTHLAB_ALLOWED_ORIGINS: http://localhost:5173
     CHESSMYTHLAB_FRONTEND_URL: http://localhost:5173
     CHESSMYTHLAB_PUBLIC_API_URL: http://localhost:8000

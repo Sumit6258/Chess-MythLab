@@ -195,7 +195,20 @@ export function HomePage() {
             </a>
           </div>
         </div>
-        <p className="small muted home__later">Learning progress is in development.</p>
+        <div className="questions__row">
+          <div>
+            <p className="questions__question">Progress</p>
+            <p className="small muted">
+              A puzzle rating, accuracy by motif, streaks, practice results and reviewed games, kept in this browser
+              with export and import.
+            </p>
+          </div>
+          <div className="questions__action">
+            <a className="button" href="#/progress">
+              See progress
+            </a>
+          </div>
+        </div>
       </section>
     </div>
   );

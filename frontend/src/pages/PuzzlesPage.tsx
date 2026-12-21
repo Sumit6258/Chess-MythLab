@@ -15,7 +15,9 @@ import {
   loadIndex,
 } from "../puzzles/data";
 import { PuzzleTrainer } from "../puzzles/PuzzleTrainer";
-import { loadProgress, pickNext, saveProgress, withSolved } from "../puzzles/progress";
+import { puzzleRating, ratingChange } from "../learning/stats";
+import { getProgress, markPuzzleSolved, recordPuzzleAttempt, useProgress } from "../learning/store";
+import { loadProgress, pickNext, saveProgress } from "../puzzles/progress";
 import { isStatic } from "../services/mode";
 
 interface Props {
@@ -36,6 +38,10 @@ export function PuzzlesPage({ initialBand = null, initialId = null, delayMs, ran
   const [current, setCurrent] = useState<Puzzle | null>(null);
   const [allSolved, setAllSolved] = useState(false);
   const [wantedId, setWantedId] = useState<string | null>(initialId);
+  const learning = useProgress();
+  const solvedIds = learning.puzzles.solved;
+  const [lastChange, setLastChange] = useState<number | null>(null);
+  const rating = useMemo(() => puzzleRating(learning.puzzles.attempts), [learning.puzzles.attempts]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -71,11 +77,11 @@ export function PuzzlesPage({ initialBand = null, initialId = null, delayMs, ran
 
   const next = useCallback(
     (currentId: string | null) => {
-      const choice = pickNext(filtered, progress.solved, currentId, random);
+      const choice = pickNext(filtered, solvedIds, currentId, random);
       setCurrent(choice.puzzle);
       setAllSolved(choice.allSolved);
     },
-    [filtered, progress.solved, random],
+    [filtered, solvedIds, random],
   );
 
   // A new band or motif starts with a fresh puzzle (or the linked one).
@@ -87,7 +93,7 @@ export function PuzzlesPage({ initialBand = null, initialId = null, delayMs, ran
       setWantedId(null);
       return;
     }
-    const choice = pickNext(filtered, progress.solved, null, random);
+    const choice = pickNext(filtered, solvedIds, null, random);
     setCurrent(choice.puzzle);
     setAllSolved(choice.allSolved);
     // Only a change of the puzzle list should pick a new puzzle, not a solve.
@@ -111,12 +117,22 @@ export function PuzzlesPage({ initialBand = null, initialId = null, delayMs, ran
   };
 
   const solved = (id: string) => {
-    const updated = withSolved(progress, id);
-    setProgress(updated);
-    saveProgress(updated);
+    markPuzzleSolved(id);
   };
 
-  const solvedInBand = puzzles ? puzzles.filter((p) => progress.solved.includes(p.id)).length : 0;
+  const attempted = (puzzle: Puzzle, ok: boolean) => {
+    const before = getProgress().puzzles.attempts;
+    const after = recordPuzzleAttempt({
+      id: puzzle.id,
+      rating: puzzle.rating,
+      band: band?.id ?? "b1",
+      motif: puzzle.motif,
+      ok,
+    });
+    setLastChange(ratingChange(before, after.puzzles.attempts));
+  };
+
+  const solvedInBand = puzzles ? puzzles.filter((p) => solvedIds.includes(p.id)).length : 0;
   const motifLabel = (id: string) => index?.motifs.find((m) => m.id === id)?.label ?? id;
 
   return (
@@ -190,6 +206,13 @@ export function PuzzlesPage({ initialBand = null, initialId = null, delayMs, ran
                     </option>
                   ))}
               </select>
+              <p className="small puzzle__rating">
+                Puzzle rating <strong>{Math.round(rating.rating)}</strong>
+                {lastChange !== null && Math.round(lastChange) !== 0
+                  ? ` (${lastChange > 0 ? "+" : "−"}${Math.abs(Math.round(lastChange))})`
+                  : ""}
+                {rating.provisional ? ", provisional" : ""}. <a href="#/progress">Progress</a>
+              </p>
               <p className="small muted puzzle__count">
                 {puzzles ? `${solvedInBand} of ${puzzles.length} solved at this level` : "Loading this level."}
                 {allSolved && current ? ". Every puzzle here is solved; they repeat now." : ""}
@@ -208,8 +231,10 @@ export function PuzzlesPage({ initialBand = null, initialId = null, delayMs, ran
               key={current.id}
               puzzle={current}
               onSolved={solved}
+              onAttempt={(ok) => attempted(current, ok)}
               onNext={() => next(current.id)}
               delayMs={delayMs}
+              shareRoute={`#/puzzles?band=${band.id}&id=${current.id}`}
             />
           ) : puzzles && filtered.length === 0 ? (
             <p className="muted">No puzzles with this motif at this level.</p>

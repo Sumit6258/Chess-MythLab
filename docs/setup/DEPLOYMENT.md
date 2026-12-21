@@ -37,11 +37,11 @@ The build stops with an error instead of guessing when the settings conflict: `V
 | Custom domain | `chess.sumitsuman.com`, unchanged |
 | Functions, KV, R2, D1 | none |
 
-`frontend/public/_headers` sets the security headers. Its `connect-src` allows the site's own origin, which serves `/research/`, and `https://api.chess.com`, which the analysis board asks for a player's recent games when a visitor uses "Load a game from Chess.com"; published research files are cached for five minutes. `script-src` includes `'wasm-unsafe-eval'` so the game review's WebAssembly engine can compile; it does not allow `eval()`.
+`frontend/public/_headers` sets the security headers. Its `connect-src` allows the site's own origin, which serves `/research/`, `https://lichess.org`, used when a visitor opens a Lichess game link, and `https://api.chess.com`, which the analysis board asks for a player's recent games when a visitor uses "Load a game from Chess.com"; published research files are cached for five minutes. `script-src` includes `'wasm-unsafe-eval'` so the game review's WebAssembly engine can compile; it does not allow `eval()`.
 
 ### Games from Chess.com
 
-The analysis board's "Load a game from Chess.com" makes plain GET requests from the visitor's browser to `https://api.chess.com/pub/player/...`, with no cookies and no referrer, and only when the visitor asks. Whether a browser may read the answer depends on the CORS headers Chess.com sends, which could not be confirmed while building this feature. Before deploying, check it on the local static build (`npm run build:static`, then `npx vite preview --mode static`): open the analysis board, load a known player's games, and watch the browser console. If Chess.com does not allow it, the page shows how to paste a game's PGN instead and nothing else breaks.
+The analysis board's "Load a game from Chess.com" makes plain GET requests from the visitor's browser to `https://api.chess.com/pub/player/...`, with no cookies and no referrer, and only when the visitor asks. Whether a browser may read the answer depends on the CORS headers Chess.com sends, which could not be confirmed while building this feature. Before deploying, check it on the local static build (`npm run build:static`, then `npx vite preview --mode static`): open the analysis board, load a known player's games, and watch the browser console. If Chess.com does not allow it, the page shows how to paste a game's PGN instead and nothing else breaks. Opening a Lichess game link makes one GET request to `https://lichess.org/game/export/<id>` in the same way, which is why `connect-src` also names `https://lichess.org`. Learning progress never leaves the browser except as a file the visitor exports.
 
 ### The game review engine
 

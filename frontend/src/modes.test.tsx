@@ -283,8 +283,9 @@ describe("published research catalogue", () => {
     const shipped = JSON.parse(readFileSync("public/research/catalogue.json", "utf-8")) as unknown;
     expect(parseCatalogue(shipped)).toEqual(EMPTY_CATALOGUE);
     const headers = readFileSync("public/_headers", "utf-8");
-    // Only the site itself and Chess.com's Published-Data API, never an API of this site.
-    expect(headers).toMatch(/connect-src 'self' https:\/\/api\.chess\.com;/);
+    // Only the site itself, Chess.com's Published-Data API and Lichess (one game's PGN, for game
+    // links), never an API of this site.
+    expect(headers).toMatch(/connect-src 'self' https:\/\/api\.chess\.com https:\/\/lichess\.org;/);
     expect(headers).not.toMatch(/sumitsuman\.com\/api|api\.chess\.sumitsuman|127\.0\.0\.1|localhost/);
   });
 

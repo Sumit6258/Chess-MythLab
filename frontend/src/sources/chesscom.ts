@@ -154,6 +154,50 @@ export async function recentGames(
   return games.slice(0, MAX_LISTED);
 }
 
+/** How many monthly archives a game-link search reads at most, newest first. */
+export const MAX_SEARCH_MONTHS = 12;
+
+/**
+ * Find one game from a Chess.com game link. The public API has no lookup by
+ * game ID, so the player's monthly archives are read newest first until the
+ * game appears: at most ``maxMonths`` requests, one at a time, cancellable.
+ */
+export async function findGame(
+  username: string,
+  link: { kind: "live" | "daily"; id: string },
+  options: {
+    signal?: AbortSignal;
+    fetchImpl?: Fetch;
+    maxMonths?: number;
+    onMonth?: (month: string, index: number, total: number) => void;
+  } = {},
+): Promise<ChessComGame> {
+  const name = validateUsername(username);
+  if (!/^\d{1,15}$/.test(link.id)) throw new ChessComError("invalid", "That is not a Chess.com game number.");
+  const fetchImpl = options.fetchImpl ?? fetch.bind(globalThis);
+  const archives = await getJson(`${API_ROOT}${name}/games/archives`, `player "${username.trim()}"`, fetchImpl, options.signal);
+  const list = (archives as { archives?: unknown })?.archives;
+  if (!Array.isArray(list)) throw new ChessComError("unavailable", "Chess.com returned the archive list in an unexpected format.");
+  const months = list
+    .filter((u): u is string => typeof u === "string" && ARCHIVE_URL.test(u) && u.toLowerCase().startsWith(`${API_ROOT}${name}/`))
+    .sort()
+    .reverse()
+    .slice(0, Math.max(1, Math.min(options.maxMonths ?? MAX_SEARCH_MONTHS, MAX_SEARCH_MONTHS)));
+  const wanted = `/game/${link.kind}/${link.id}`;
+  for (const [index, month] of months.entries()) {
+    options.onMonth?.(month.slice(-7).replace("/", "-"), index + 1, months.length);
+    const games = parseGames(await getJson(month, "games of that month", fetchImpl, options.signal));
+    const found = games.find((g) => g.url.endsWith(wanted) || g.url.endsWith(`/game/${link.id}`));
+    if (found) return found;
+  }
+  throw new ChessComError(
+    "not_found",
+    months.length
+      ? `That game is not among ${username.trim()}'s standard games of the last ${months.length} month${months.length === 1 ? "" : "s"}. Check the username, or paste the PGN.`
+      : `${username.trim()} has no games on Chess.com.`,
+  );
+}
+
 /** The result as written in a PGN, for example 1-0 or ½-½. */
 export function outcome(game: ChessComGame): string {
   if (game.white.result === "win") return "1-0";

@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { MiniBoard } from "../experiments/MiniBoard";
+import { recordReview } from "../learning/store";
 import type { PlayedMove } from "../types/api";
 import {
   ENGINE_DOWNLOAD_BYTES,
@@ -45,6 +46,8 @@ interface Props {
   onSelect: (ply: number) => void;
   /** Reports the review for the current game (or null) so the board and move list can show it. */
   onReview: (review: GameReview | null) => void;
+  /** "White vs Black" from the PGN, for the review history. */
+  title?: string | null;
   /** For tests: a stand-in for the engine worker. */
   workerFactory?: WorkerFactory;
 }
@@ -93,7 +96,15 @@ function Line({
               key={key}
               type="button"
               className={`move${index === 0 ? " move--lead" : ""}${active === `${move.fen}` ? " move--current" : ""}`}
-              onClick={() => onPreview(move, alternative.moves.slice(0, index + 1).map((m) => m.san).join(" "))}
+              onClick={() =>
+                onPreview(
+                  move,
+                  alternative.moves
+                    .slice(0, index + 1)
+                    .map((m) => m.san)
+                    .join(" "),
+                )
+              }
             >
               {move.san}
             </button>
@@ -105,7 +116,7 @@ function Line({
   );
 }
 
-export function ReviewPanel({ startFen, moves, cursor, onSelect, onReview, workerFactory }: Props) {
+export function ReviewPanel({ startFen, moves, cursor, onSelect, onReview, title = null, workerFactory }: Props) {
   const device = useRef(deviceProfile()).current;
   const [presetId, setPresetId] = useState<PresetId>(device.defaultPreset);
   const [review, setReview] = useState<GameReview | null>(null);
@@ -138,34 +149,57 @@ export function ReviewPanel({ startFen, moves, cursor, onSelect, onReview, worke
     controllerRef.current = controller;
     setPreview(null);
     setPhase({ kind: "running", done: 0, total: positions, paused: false });
-    const engine = engineRef.current ?? new UciEngine(workerFactory ?? browserWorkerFactory(), { hashMb: device.hashMb });
+    const engine =
+      engineRef.current ?? new UciEngine(workerFactory ?? browserWorkerFactory(), { hashMb: device.hashMb });
     engineRef.current = engine;
     if (CACHE.size > CACHE_LIMIT) CACHE.clear();
     try {
       await engine.newGame();
-      const result = await reviewGame(startFen, moves, (position, limits, signal) => engine.search(position, limits, signal), {
-        limits: { depth: preset.depth, movetimeMs: preset.movetimeMs, multipv: preset.multipv },
-        signal: controller.signal,
-        cache: CACHE,
-        whenAllowed: async () => {
-          if (document.visibilityState === "hidden") {
-            setPhase((p) => (p.kind === "running" ? { ...p, paused: true } : p));
-            await whenVisible();
-            setPhase((p) => (p.kind === "running" ? { ...p, paused: false } : p));
-          }
+      const result = await reviewGame(
+        startFen,
+        moves,
+        (position, limits, signal) => engine.search(position, limits, signal),
+        {
+          limits: { depth: preset.depth, movetimeMs: preset.movetimeMs, multipv: preset.multipv },
+          signal: controller.signal,
+          cache: CACHE,
+          whenAllowed: async () => {
+            if (document.visibilityState === "hidden") {
+              setPhase((p) => (p.kind === "running" ? { ...p, paused: true } : p));
+              await whenVisible();
+              setPhase((p) => (p.kind === "running" ? { ...p, paused: false } : p));
+            }
+          },
+          onProgress: (done, total, partial) => {
+            setReview(partial);
+            setPhase({ kind: "running", done, total, paused: false });
+          },
         },
-        onProgress: (done, total, partial) => {
-          setReview(partial);
-          setPhase({ kind: "running", done, total, paused: false });
-        },
-      });
+      );
       setReview(result);
       setPhase({ kind: "done" });
+      // Single positions are analysed here too, but only games go into the review history.
+      if (result.complete && result.uci.length > 0) {
+        const side = (k: "white" | "black") => ({
+          inaccuracies: result.summary[k].inaccuracies,
+          mistakes: result.summary[k].mistakes,
+          blunders: result.summary[k].blunders,
+          acpl: result.summary[k].acpl === null ? null : Math.round(result.summary[k].acpl),
+        });
+        recordReview({
+          title,
+          startFen: result.startFen,
+          moves: result.uci,
+          white: side("white"),
+          black: side("black"),
+        });
+      }
     } catch (error) {
       if ((error as Error).name === "AbortError") {
         setPhase({ kind: "idle" });
       } else {
-        const message = error instanceof EngineError ? error.message : `The review stopped: ${(error as Error).message}`;
+        const message =
+          error instanceof EngineError ? error.message : `The review stopped: ${(error as Error).message}`;
         setPhase({ kind: "error", message });
       }
     } finally {
@@ -183,7 +217,10 @@ export function ReviewPanel({ startFen, moves, cursor, onSelect, onReview, worke
   const position = current?.positions[cursor];
   const moveReview = current?.moves.find((m) => m.ply === cursor);
   const before = cursor > 0 ? current?.positions[cursor - 1] : undefined;
-  const betterOptions = moveReview && moveReview.classification !== "best" && moveReview.classification !== "forced" ? before?.alternatives ?? [] : [];
+  const betterOptions =
+    moveReview && moveReview.classification !== "best" && moveReview.classification !== "forced"
+      ? (before?.alternatives ?? [])
+      : [];
   const explanation = moveReview && before && position ? explainMove(moveReview, before, position) : null;
   const showPreview = (move: PvMove, label: string) => setPreview({ fen: move.fen, label });
 
@@ -198,7 +235,13 @@ export function ReviewPanel({ startFen, moves, cursor, onSelect, onReview, worke
         <legend className="label">Depth</legend>
         {PRESET_ORDER.map((id) => (
           <label key={id} className="review__preset">
-            <input type="radio" name="review-preset" value={id} checked={presetId === id} onChange={() => setPresetId(id)} />
+            <input
+              type="radio"
+              name="review-preset"
+              value={id}
+              checked={presetId === id}
+              onChange={() => setPresetId(id)}
+            />
             <span>
               <strong>{PRESETS[id].label}</strong>
               <span className="muted small"> {PRESETS[id].description}</span>
@@ -298,7 +341,9 @@ export function ReviewPanel({ startFen, moves, cursor, onSelect, onReview, worke
                       </span>
                     ) : null}
                     {judgementText(moveReview)}.
-                    {!explanation && moveReview.best && moveReview.classification !== "best" ? ` Best was ${moveReview.best.san}.` : ""}
+                    {!explanation && moveReview.best && moveReview.classification !== "best"
+                      ? ` Best was ${moveReview.best.san}.`
+                      : ""}
                     {moveReview.missed === "mate" ? " A forced mate was available." : ""}
                     {moveReview.missed === "win" ? " A winning continuation was missed." : ""}
                   </p>
@@ -324,7 +369,9 @@ export function ReviewPanel({ startFen, moves, cursor, onSelect, onReview, worke
                               type="button"
                               className="review__compare-move"
                               aria-label={`Preview the position after ${explanation.best.move.san}`}
-                              onClick={() => explanation.best && showPreview(explanation.best.move, explanation.best.move.san)}
+                              onClick={() =>
+                                explanation.best && showPreview(explanation.best.move, explanation.best.move.san)
+                              }
                             >
                               {moveNumber(before)} {explanation.best.move.san}
                             </button>
@@ -337,7 +384,9 @@ export function ReviewPanel({ startFen, moves, cursor, onSelect, onReview, worke
                       <strong>Why: </strong>
                       {explanation.reason}
                     </p>
-                    <p className="muted small">Scores are from White's side: plus favours White, minus favours Black.</p>
+                    <p className="muted small">
+                      Scores are from White's side: plus favours White, minus favours Black.
+                    </p>
                   </div>
                 ) : null}
 
@@ -373,7 +422,12 @@ export function ReviewPanel({ startFen, moves, cursor, onSelect, onReview, worke
                 ) : null}
                 {preview ? (
                   <div className="review__preview">
-                    <MiniBoard id="review-preview" fen={preview.fen} label={preview.label} caption="Position in the engine line" />
+                    <MiniBoard
+                      id="review-preview"
+                      fen={preview.fen}
+                      label={preview.label}
+                      caption="Position in the engine line"
+                    />
                     <button type="button" className="button" onClick={() => setPreview(null)}>
                       Close preview
                     </button>

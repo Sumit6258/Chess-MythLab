@@ -353,6 +353,18 @@ The analysis board's game review (`frontend/src/analysis/`) runs Stockfish in th
 
 `frontend/src/puzzles/` reads the packs from `/research/puzzles/` on the public site and from `/api/puzzles/` in the local lab (`data.ts`, which checks the format and drops malformed puzzles). The index lists the bands; choosing one downloads that band's file only, cached for the page's lifetime. `PuzzleTrainer.tsx` shows the position before the opponent's move, plays it, and judges each move: the stored move, or any move the board service reports as checkmate. The board is locked while a move is checked, so a fast second move cannot be judged against a stale position. `progress.ts` keeps the level, motif and solved IDs in `localStorage` under `chess-mythlab-puzzles` (at most 5,000 IDs) and picks an unsolved puzzle next.
 
+### 5.3.2 Game links
+
+`frontend/src/links/gameLinks.ts` parses a link with the URL parser and accepts only exact Lichess and Chess.com hosts and known game paths; the request URL is built from the validated game ID, never from the pasted text. A Lichess game is one GET to `lichess.org/game/export/<id>` with only the CORS-safelisted `Accept` header, so there is no preflight. Lichess documents its cross-origin header for successful answers only, so a missing game can look like a blocked connection; the message covers both. A Chess.com game is found by `findGame` in `sources/chesscom.ts`, which reads one player's monthly archives one at a time, newest first, at most 12. Variant games are refused, because the board plays standard chess.
+
+Share links are hash routes: `#/explorer?fen=...&moves=...&ply=...`, `#/puzzles?band=...&id=...` and `#/practice?fen=...`. The part after `#` is not sent to the server, and player names are not included.
+
+### 5.3.3 Learning progress
+
+`frontend/src/learning/store.ts` keeps one versioned record in `localStorage` under `chess-mythlab-progress`: puzzle attempts and solved IDs, practice results and review summaries, each list capped. It is separate from the lab's database, datasets and experiments, and works the same in both builds. Every entry is validated on load and on import. `mergeProgress` unions two records, so importing the same file twice changes nothing. An unreadable record is copied to `chess-mythlab-progress-unreadable` before a new one starts; if that copy fails, saving stays off and the page says so.
+
+Nothing derived is stored. `stats.ts` replays the rating from the attempts, so merged records give the same rating on every device. `glicko.ts` implements Glickman's published algorithm and is tested against the worked example in his paper. Each first try is one rating period against the puzzle's Lichess rating (deviation 80). A new rating starts at 1500 with deviation 200, not the paper's 350, so one early miss does not cost over 400 points.
+
 ### 5.4 Themes and the Support dialog
 
 Colour tokens are role names (surfaces, text, accent, evidence, charts) defined in `frontend/src/styles/tokens.css`; `:root[data-theme="light"]` redefines them for the light theme. Components read only tokens, so both themes apply everywhere. Colours that depict White and Black (`--side-white`, `--side-black`, the evaluation bar) and the board squares do not change between themes. `frontend/src/theme/theme.ts` sets the attribute and keeps the choice in `localStorage` under `chess-mythlab-theme`; `public/theme-boot.js`, a same-origin script in `index.html`, applies it before the first paint because the CSP forbids inline scripts.

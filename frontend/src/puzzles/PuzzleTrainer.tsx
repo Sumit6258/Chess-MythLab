@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { boardService } from "../board/service";
+import { CopyLinkButton } from "../links/CopyLinkButton";
 import { SpecimenBoard } from "../chessboard/SpecimenBoard";
 import { fenPieces } from "../chessboard/game";
 import type { BoardStateResponse, Colour } from "../types/api";
@@ -38,12 +39,20 @@ interface Props {
   puzzle: Puzzle;
   /** Called once when the puzzle is solved; ``clean`` means no wrong move, hint or shown solution. */
   onSolved: (id: string, clean: boolean) => void;
+  /**
+   * Called once per showing, at the first decisive moment: ``true`` for a clean
+   * solve, ``false`` at the first wrong move, hint or shown solution. This is
+   * what the puzzle rating counts.
+   */
+  onAttempt?: (ok: boolean) => void;
   onNext: () => void;
   /** Delay before the opponent's moves, in ms (tests pass 0). */
   delayMs?: number;
+  /** A Chess MythLab link that opens this puzzle, for sharing. */
+  shareRoute?: string;
 }
 
-export function PuzzleTrainer({ puzzle, onSolved, onNext, delayMs }: Props) {
+export function PuzzleTrainer({ puzzle, onSolved, onAttempt, onNext, delayMs, shareRoute }: Props) {
   const board = boardService();
   const delay = delayMs ?? (prefersReducedMotion() ? 120 : 550);
   const solver = solverColour(puzzle.fen);
@@ -61,6 +70,12 @@ export function PuzzleTrainer({ puzzle, onSolved, onNext, delayMs }: Props) {
   const timers = useRef<number[]>([]);
   const live = useRef(true);
   const reported = useRef(false);
+  const decided = useRef(false);
+  const decide = (ok: boolean) => {
+    if (decided.current) return;
+    decided.current = true;
+    onAttempt?.(ok);
+  };
 
   const later = useCallback((fn: () => void, ms: number) => {
     timers.current.push(window.setTimeout(fn, ms));
@@ -114,6 +129,7 @@ export function PuzzleTrainer({ puzzle, onSolved, onNext, delayMs }: Props) {
     setPhase("solved");
     setFeedback({ kind: "right", text });
     setHint(0);
+    decide(clean);
     if (!reported.current) {
       reported.current = true;
       onSolved(puzzle.id, clean);
@@ -167,16 +183,19 @@ export function PuzzleTrainer({ puzzle, onSolved, onNext, delayMs }: Props) {
     } catch {
       // An illegal move cannot reach here (the board only offers legal ones); treat it as wrong.
     }
+    decide(false);
     setMistakes((n) => n + 1);
     setFeedback({ kind: "wrong", text: "Not the move. Try again." });
   };
 
   const giveHint = () => {
+    decide(false);
     setHelped(true);
     setHint((h) => Math.min(h + 1, 2));
   };
 
   const showSolution = () => {
+    decide(false);
     setHelped(true);
     setHint(0);
     setPhase("shown");
@@ -321,6 +340,7 @@ export function PuzzleTrainer({ puzzle, onSolved, onNext, delayMs }: Props) {
             ) : null}
             . Played {puzzle.plays.toLocaleString("en")} times on Lichess.
           </p>
+          {shareRoute ? <CopyLinkButton route={shareRoute} label="Copy link to this puzzle" /> : null}
         </div>
       </div>
     </div>
