@@ -8,10 +8,11 @@
     "tag": "v19.0.2",
     "commit": "6ab3d63f7fe06d609b113f1caff2eac039542843",
     "network_urls": [
+      "https://raw.githubusercontent.com/Sumit6258/chess-mythlab-stockfish-source/chess-mythlab-v19.0.2-source/source-assets/nn-61e7af4bb97d.nnue",
       "https://tests.stockfishchess.org/api/nn/nn-61e7af4bb97d.nnue",
       "https://github.com/official-stockfish/networks/raw/master/nn-61e7af4bb97d.nnue"
     ],
-    "mirror": null
+    "mirror": "https://github.com/Sumit6258/chess-mythlab-stockfish-source/tree/chess-mythlab-v19.0.2-source"
   },
   "files": {
     "stockfish-19-lite-single.js": {
