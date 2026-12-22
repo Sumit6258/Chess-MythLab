@@ -47,11 +47,11 @@ The analysis board's "Load a game from Chess.com" makes plain GET requests from 
 
 Every build (`npm run dev`, `npm run build`, `npm run build:static`) first runs `scripts/copy-engine.mjs`. It copies Stockfish.js 19.0.2 (lite, single-threaded, about 1.9 MB) from the pinned npm package into `frontend/public/engine/`, checks each file's SHA-256 against `frontend/engine/engine.json`, and adds the GPL text and a notice saying where the engine's source is. It stops the build on any mismatch. Nothing is downloaded at build time beyond `npm ci`; note that the npm package is about 200 MB installed, because it also contains the full engine builds the site does not use.
 
-The engine is GPL-3.0 and the site distributes it, so before deploying it the owner keeps a mirror of its source: see "Stockfish in the browser" in [THIRD_PARTY_AUDIT.md](../legal/THIRD_PARTY_AUDIT.md). Engine files are cached for one day.
+The engine is GPL-3.0 and the site distributes it, so the owner keeps a public mirror of its source: see "Stockfish in the browser" in [THIRD_PARTY_AUDIT.md](../legal/THIRD_PARTY_AUDIT.md). Engine files are cached for one day.
 
 ### Deploying (the owner's steps)
 
-1. Before the first deployment with the game review: create the source mirror and set `"mirror"` in `frontend/engine/engine.json` (see the audit).
+1. Check that the Stockfish source mirror named under `"mirror"` in `frontend/engine/engine.json` is public and opens without signing in (see the audit). A new engine version needs a new snapshot there first.
 2. Confirm the Git identity, then commit and push to `main`.
 3. In the Cloudflare dashboard, open the Pages project for `chess.sumitsuman.com`, then **Settings > Build**: check the production branch, root directory, build command and output directory in the table above.
 4. In **Settings > Variables and Secrets**, add `VITE_APP_MODE` = `static` for Production and Preview, and delete `VITE_API_BASE` if it exists.

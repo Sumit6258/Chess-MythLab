@@ -108,17 +108,24 @@ The game review runs Stockfish in the visitor's browser. Unlike the server, this
 |---|---|
 | Section 4: keep the notices and give recipients the licence | `COPYING.txt` (the licence, copied from the package) and `NOTICE.txt` sit next to the engine under `/engine/`; the About page names the engine and links both |
 | Section 6(d): equivalent access to the Corresponding Source, with clear directions next to the object code | `NOTICE.txt` names the repository `https://github.com/nmrugg/stockfish.js`, tag `v19.0.2`, commit `6ab3d63f7fe06d609b113f1caff2eac039542843`, the network file and where the build downloads it, and the build instructions |
-| Section 6(d): the distributor remains responsible for keeping the source available while the engine is offered | Owner step before deploying (below): a mirror under the owner's control |
+| Section 6(d): the distributor remains responsible for keeping the source available while the engine is offered | The owner keeps a [source mirror](https://github.com/Sumit6258/chess-mythlab-stockfish-source/tree/chess-mythlab-v19.0.2-source), listed in `NOTICE.txt` next to the upstream repository (details below) |
 | No added restrictions, unmodified copies | The build copies the files byte for byte and stops if any SHA-256 differs from `frontend/engine/engine.json` |
 | The repository itself | It contains no engine files: the package is a pinned dependency installed by npm, and `frontend/public/engine/` is generated and ignored by Git |
 
-**Owner steps before the engine is deployed.**
+**The source mirror (in place since 22 December 2026).** The repository [`Sumit6258/chess-mythlab-stockfish-source`](https://github.com/Sumit6258/chess-mythlab-stockfish-source/tree/chess-mythlab-v19.0.2-source), tag `chess-mythlab-v19.0.2-source`, holds the corresponding source for the distributed engine:
 
-1. Create a free fork of `nmrugg/stockfish.js` under the owner's GitHub account that contains tag `v19.0.2`, and add the file `nn-61e7af4bb97d.nnue` to it (for example as a release asset of that tag). The network was not downloaded from this workspace, so its hash has not been checked here: Stockfish names networks after the first 12 hexadecimal digits of their SHA-256, so the file's SHA-256 must start with `61e7af4bb97d`.
-2. Put the fork's URL in `"mirror"` in `frontend/engine/engine.json`. The notice then lists it next to the upstream repository.
-3. Keep the fork for as long as the site serves this engine, and for a new engine version repeat these steps for its tag.
+- The complete Stockfish.js source tree at tag `v19.0.2`, commit `6ab3d63f7fe06d609b113f1caff2eac039542843`, including the licence and the build script. Compared file by file with upstream, it is identical apart from the added `CORRESPONDING-SOURCE.md` and `source-assets/`.
+- The neural network, `source-assets/nn-61e7af4bb97d.nnue`. Its SHA-256 is `61e7af4bb97d51eeeb25d322916f86513b5cd3a827ce189c98c6e31946f99e5b`. Stockfish names networks after the first 12 hexadecimal digits of their SHA-256, so this confirms the file.
+- `CORRESPONDING-SOURCE.md`, which identifies the engine build and gives the build steps.
 
-Upstream links alone also satisfy the wording of section 6(d), but the obligation to keep the source available stays with the site owner, and an upstream repository can disappear. Stockfish's authors have enforced the GPL before (the settlement with ChessBase in 2022), so these steps are worth doing properly.
+`frontend/engine/engine.json` records the mirror and the mirrored network file, and every build writes both into `/engine/NOTICE.txt`. The engine has not been rebuilt from the mirror as part of this check.
+
+**What the owner keeps doing.**
+
+1. Keep the mirror and its tag public for as long as the site serves this engine.
+2. For a new engine version, add a new tagged snapshot with that version's source and network, then update `engine.json`.
+
+Upstream links alone also satisfy the wording of section 6(d), but the obligation to keep the source available stays with the site owner, and an upstream repository can disappear. Stockfish's authors have enforced the GPL before (the settlement with ChessBase in 2022), so the mirror is worth keeping in order.
 
 ## 6. Data
 
