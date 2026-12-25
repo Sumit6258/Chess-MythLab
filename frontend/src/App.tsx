@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { AppShell, type Route } from "./components/AppShell";
+import { ChessCoursePage } from "./course";
 import { AboutPage } from "./pages/AboutPage";
 import { AccountPage } from "./pages/AccountPage";
 import { EnginesPage } from "./pages/EnginesPage";
@@ -26,6 +27,7 @@ const ROUTES: readonly Route[] = [
   "explorer",
   "practice",
   "puzzles",
+  "learn",
   "progress",
   "foundry",
   "experiments",
@@ -139,6 +141,7 @@ export function App() {
           ) : null}
           {route === "practice" ? <PracticePage key={initialFen ?? "saved"} initialFen={initialFen} /> : null}
           {route === "progress" ? <ProgressPage /> : null}
+          {route === "learn" ? <ChessCoursePage /> : null}
           {route === "puzzles" ? (
             <PuzzlesPage key={hash} initialBand={puzzleLink.band} initialId={puzzleLink.id} />
           ) : null}
@@ -160,6 +163,7 @@ export function App() {
         ) : null}
         {route === "practice" ? <PracticePage key={initialFen ?? "saved"} initialFen={initialFen} /> : null}
         {route === "progress" ? <ProgressPage /> : null}
+        {route === "learn" ? <ChessCoursePage /> : null}
         {route === "puzzles" ? (
           <PuzzlesPage key={hash} initialBand={puzzleLink.band} initialId={puzzleLink.id} />
         ) : null}
