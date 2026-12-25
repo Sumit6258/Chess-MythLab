@@ -88,8 +88,8 @@ export default function ChessCoursePage() {
             Learn chess one move at a time.
           </h1>
           <p className="hero__lede">
-            {FLAT.length} short lessons in {COURSE.length} units, from how the pieces move to tactics, endgames and
-            advanced strategy. You make every move on the board yourself, and each answer comes with a one-line reason.
+            {FLAT.length} short lessons in {COURSE.length} units, from how the pieces move to tactics, endgames,
+            strategy and master level theory and classic games. You make every move on the board yourself, and each answer comes with a one-line reason.
           </p>
           <div className="hero__actions">
             {nextLesson ? (
@@ -118,7 +118,7 @@ export default function ChessCoursePage() {
 
       <section className="home__section" aria-labelledby="units-title">
         <h2 id="units-title" className="section__title">
-          The units, in the order of the book
+          The units, from first moves to master level
         </h2>
         <ol className="steps course__units">
           {COURSE.map((unit) => {

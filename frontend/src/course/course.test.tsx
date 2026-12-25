@@ -158,4 +158,33 @@ describe("Learn page", () => {
     expect(done).toBe(true);
     expect(screen.getByText(/Correct\./)).toBeTruthy();
   });
+
+  it("puts the master units after the book units", () => {
+    expect(COURSE.map((u) => u.id).slice(-5)).toEqual(["theory", "calculation", "positional", "theory-endings", "classics"]);
+  });
+
+  it("rejects a new queen and accepts the knight promotion in the Lasker Trap", async () => {
+    const step = COURSE.flatMap((u) => u.lessons).find((l) => l.id === "albin-trap")?.steps[1] as MoveStep;
+    let mistakes = 0;
+    let done = false;
+    const frame = ({ board, panel }: StepParts) => (
+      <>
+        {board}
+        {panel}
+      </>
+    );
+    render(<MoveView step={step} frame={frame} onMistake={() => (mistakes += 1)} onComplete={() => (done = true)} />);
+    move("e3", "f2");
+    // The page answers with Ke2 after a short pause.
+    await new Promise((resolve) => setTimeout(resolve, 900));
+    move("f2", "g1");
+    fireEvent.click(button("Queen"));
+    expect(screen.getByText(/does not give check/)).toBeTruthy();
+    expect(mistakes).toBe(1);
+    await new Promise((resolve) => setTimeout(resolve, 1300));
+    move("f2", "g1");
+    fireEvent.click(button("Knight"));
+    expect(done).toBe(true);
+    expect(mistakes).toBe(1);
+  });
 });

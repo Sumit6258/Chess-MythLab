@@ -4,6 +4,7 @@
 // Every position and move here is checked offline (legality, checkmates,
 // and engine checks that the expected moves are the right ones).
 
+import { MASTER_UNITS } from './master';
 import type { Unit } from './types';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -2045,4 +2046,7 @@ export const COURSE: Unit[] = [
       },
     ],
   },
+
+  // Master level units live in master.ts.
+  ...MASTER_UNITS,
 ];
