@@ -2,17 +2,26 @@
 // Copyright © 2026 Sumit Suman. All rights reserved.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Chess, type Move, type Square as CjsSquare } from 'chess.js';
+import { PromotionPicker } from '../chessboard/PromotionPicker';
 import Board from './Board';
 import { bare, centreDistance, collectTargets, parsePlacement, sideToMove } from './logic';
 import type { ChoiceStep, CollectStep, DemoStep, MoveStep, PlayStep, ReadStep, Step, TapStep } from './types';
 
 // One component per step kind. Each step calls onMistake() for every wrong
 // try and onComplete() once solved; the lesson shell shows "Continue".
+// Steps hand their board, the line under it and their panel to frame(), which
+// lays them out like the other MythLab trainers.
+
+export interface StepParts {
+  board: ReactNode | null;
+  under?: ReactNode;
+  panel: ReactNode;
+}
 
 export interface StepProps {
   onMistake: () => void;
   onComplete: () => void;
-  renderPiece?: (piece: string) => ReactNode;
+  frame: (parts: StepParts) => ReactNode;
 }
 
 type Tone = 'info' | 'good' | 'bad';
@@ -22,13 +31,20 @@ interface Msg {
 }
 
 export function Feedback({ msg }: { msg: Msg | null }) {
-  if (!msg) return <div className="cc-feedback cc-feedback-empty" aria-live="polite" />;
   return (
-    <div className={'cc-feedback cc-feedback-' + msg.tone} aria-live="polite">
-      {msg.tone === 'good' && <strong>Correct. </strong>}
-      {msg.text}
+    <div className="course__feedback" role="status" aria-live="polite">
+      {msg ? (
+        <p className={msg.tone === 'info' ? 'muted' : `puzzle__feedback puzzle__feedback--${msg.tone === 'good' ? 'right' : 'wrong'}`}>
+          {msg.tone === 'good' && <strong>Correct. </strong>}
+          {msg.text}
+        </p>
+      ) : null}
     </div>
   );
+}
+
+function Hint({ text }: { text: string }) {
+  return <p className="reason course__hint">{text}</p>;
 }
 
 function useTimers() {
@@ -69,41 +85,17 @@ function resolve(game: Chess, from: string, to: string): { from: string; to: str
   return { from: m.from, to: m.to, needsPromo: !!m.promotion };
 }
 
-function PromotionPicker({ color, onPick, onCancel }: { color: 'w' | 'b'; onPick: (p: string) => void; onCancel: () => void }) {
-  const names: [string, string][] = [['q', 'Queen'], ['r', 'Rook'], ['b', 'Bishop'], ['n', 'Knight']];
-  return (
-    <div className="cc-promo" role="dialog" aria-label="Choose a piece">
-      <span>Promote to:</span>
-      {names.map(([p, n]) => (
-        <button key={p} type="button" className="cc-btn" onClick={() => onPick(p)}>
-          {n}
-        </button>
-      ))}
-      <button type="button" className="cc-btn cc-btn-quiet" onClick={onCancel}>
-        Cancel
-      </button>
-      <span className="cc-sr">{color === 'w' ? 'White' : 'Black'} pawn</span>
-    </div>
-  );
-}
-
 // ------------------------------------------------------------------ read
-export function ReadView({ step, onComplete, renderPiece }: StepProps & { step: ReadStep }) {
+export function ReadView({ step, onComplete, frame }: StepProps & { step: ReadStep }) {
   useEffect(() => onComplete(), []); // eslint-disable-line react-hooks/exhaustive-deps
-  return (
-    <div className="cc-step">
-      {step.fen && (
-        <div className="cc-board-wrap">
-          <Board placement={parsePlacement(step.fen)} orientation={step.flip ? 'b' : 'w'} marks={step.marks} arrows={step.arrows} renderPiece={renderPiece} />
-        </div>
-      )}
-      <p className="cc-text">{step.text}</p>
-    </div>
-  );
+  return frame({
+    board: step.fen ? <Board placement={parsePlacement(step.fen)} orientation={step.flip ? 'b' : 'w'} marks={step.marks} arrows={step.arrows} /> : null,
+    panel: <p className="course__text">{step.text}</p>,
+  });
 }
 
 // --------------------------------------------------------------- collect
-export function CollectView({ step, onMistake, onComplete, renderPiece }: StepProps & { step: CollectStep }) {
+export function CollectView({ step, onMistake, onComplete, frame }: StepProps & { step: CollectStep }) {
   const [pos, setPos] = useState(step.from);
   const [left, setLeft] = useState<string[]>(step.targets);
   const [count, setCount] = useState(0);
@@ -136,37 +128,40 @@ export function CollectView({ step, onMistake, onComplete, renderPiece }: StepPr
     setMsg(null);
   };
   const placement = { [pos]: step.piece };
-  return (
-    <div className="cc-step">
-      <p className="cc-prompt">{step.text}</p>
-      <div className="cc-board-wrap">
-        <Board
-          placement={placement}
-          orientation="w"
-          stars={left}
-          lastMove={last}
-          canDrag={(s) => s === pos && !done}
-          targets={(f) => collectTargets(step.piece, f, new Set(left))}
-          onMove={move}
-          renderPiece={renderPiece}
-          label="Collect the stars"
-        />
-      </div>
-      <div className="cc-row">
-        <span className="cc-counter">
-          Moves: {count} (best: {step.par})
-        </span>
-        <button type="button" className="cc-btn cc-btn-quiet" onClick={reset}>
-          Start again
-        </button>
-      </div>
-      <Feedback msg={msg} />
-    </div>
-  );
+  return frame({
+    board: (
+      <Board
+        placement={placement}
+        orientation="w"
+        stars={left}
+        lastMove={last}
+        canDrag={(s) => s === pos && !done}
+        targets={(f) => collectTargets(step.piece, f, new Set(left))}
+        onMove={move}
+        label="Collect the stars"
+      />
+    ),
+    under: (
+      <p className="small muted course__under">
+        Moves: {count} (best: {step.par})
+      </p>
+    ),
+    panel: (
+      <>
+        <p className="course__prompt">{step.text}</p>
+        <div className="toolbar">
+          <button type="button" className="button" onClick={reset}>
+            Start again
+          </button>
+        </div>
+        <Feedback msg={msg} />
+      </>
+    ),
+  });
 }
 
 // ------------------------------------------------------------------ move
-export function MoveView({ step, onMistake, onComplete, renderPiece }: StepProps & { step: MoveStep }) {
+export function MoveView({ step, onMistake, onComplete, frame }: StepProps & { step: MoveStep }) {
   const lines = useMemo(() => [step.line, ...(step.altLines ?? [])], [step]);
   const game = useRef(new Chess(step.fen)).current;
   const later = useTimers();
@@ -288,57 +283,59 @@ export function MoveView({ step, onMistake, onComplete, renderPiece }: StepProps
   };
 
   const placement = parsePlacement(game.fen());
-  return (
-    <div className="cc-step">
-      <p className="cc-prompt">{phase === 'pre' ? 'Watch the move...' : prompt}</p>
-      <div className="cc-board-wrap">
-        <Board
-          placement={placement}
-          orientation={learner}
-          lastMove={last}
-          check={kingInCheck(game)}
-          hintSquare={hint >= 2 ? expectedFrom() : null}
-          canDrag={(s) => phase === 'user' && game.get(s as CjsSquare)?.color === learner}
-          targets={(f) => (phase === 'user' ? chessTargets(game, f) : [])}
-          onMove={(f, t) => play(f, t)}
-          renderPiece={renderPiece}
-          label={(learner === 'w' ? 'White' : 'Black') + ' to move'}
-        />
-        {promo && (
-          <PromotionPicker
-            color={learner}
-            onPick={(p) => {
-              const pr = promo;
-              setPromo(null);
-              play(pr.from, pr.to, p);
-            }}
-            onCancel={() => setPromo(null)}
-          />
-        )}
-      </div>
-      <div className="cc-row">
-        <span className="cc-counter">{learner === 'w' ? 'You play White' : 'You play Black'}</span>
+  return frame({
+    board: (
+      <Board
+        placement={placement}
+        orientation={learner}
+        lastMove={last}
+        check={kingInCheck(game)}
+        hintSquare={hint >= 2 ? expectedFrom() : null}
+        canDrag={(s) => phase === 'user' && game.get(s as CjsSquare)?.color === learner}
+        targets={(f) => (phase === 'user' ? chessTargets(game, f) : [])}
+        onMove={(f, t) => play(f, t)}
+        label={(learner === 'w' ? 'White' : 'Black') + ' to move'}
+        overlay={
+          promo ? (
+            <PromotionPicker
+              colour={learner === 'w' ? 'white' : 'black'}
+              square={promo.to}
+              onSelect={(p) => {
+                const pr = promo;
+                setPromo(null);
+                play(pr.from, pr.to, p);
+              }}
+              onCancel={() => setPromo(null)}
+            />
+          ) : null
+        }
+      />
+    ),
+    under: <p className="small muted course__under">{learner === 'w' ? 'You play White.' : 'You play Black.'}</p>,
+    panel: (
+      <>
+        <p className="course__prompt">{phase === 'pre' ? 'Watch the move.' : prompt}</p>
         {phase !== 'done' && (
-          <>
-            <button type="button" className="cc-btn cc-btn-quiet" onClick={() => setHint((h) => Math.min(2, h + 1))}>
+          <div className="toolbar">
+            <button type="button" className="button" disabled={hint >= 2} onClick={() => setHint((h) => Math.min(2, h + 1))}>
               {hint === 0 ? 'Hint' : 'Show the piece'}
             </button>
             {misses >= 2 && (
-              <button type="button" className="cc-btn cc-btn-quiet" onClick={showMe}>
+              <button type="button" className="button" onClick={showMe}>
                 Show me
               </button>
             )}
-          </>
+          </div>
         )}
-      </div>
-      {hint >= 1 && phase !== 'done' && <p className="cc-hint-text">{step.hint ?? 'Look at checks first, then captures, then threats.'}</p>}
-      <Feedback msg={msg} />
-    </div>
-  );
+        {hint >= 1 && phase !== 'done' && <Hint text={step.hint ?? 'Look at checks first, then captures, then threats.'} />}
+        <Feedback msg={msg} />
+      </>
+    ),
+  });
 }
 
 // ------------------------------------------------------------------- tap
-export function TapView({ step, onMistake, onComplete, renderPiece }: StepProps & { step: TapStep }) {
+export function TapView({ step, onMistake, onComplete, frame }: StepProps & { step: TapStep }) {
   const game = useRef(new Chess(step.fen.includes('k') && step.fen.includes('K') ? step.fen : undefined)).current;
   const later = useTimers();
   const pre = step.pre ?? [];
@@ -379,37 +376,39 @@ export function TapView({ step, onMistake, onComplete, renderPiece }: StepProps 
       later(() => setBad([]), 700);
     }
   };
-  return (
-    <div className="cc-step">
-      <p className="cc-prompt">{ready ? step.text : 'Watch the move...'}</p>
-      <div className="cc-board-wrap">
-        <Board
-          placement={parsePlacement(fen)}
-          orientation={viewer}
-          lastMove={last}
-          arrows={done ? step.arrows : undefined}
-          good={found}
-          bad={bad}
-          onTap={tap}
-          renderPiece={renderPiece}
-          label="Tap a square"
-        />
-      </div>
-      {!done && (
-        <div className="cc-row">
-          <button type="button" className="cc-btn cc-btn-quiet" onClick={() => setHint(true)}>
-            Hint
-          </button>
-        </div>
-      )}
-      {hint && !done && <p className="cc-hint-text">{step.hint ?? 'Take your time and look at every square.'}</p>}
-      <Feedback msg={msg} />
-    </div>
-  );
+  return frame({
+    board: (
+      <Board
+        placement={parsePlacement(fen)}
+        orientation={viewer}
+        lastMove={last}
+        arrows={done ? step.arrows : undefined}
+        good={found}
+        bad={bad}
+        onTap={tap}
+        label="Tap a square"
+      />
+    ),
+    under: <p className="small muted course__under">Tap a square on the board.</p>,
+    panel: (
+      <>
+        <p className="course__prompt">{ready ? step.text : 'Watch the move.'}</p>
+        {!done && (
+          <div className="toolbar">
+            <button type="button" className="button" disabled={hint} onClick={() => setHint(true)}>
+              Hint
+            </button>
+          </div>
+        )}
+        {hint && !done && <Hint text={step.hint ?? 'Take your time and look at every square.'} />}
+        <Feedback msg={msg} />
+      </>
+    ),
+  });
 }
 
 // ---------------------------------------------------------------- choice
-export function ChoiceView({ step, onMistake, onComplete, renderPiece }: StepProps & { step: ChoiceStep }) {
+export function ChoiceView({ step, onMistake, onComplete, frame }: StepProps & { step: ChoiceStep }) {
   const [picked, setPicked] = useState<number[]>([]);
   const [msg, setMsg] = useState<Msg | null>(null);
   const done = picked.some((i) => step.options[i]!.correct);
@@ -426,27 +425,25 @@ export function ChoiceView({ step, onMistake, onComplete, renderPiece }: StepPro
     }
   };
   const orientation = step.flip ? 'b' : 'w';
-  return (
-    <div className="cc-step">
-      <p className="cc-prompt">{step.text}</p>
-      {step.fen && (
-        <div className="cc-board-wrap">
-          <Board placement={parsePlacement(step.fen)} orientation={orientation} arrows={step.arrows} marks={step.marks} renderPiece={renderPiece} />
+  return frame({
+    board: step.fen ? <Board placement={parsePlacement(step.fen)} orientation={orientation} arrows={step.arrows} marks={step.marks} /> : null,
+    panel: (
+      <>
+        <p className="course__prompt">{step.text}</p>
+        <div className="course__options">
+          {step.options.map((o, i) => {
+            const state = picked.includes(i) ? (o.correct ? ' is-right' : ' is-wrong') : '';
+            return (
+              <button key={i} type="button" className={'button course__option' + state} onClick={() => pick(i)} disabled={done && !picked.includes(i)}>
+                {o.label}
+              </button>
+            );
+          })}
         </div>
-      )}
-      <div className="cc-options">
-        {step.options.map((o, i) => {
-          const state = picked.includes(i) ? (o.correct ? ' cc-opt-good' : ' cc-opt-bad') : '';
-          return (
-            <button key={i} type="button" className={'cc-btn cc-opt' + state} onClick={() => pick(i)} disabled={done && !picked.includes(i)}>
-              {o.label}
-            </button>
-          );
-        })}
-      </div>
-      <Feedback msg={msg} />
-    </div>
-  );
+        <Feedback msg={msg} />
+      </>
+    ),
+  });
 }
 
 // ------------------------------------------------------------------ play
@@ -481,7 +478,7 @@ function runnerMove(game: Chess): Move | null {
   return best;
 }
 
-export function PlayView({ step, onMistake, onComplete, renderPiece }: StepProps & { step: PlayStep }) {
+export function PlayView({ step, onMistake, onComplete, frame }: StepProps & { step: PlayStep }) {
   const [game, setGame] = useState(() => new Chess(step.fen));
   const later = useTimers();
   const learner = sideToMove(step.fen);
@@ -539,60 +536,64 @@ export function PlayView({ step, onMistake, onComplete, renderPiece }: StepProps
     setPhase('user');
     setMsg(null);
   };
-  return (
-    <div className="cc-step">
-      <p className="cc-prompt">{step.text}</p>
-      <div className="cc-board-wrap">
-        <Board
-          placement={parsePlacement(game.fen())}
-          orientation={learner}
-          lastMove={last}
-          check={kingInCheck(game)}
-          canDrag={(s) => phase === 'user' && game.get(s as CjsSquare)?.color === learner}
-          targets={(f) => (phase === 'user' ? chessTargets(game, f) : [])}
-          onMove={(f, t) => play(f, t)}
-          renderPiece={renderPiece}
-          label="Checkmate the king"
-        />
-        {promo && (
-          <PromotionPicker
-            color={learner}
-            onPick={(p) => {
-              const pr = promo;
-              setPromo(null);
-              play(pr.from, pr.to, p);
-            }}
-            onCancel={() => setPromo(null)}
-          />
-        )}
-      </div>
-      <div className="cc-row">
-        <span className="cc-counter">Moves left: {Math.max(0, step.maxMoves - moves)}</span>
-        {phase === 'lost' ? (
-          <button type="button" className="cc-btn" onClick={retry}>
-            Try again
-          </button>
-        ) : (
-          phase !== 'won' && (
-            <>
-              <button type="button" className="cc-btn cc-btn-quiet" onClick={() => setHint(true)}>
-                Hint
-              </button>
-              <button type="button" className="cc-btn cc-btn-quiet" onClick={retry}>
-                Start again
-              </button>
-            </>
-          )
-        )}
-      </div>
-      {hint && phase !== 'won' && step.hint && <p className="cc-hint-text">{step.hint}</p>}
-      <Feedback msg={msg} />
-    </div>
-  );
+  return frame({
+    board: (
+      <Board
+        placement={parsePlacement(game.fen())}
+        orientation={learner}
+        lastMove={last}
+        check={kingInCheck(game)}
+        canDrag={(s) => phase === 'user' && game.get(s as CjsSquare)?.color === learner}
+        targets={(f) => (phase === 'user' ? chessTargets(game, f) : [])}
+        onMove={(f, t) => play(f, t)}
+        label="Checkmate the king"
+        overlay={
+          promo ? (
+            <PromotionPicker
+              colour={learner === 'w' ? 'white' : 'black'}
+              square={promo.to}
+              onSelect={(p) => {
+                const pr = promo;
+                setPromo(null);
+                play(pr.from, pr.to, p);
+              }}
+              onCancel={() => setPromo(null)}
+            />
+          ) : null
+        }
+      />
+    ),
+    under: <p className="small muted course__under">Moves left: {Math.max(0, step.maxMoves - moves)}</p>,
+    panel: (
+      <>
+        <p className="course__prompt">{step.text}</p>
+        <div className="toolbar">
+          {phase === 'lost' ? (
+            <button type="button" className="button button--primary" onClick={retry}>
+              Try again
+            </button>
+          ) : (
+            phase !== 'won' && (
+              <>
+                <button type="button" className="button" disabled={hint} onClick={() => setHint(true)}>
+                  Hint
+                </button>
+                <button type="button" className="button" onClick={retry}>
+                  Start again
+                </button>
+              </>
+            )
+          )}
+        </div>
+        {hint && phase !== 'won' && step.hint && <Hint text={step.hint} />}
+        <Feedback msg={msg} />
+      </>
+    ),
+  });
 }
 
 // ------------------------------------------------------------------ demo
-export function DemoView({ step, onComplete, renderPiece }: StepProps & { step: DemoStep }) {
+export function DemoView({ step, onComplete, frame }: StepProps & { step: DemoStep }) {
   const [index, setIndex] = useState(0); // number of moves shown
   const { fen, last } = useMemo(() => {
     const g = new Chess(step.fen);
@@ -613,28 +614,38 @@ export function DemoView({ step, onComplete, renderPiece }: StepProps & { step: 
     const no = startNo + Math.floor(plyFromWhite / 2);
     return plyFromWhite % 2 === 0 ? `${no}. ${step.moves[i]}` : `${no}... ${step.moves[i]}`;
   };
-  return (
-    <div className="cc-step">
-      <p className="cc-prompt">{step.text}</p>
-      <div className="cc-board-wrap">
-        <Board placement={parsePlacement(fen)} orientation={sideToMove(step.fen)} lastMove={last} renderPiece={renderPiece} />
-      </div>
-      <div className="cc-row">
-        <button type="button" className="cc-btn cc-btn-quiet" onClick={() => setIndex((i) => Math.max(0, i - 1))} disabled={index === 0}>
-          Back
-        </button>
-        <span className="cc-counter">
-          {index} / {step.moves.length}
-        </span>
-        <button type="button" className="cc-btn" onClick={() => setIndex((i) => Math.min(step.moves.length, i + 1))} disabled={index === step.moves.length}>
-          Next move
-        </button>
-      </div>
-      <div className="cc-feedback cc-feedback-info" aria-live="polite">
-        {index === 0 ? 'Press Next move to start.' : <><strong>{moveLabel(index - 1)}</strong> {step.notes[index - 1]}</>}
-      </div>
-    </div>
-  );
+  return frame({
+    board: <Board placement={parsePlacement(fen)} orientation={sideToMove(step.fen)} lastMove={last} />,
+    under: (
+      <p className="small muted course__under">
+        Move {index} of {step.moves.length}
+      </p>
+    ),
+    panel: (
+      <>
+        <p className="course__prompt">{step.text}</p>
+        <div className="toolbar">
+          <button type="button" className="button" onClick={() => setIndex((i) => Math.max(0, i - 1))} disabled={index === 0}>
+            Back
+          </button>
+          <button type="button" className="button" onClick={() => setIndex((i) => Math.min(step.moves.length, i + 1))} disabled={index === step.moves.length}>
+            Next move
+          </button>
+        </div>
+        <div className="course__feedback" role="status" aria-live="polite">
+          <p className="course__text">
+            {index === 0 ? (
+              'Press Next move to start.'
+            ) : (
+              <>
+                <strong className="mono">{moveLabel(index - 1)}</strong> {step.notes[index - 1]}
+              </>
+            )}
+          </p>
+        </div>
+      </>
+    ),
+  });
 }
 
 export function StepView(props: StepProps & { step: Step }) {

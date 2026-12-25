@@ -62,7 +62,10 @@ export interface TapStep {
   hint?: string;
   why: string;
   /** How the answer was checked offline (documentation for the verifier). */
-  check?: { type: 'hanging'; color: 'w' | 'b' } | { type: 'attacks'; from: Square } | { type: 'square' };
+  check?:
+    | { type: 'hanging' | 'isolated' | 'doubled' | 'passed'; color: 'w' | 'b' }
+    | { type: 'attacks'; from: Square }
+    | { type: 'square' };
 }
 
 export interface ChoiceOption {

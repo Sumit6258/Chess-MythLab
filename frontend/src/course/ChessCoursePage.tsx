@@ -1,9 +1,15 @@
 // Chess MythLab
 // Copyright © 2026 Sumit Suman. All rights reserved.
-import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
-import { COURSE } from './lessons';
-import { StepView } from './steps';
+// Learn: an interactive course built from the book "Chess Step by Step". A
+// lesson map and a lesson player on one page, laid out like the other
+// trainers. No network calls; progress stays in this browser.
+
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
+
+import { MiniBoard } from "../experiments/MiniBoard";
+import { COURSE } from "./lessons";
 import {
+  type CourseProgress,
   downloadProgress,
   emptyProgress,
   loadProgress,
@@ -11,128 +17,170 @@ import {
   recordLesson,
   saveProgress,
   starsFor,
-  type CourseProgress,
-} from './progress';
-import type { Lesson, Unit } from './types';
-import './course.css';
+} from "./progress";
+import { StepView, type StepParts } from "./steps";
+import type { Lesson, Unit } from "./types";
+import "./course.css";
 
-// Chess MythLab interactive course: one page with a lesson map and a lesson
-// player. No accounts, no network calls; progress stays in this browser.
-
-export interface ChessCoursePageProps {
-  /** Draw pieces with your own set. Receives a FEN letter ("K", "p", ...) and must draw inside a 100x100 box. */
-  renderPiece?: (piece: string) => ReactNode;
-}
+/** Kept for callers that pass props; the page needs none. */
+export type ChessCoursePageProps = Record<string, never>;
 
 interface FlatLesson {
   unit: Unit;
+  unitNumber: number;
   lesson: Lesson;
   key: string;
   index: number;
 }
 
-const FLAT: FlatLesson[] = COURSE.flatMap((unit) => unit.lessons.map((lesson) => ({ unit, lesson, key: `${unit.id}/${lesson.id}` }))).map(
-  (x, index) => ({ ...x, index }),
-);
+const FLAT: FlatLesson[] = COURSE.flatMap((unit, u) =>
+  unit.lessons.map((lesson) => ({ unit, unitNumber: u + 1, lesson, key: `${unit.id}/${lesson.id}` })),
+).map((x, index) => ({ ...x, index }));
 
-function Stars({ n, of = 3 }: { n: number; of?: number }) {
-  return (
-    <span className="cc-stars" aria-label={`${n} of ${of} stars`}>
-      {Array.from({ length: of }, (_, i) => (
-        <span key={i} className={i < n ? 'cc-star-on' : 'cc-star-off'}>
-          {'\u2605'}
-        </span>
-      ))}
-    </span>
-  );
+const STATUS = {
+  done: "status-tag status-tag--available",
+  open: "status-tag status-tag--partial",
+  locked: "status-tag status-tag--planned",
+} as const;
+
+// The hero boards: the first move of the knight fork lesson, before and after.
+const FORK_BEFORE = "r3k3/pp3ppp/8/3N4/8/8/PPP2PPP/4K3 w - - 0 1";
+const FORK_AFTER = "r3k3/ppN2ppp/8/8/8/8/PPP2PPP/4K3 b - - 1 1";
+
+function starsText(n: number): string {
+  return `${n} of 3 stars`;
 }
 
-export default function ChessCoursePage({ renderPiece }: ChessCoursePageProps) {
+export default function ChessCoursePage() {
   const [progress, setProgress] = useState<CourseProgress>(() => loadProgress());
   const [open, setOpen] = useState<number | null>(null);
   const [note, setNote] = useState<string | null>(null);
 
   useEffect(() => saveProgress(progress), [progress]);
 
-  const unlocked = (i: number) => progress.unlockAll || i === 0 || !!progress.lessons[FLAT[i - 1]!.key] || !!progress.lessons[FLAT[i]!.key];
-  const doneCount = FLAT.filter((f) => progress.lessons[f.key]).length;
-  const starCount = FLAT.reduce((sum, f) => sum + (progress.lessons[f.key]?.stars ?? 0), 0);
-  const nextIndex = FLAT.findIndex((f) => !progress.lessons[f.key]);
-
-  if (open !== null) {
-    const item = FLAT[open]!;
+  const item = open === null ? undefined : FLAT[open];
+  if (item) {
     return (
-      <div className="cc-root">
-        <LessonPlayer
-          key={item.key + open}
-          item={item}
-          renderPiece={renderPiece}
-          onExit={() => setOpen(null)}
-          onFinish={(stars) => setProgress((p) => recordLesson(p, item.key, stars))}
-          onNext={open + 1 < FLAT.length ? () => setOpen(open + 1) : undefined}
-        />
-      </div>
+      <LessonPlayer
+        key={item.key}
+        item={item}
+        onExit={() => setOpen(null)}
+        onFinish={(stars) => setProgress((p) => recordLesson(p, item.key, stars))}
+        onNext={item.index + 1 < FLAT.length ? () => setOpen(item.index + 1) : undefined}
+      />
     );
   }
 
+  const unlocked = (i: number) => {
+    const previous = FLAT[i - 1];
+    const own = FLAT[i];
+    return progress.unlockAll || i === 0 || (!!previous && !!progress.lessons[previous.key]) || (!!own && !!progress.lessons[own.key]);
+  };
+  const doneCount = FLAT.filter((f) => progress.lessons[f.key]).length;
+  const starCount = FLAT.reduce((sum, f) => sum + (progress.lessons[f.key]?.stars ?? 0), 0);
+  const nextLesson = FLAT.find((f) => !progress.lessons[f.key]);
+
   return (
-    <div className="cc-root">
-      <header className="cc-header">
-        <div>
-          <h1 className="cc-title">Chess course</h1>
-          <p className="cc-sub">Learn by playing the moves yourself. Short lessons, from the rules to endgames.</p>
-        </div>
-        <div className="cc-stats">
-          <div>
-            <strong>{doneCount}</strong> / {FLAT.length} lessons
+    <div className="home course">
+      <section className="hero" aria-labelledby="course-title">
+        <div className="hero__text">
+          <h1 id="course-title" className="hero__title">
+            Learn chess one move at a time.
+          </h1>
+          <p className="hero__lede">
+            {FLAT.length} short lessons in {COURSE.length} units, from how the pieces move to tactics, endgames and
+            advanced strategy. You make every move on the board yourself, and each answer comes with a one-line reason.
+          </p>
+          <div className="hero__actions">
+            {nextLesson ? (
+              <button type="button" className="button button--primary button--large" onClick={() => setOpen(nextLesson.index)}>
+                {doneCount === 0 ? "Start the first lesson" : `Continue: ${nextLesson.lesson.title}`}
+              </button>
+            ) : null}
+            <a className="button button--large" href="#/puzzles">
+              Solve puzzles
+            </a>
           </div>
-          <div>
-            <strong>{starCount}</strong> / {FLAT.length * 3} stars
-          </div>
+          <p className="small muted course__tally">
+            {doneCount} of {FLAT.length} lessons done, {starCount} of {FLAT.length * 3} stars.
+          </p>
         </div>
-      </header>
-      <div className="cc-progressbar" aria-hidden="true">
-        <div style={{ width: `${(doneCount / FLAT.length) * 100}%` }} />
-      </div>
-      {nextIndex >= 0 && (
-        <button type="button" className="cc-btn cc-btn-primary cc-continue-course" onClick={() => setOpen(nextIndex)}>
-          {doneCount === 0 ? 'Start the first lesson' : `Continue: ${FLAT[nextIndex]!.lesson.title}`}
-        </button>
-      )}
+        <figure className="hero__pair">
+          <div className="hero__boards">
+            <MiniBoard id="course-before" fen={FORK_BEFORE} label="Your move" caption="White to play and win the rook." />
+            <MiniBoard id="course-after" fen={FORK_AFTER} label="Knight fork" caption="Nc7+ attacks king and rook." highlight={["c7"]} />
+          </div>
+          <figcaption className="hero__caption">
+            Find the move on the board. Right or wrong, you learn why, and the next lesson opens when you finish.
+          </figcaption>
+        </figure>
+      </section>
 
-      <div className="cc-units">
-        {COURSE.map((unit, u) => (
-          <section key={unit.id} className="cc-unit">
-            <h2 className="cc-unit-title">
-              <span className="cc-unit-no">{u + 1}</span> {unit.title}
-            </h2>
-            <p className="cc-unit-summary">{unit.summary}</p>
-            <div className="cc-lessons">
-              {unit.lessons.map((lesson) => {
-                const f = FLAT.find((x) => x.key === `${unit.id}/${lesson.id}`)!;
-                const rec = progress.lessons[f.key];
-                const can = unlocked(f.index);
-                return (
-                  <button
-                    key={lesson.id}
-                    type="button"
-                    className={'cc-lesson' + (rec ? ' cc-lesson-done' : '') + (can ? '' : ' cc-lesson-locked')}
-                    disabled={!can}
-                    onClick={() => setOpen(f.index)}
-                    title={can ? '' : 'Finish the lesson before this one to unlock it'}
-                  >
-                    <span className="cc-lesson-title">{lesson.title}</span>
-                    <span className="cc-lesson-meta">{rec ? <Stars n={rec.stars} /> : can ? `${lesson.steps.length} steps` : 'Locked'}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-        ))}
-      </div>
+      <section className="home__section" aria-labelledby="units-title">
+        <h2 id="units-title" className="section__title">
+          The units, in the order of the book
+        </h2>
+        <ol className="steps course__units">
+          {COURSE.map((unit) => {
+            const lessons = FLAT.filter((f) => f.unit.id === unit.id);
+            const done = lessons.filter((f) => progress.lessons[f.key]).length;
+            const first = lessons[0];
+            const reachable = !!first && unlocked(first.index);
+            const status = done === lessons.length ? "done" : reachable ? "open" : "locked";
+            const text = status === "done" ? "Completed" : status === "open" ? `${done} of ${lessons.length} done` : "Locked";
+            return (
+              <li key={unit.id} className="steps__item">
+                <div className="steps__head">
+                  <h3 className="steps__title">{unit.title}</h3>
+                  <span className={STATUS[status]}>{text}</span>
+                </div>
+                <p>{unit.summary}</p>
+              </li>
+            );
+          })}
+        </ol>
+      </section>
 
-      <ProgressTools progress={progress} setProgress={setProgress} setNote={setNote} />
-      {note && <p className="cc-note">{note}</p>}
+      {COURSE.map((unit, u) => (
+        <section key={unit.id} className="home__section" aria-labelledby={`course-unit-${unit.id}`}>
+          <p className="small muted course__eyebrow">Unit {u + 1}</p>
+          <h2 id={`course-unit-${unit.id}`} className="section__title">
+            {unit.title}
+          </h2>
+          <ul className="questions">
+            {FLAT.filter((f) => f.unit.id === unit.id).map((f) => {
+              const rec = progress.lessons[f.key];
+              const can = unlocked(f.index);
+              const isNext = nextLesson?.key === f.key;
+              return (
+                <li key={f.key} className="questions__row">
+                  <div>
+                    <p className="questions__question">{f.lesson.title}</p>
+                    <p className="small muted">
+                      {rec ? (
+                        <span className={STATUS.done}>Completed, {starsText(rec.stars)}</span>
+                      ) : can ? (
+                        `${f.lesson.steps.length} steps`
+                      ) : (
+                        <span className={STATUS.locked}>Locked until you finish the lesson before it</span>
+                      )}
+                    </p>
+                  </div>
+                  <div className="questions__action">
+                    {can ? (
+                      <button type="button" className={isNext ? "button button--primary" : "button"} onClick={() => setOpen(f.index)}>
+                        {rec ? "Play again" : isNext && doneCount > 0 ? "Continue" : "Start"}
+                      </button>
+                    ) : null}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+
+      <ProgressTools progress={progress} setProgress={setProgress} setNote={setNote} note={note} />
     </div>
   );
 }
@@ -141,83 +189,119 @@ function ProgressTools({
   progress,
   setProgress,
   setNote,
+  note,
 }: {
   progress: CourseProgress;
   setProgress: (p: CourseProgress) => void;
   setNote: (s: string | null) => void;
+  note: string | null;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const onFile = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    e.target.value = '';
+    e.target.value = "";
     if (!file) return;
     if (file.size > 200_000) {
-      setNote('That file is too large to be a course progress file.');
+      setNote("That file is too large to be a course progress file.");
       return;
     }
     try {
       const p = parseProgress(JSON.parse(await file.text()));
       if (!p) {
-        setNote('That file is not a Chess MythLab course progress file.');
+        setNote("That file is not a Chess MythLab course progress file.");
         return;
       }
-      if (!window.confirm('Replace your current course progress with the imported file?')) return;
+      if (!window.confirm("Replace your current course progress with the imported file?")) return;
       setProgress(p);
       setNote(`Imported progress: ${Object.keys(p.lessons).length} lessons completed.`);
     } catch {
-      setNote('Could not read that file.');
+      setNote("Could not read that file.");
     }
   };
   return (
-    <footer className="cc-tools">
-      <span className="cc-tools-label">Your progress is saved in this browser only.</span>
-      <button type="button" className="cc-btn cc-btn-quiet" onClick={() => downloadProgress(progress)}>
-        Export
-      </button>
-      <button type="button" className="cc-btn cc-btn-quiet" onClick={() => fileRef.current?.click()}>
-        Import
-      </button>
-      <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={onFile} />
-      <label className="cc-check">
-        <input type="checkbox" checked={progress.unlockAll} onChange={(e) => setProgress({ ...progress, unlockAll: e.target.checked, updatedAt: new Date().toISOString() })} />
-        Unlock all lessons
-      </label>
-      <button
-        type="button"
-        className="cc-btn cc-btn-quiet"
-        onClick={() => {
-          if (window.confirm('Delete all course progress in this browser?')) {
-            setProgress(emptyProgress());
-            setNote('Progress reset.');
-          }
-        }}
-      >
-        Reset
-      </button>
-    </footer>
+    <section className="home__section" aria-labelledby="course-progress-title">
+      <h2 id="course-progress-title" className="section__title">
+        Your course progress
+      </h2>
+      <div className="questions__row">
+        <div>
+          <p className="questions__question">Saved in this browser</p>
+          <p className="small muted">Export a copy to keep it safe or to move it to another browser, and import it there.</p>
+        </div>
+        <div className="questions__action toolbar">
+          <button type="button" className="button" onClick={() => downloadProgress(progress)}>
+            Export
+          </button>
+          <button type="button" className="button" onClick={() => fileRef.current?.click()}>
+            Import
+          </button>
+          <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={onFile} />
+        </div>
+      </div>
+      <div className="questions__row">
+        <div>
+          <p className="questions__question">Open every lesson</p>
+          <p className="small muted">Lessons normally open one at a time. Turn this on to jump to any lesson.</p>
+        </div>
+        <div className="questions__action">
+          <label className="check course__check">
+            <input
+              type="checkbox"
+              checked={progress.unlockAll}
+              onChange={(e) => setProgress({ ...progress, unlockAll: e.target.checked, updatedAt: new Date().toISOString() })}
+            />
+            Unlock all lessons
+          </label>
+        </div>
+      </div>
+      <div className="questions__row">
+        <div>
+          <p className="questions__question">Start over</p>
+          <p className="small muted">Deletes the course progress kept in this browser.</p>
+        </div>
+        <div className="questions__action">
+          <button
+            type="button"
+            className="button button--quiet"
+            onClick={() => {
+              if (window.confirm("Delete all course progress in this browser?")) {
+                setProgress(emptyProgress());
+                setNote("Progress reset.");
+              }
+            }}
+          >
+            Reset
+          </button>
+        </div>
+      </div>
+      {note ? (
+        <p className="small muted course__note" role="status">
+          {note}
+        </p>
+      ) : null}
+    </section>
   );
 }
 
 function LessonPlayer({
   item,
-  renderPiece,
   onExit,
   onFinish,
   onNext,
 }: {
   item: FlatLesson;
-  renderPiece?: (piece: string) => ReactNode;
   onExit: () => void;
   onFinish: (stars: 1 | 2 | 3) => void;
   onNext?: () => void;
 }) {
-  const { lesson, unit } = item;
+  const { lesson, unit, unitNumber } = item;
   const [index, setIndex] = useState(0);
   const [complete, setComplete] = useState(false);
   const [mistakes, setMistakes] = useState(0);
   const [finished, setFinished] = useState(false);
   const total = lesson.steps.length;
-  const stars = useMemo(() => starsFor(mistakes), [mistakes]);
+  const stars = starsFor(mistakes);
+  const step = lesson.steps[index];
 
   const next = () => {
     if (index + 1 < total) {
@@ -229,63 +313,102 @@ function LessonPlayer({
     }
   };
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Enter' && complete && !finished && (e.target as HTMLElement)?.tagName !== 'BUTTON') next();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  });
-
-  return (
-    <div className="cc-player">
-      <div className="cc-player-top">
-        <button type="button" className="cc-btn cc-btn-quiet" onClick={onExit}>
-          {'\u2190'} All lessons
+  const header = (
+    <header className="explorer__intro course__header">
+      <div className="toolbar">
+        <button type="button" className="button button--quiet button--small" onClick={onExit}>
+          {"\u2190"} All lessons
         </button>
-        <div className="cc-player-title">
-          <span className="cc-player-unit">{unit.title}</span>
-          <span className="cc-player-lesson">{lesson.title}</span>
-        </div>
       </div>
-      <div className="cc-dots" aria-label={`Step ${Math.min(index + 1, total)} of ${total}`}>
-        {lesson.steps.map((_, i) => (
-          <span key={i} className={'cc-dot' + (i < index || finished ? ' cc-dot-done' : i === index ? ' cc-dot-now' : '')} />
-        ))}
-      </div>
+      <p className="small muted course__eyebrow">
+        Unit {unitNumber}: {unit.title}
+      </p>
+      <h1 className="page__title">{lesson.title}</h1>
+    </header>
+  );
 
-      {finished ? (
-        <div className="cc-finish">
-          <h2>Lesson complete</h2>
-          <Stars n={stars} />
-          <p>{mistakes === 0 ? 'No mistakes. Perfect.' : `${mistakes} ${mistakes === 1 ? 'mistake' : 'mistakes'}. Play it again any time for three stars.`}</p>
-          <div className="cc-row cc-row-center">
-            <button type="button" className="cc-btn cc-btn-quiet" onClick={onExit}>
-              All lessons
-            </button>
-            {onNext && (
-              <button type="button" className="cc-btn cc-btn-primary" onClick={onNext}>
+  const stepBar = (
+    <div className="course__stepbar">
+      <div className="course__stepline">
+        <span className="small muted">{finished ? "Lesson complete" : `Step ${index + 1} of ${total}`}</span>
+        {mistakes > 0 && !finished ? (
+          <span className="small muted">
+            {mistakes} {mistakes === 1 ? "mistake" : "mistakes"}
+          </span>
+        ) : null}
+      </div>
+      <div className="progress" aria-hidden="true">
+        <div className="progress__bar" style={{ width: `${((finished ? total : index) / total) * 100}%` }} />
+      </div>
+    </div>
+  );
+
+  if (finished || !step) {
+    return (
+      <div className="practice-page course">
+        {header}
+        <div className="course__solo course__panel">
+          {stepBar}
+          <p className="questions__question course__finish">{starsText(stars)}</p>
+          <p className="course__text">
+            {mistakes === 0
+              ? "No mistakes. Perfect."
+              : `${mistakes} ${mistakes === 1 ? "mistake" : "mistakes"}. Play it again any time for three stars.`}
+          </p>
+          <div className="toolbar">
+            {onNext ? (
+              <button type="button" className="button button--primary" onClick={onNext}>
                 Next lesson
               </button>
-            )}
-          </div>
-        </div>
-      ) : (
-        <>
-          <StepView
-            key={index}
-            step={lesson.steps[index]!}
-            renderPiece={renderPiece}
-            onMistake={() => setMistakes((m) => m + 1)}
-            onComplete={() => setComplete(true)}
-          />
-          <div className="cc-row cc-row-end">
-            <button type="button" className="cc-btn cc-btn-primary" onClick={next} disabled={!complete}>
-              {index + 1 < total ? 'Continue' : 'Finish lesson'}
+            ) : null}
+            <button type="button" className="button" onClick={onExit}>
+              All lessons
             </button>
           </div>
-        </>
-      )}
+        </div>
+      </div>
+    );
+  }
+
+  const continueBar = (
+    <div className="toolbar course__continue">
+      <button type="button" className="button button--primary" onClick={next} disabled={!complete}>
+        {index + 1 < total ? "Continue" : "Finish lesson"}
+      </button>
+    </div>
+  );
+
+  const frame = ({ board, under, panel }: StepParts) => {
+    const content = (
+      <>
+        {stepBar}
+        {panel}
+        {continueBar}
+      </>
+    );
+    return board ? (
+      <div className="practice">
+        <section className="practice__board" aria-label="Board">
+          {board}
+          {under}
+        </section>
+        <div className="practice__panel course__panel">{content}</div>
+      </div>
+    ) : (
+      <div className="course__solo course__panel">{content}</div>
+    );
+  };
+
+  return (
+    <div className="practice-page course">
+      {header}
+      <StepView
+        key={index}
+        step={step}
+        frame={frame}
+        onMistake={() => setMistakes((m) => m + 1)}
+        onComplete={() => setComplete(true)}
+      />
     </div>
   );
 }

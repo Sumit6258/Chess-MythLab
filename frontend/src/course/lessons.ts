@@ -141,6 +141,84 @@ export const COURSE: Unit[] = [
           },
         ],
       },
+      {
+        id: 'notation',
+        title: 'Reading chess moves',
+        steps: [
+          {
+            kind: 'read',
+            text: "Moves are written with a letter for the piece and the square it goes to: K king, Q queen, R rook, B bishop, N knight. Pawns have no letter, so e4 means a pawn goes to e4. An x means a capture, + means check, # means checkmate, O-O is castling kingside and O-O-O castling queenside.",
+          },
+          {
+            kind: 'move',
+            text: 'Play the move e4.',
+            fen: START,
+            line: ['e4'],
+            hint: 'A move with no letter is a pawn move. Move the pawn in front of your king to e4.',
+            why: 'e4: no letter, so a pawn, and it lands on e4.',
+          },
+          {
+            kind: 'move',
+            text: 'After 1.e4 e5, play Nf3.',
+            fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
+            line: ['Nf3'],
+            hint: 'N is the knight. Which knight can reach f3?',
+            why: 'N stands for knight (K is already taken by the king).',
+          },
+          {
+            kind: 'move',
+            text: 'Now play Bxc6, the bishop takes on c6.',
+            fen: 'r1bqkbnr/1ppp1ppp/p1n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 4',
+            line: ['Bxc6'],
+            hint: 'The x means a capture. Your bishop on b5 takes the knight on c6.',
+            why: 'B for bishop, x for capture, c6 for the square.',
+          },
+          {
+            kind: 'choice',
+            text: 'Two white knights, on b1 and f3, can both go to d2. How do you write the move of the knight from b1?',
+            options: [
+              { label: 'Nd2', why: 'That does not say which knight moved. Add the file it came from: Nbd2.' },
+              { label: 'Nbd2', correct: true, why: 'When two pieces can reach the same square, add the file (or rank) the piece came from.' },
+              { label: 'N1d2', why: 'Both knights are on the first rank, so the rank does not tell them apart. Use the file: Nbd2.' },
+            ],
+          },
+        ],
+      },
+      {
+        id: 'draws',
+        title: 'How a game is drawn',
+        steps: [
+          {
+            kind: 'read',
+            text: "A game can end in a draw in several ways: stalemate, agreement between the players, the same position three times (threefold repetition), fifty moves by each side with no capture and no pawn move, and not enough material left for either side to checkmate.",
+          },
+          {
+            kind: 'choice',
+            text: 'White has king and bishop against a lone king. What is the result?',
+            fen: '8/8/8/4k3/8/8/2B5/4K3 w - - 0 1',
+            options: [
+              { label: 'White wins with care', why: 'A king and one bishop can never give checkmate, so the game is drawn at once.' },
+              { label: 'Draw', correct: true, why: 'King and bishop, or king and knight, cannot checkmate a lone king. Not enough material means a draw.' },
+            ],
+          },
+          {
+            kind: 'choice',
+            text: 'The same position appears for the third time, with the same player to move. What happens?',
+            options: [
+              { label: 'The game goes on as normal', why: 'A threefold repetition lets a player claim a draw (online it is usually automatic).' },
+              { label: 'A draw can be claimed', correct: true, why: 'Threefold repetition is a draw. When you are winning, avoid repeating moves.' },
+            ],
+          },
+          {
+            kind: 'choice',
+            text: 'In a game over the board, you touch your knight and then see that moving it is a mistake. What must you do?',
+            options: [
+              { label: 'Move the knight', correct: true, why: 'Touch-move: a piece you touch must be moved if it has a legal move. Think first, then touch.' },
+              { label: 'Move something else', why: 'Under the touch-move rule you must move the piece you touched, if it can move.' },
+            ],
+          },
+        ],
+      },
     ],
   },
 
@@ -474,6 +552,51 @@ export const COURSE: Unit[] = [
           },
         ],
       },
+      {
+        id: 'more-traps',
+        title: 'More traps to know',
+        steps: [
+          {
+            kind: 'read',
+            text: "Traps catch players who grab material without looking at the reply. Learn them so you never fall into them, and so you can punish an opponent who does. In each one you are the side that springs the trap.",
+          },
+          {
+            kind: 'move',
+            text: "You are Black. White grabbed the e5 pawn and the f7 pawn. Finish the Blackburne Shilling trap: checkmate in one.",
+            fen: 'r1b1kbnr/pppp1Npp/8/8/3nq3/8/PPPPBP1P/RNBQKR2 b Qkq - 1 7',
+            line: ['Nf3#'],
+            goal: 'mate',
+            hint: 'A knight check that the king cannot escape, because its own pieces block it.',
+            why: "Smothered mate: the king is boxed in by its own queen, rook and bishop.",
+          },
+          {
+            kind: 'move',
+            text: "You are Black. White just took your queen on d8. This is the Elephant Trap: check first, then win back more.",
+            fen: 'r1bBkb1r/pppn1ppp/8/3n4/3P4/8/PP2PPPP/R2QKBNR b KQkq - 0 7',
+            line: ['Bb4+', 'Qd2', 'Bxd2+', 'Kxd2', 'Kxd8'],
+            prompts: ['Check with the bishop.', 'Take the queen.', 'Now take back the bishop on d8.'],
+            hint: 'Your bishop on f8 can check from b4.',
+            why: "You gave a queen and got a queen back, and you are a whole piece up. White took a pawn on d5 that was poisoned.",
+          },
+          {
+            kind: 'move',
+            text: "You are Black. Your queen has taken on b2 and White's queen just left the back rank. Checkmate in one: the Englund Gambit trap.",
+            fen: 'r1b1k1nr/pppp1ppp/2n5/4P3/8/2Q2N2/PqP1PPPP/RN2KB1R b KQkq - 0 8',
+            line: ['Qc1#'],
+            goal: 'mate',
+            hint: 'The white king has no squares on the first rank.',
+            why: 'The queen mates on c1. White let the queen into the back rank.',
+          },
+          {
+            kind: 'move',
+            text: "You are Black. White's bishop on b3 is short of squares. Trap it. This is Noah's Ark Trap.",
+            fen: 'r2qkbnr/3b1ppp/p2p4/1ppQ4/4P3/1B6/PPP2PPP/RNB1K2R b KQkq - 5 11',
+            line: ['c4'],
+            hint: 'Push a pawn so the bishop has no way out.',
+            why: 'The pawns on b5 and c4 shut the bishop in. It will be lost.',
+          },
+        ],
+      },
     ],
   },
 
@@ -607,8 +730,8 @@ export const COURSE: Unit[] = [
   // ---------------------------------------------------------------- 5
   {
     id: 'opening',
-    title: 'The opening',
-    summary: 'Opening principles, the Italian Game, and the traps you must know.',
+    title: 'Opening principles',
+    summary: 'Fight for the centre, develop, castle, the Italian Game and the first traps.',
     lessons: [
       {
         id: 'principles',
@@ -730,11 +853,258 @@ export const COURSE: Unit[] = [
     ],
   },
 
+  // ---------------------------------------------------------------- repertoire
+  {
+    id: 'repertoire',
+    title: 'The named openings',
+    summary: 'Open, semi-open, closed, Indian and flank openings, and a repertoire to start with.',
+    lessons: [
+      {
+        id: 'families',
+        title: 'The opening families',
+        steps: [
+          {
+            kind: 'read',
+            text: "Openings fall into families by the first moves. Open games start 1.e4 e5. Semi-open games are 1.e4 with any other reply. Closed games start 1.d4 d5. Indian defences start 1.d4 Nf6. Flank openings start with another first move, such as 1.c4 or 1.Nf3.",
+          },
+          {
+            kind: 'choice',
+            text: 'After 1.e4 c5, which family is this?',
+            fen: 'rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
+            options: [
+              { label: 'An open game', why: 'Open games need 1...e5. Here Black played 1...c5.' },
+              { label: 'A semi-open game', correct: true, why: 'Any reply to 1.e4 other than 1...e5 gives a semi-open game. This one is the Sicilian Defence.' },
+              { label: 'A closed game', why: 'Closed games start 1.d4 d5.' },
+            ],
+          },
+          {
+            kind: 'choice',
+            text: 'After 1.d4 Nf6 2.c4 g6, which family is this?',
+            fen: 'rnbqkb1r/pppppp1p/5np1/8/2PP4/8/PP2PPPP/RNBQKBNR w KQkq - 0 3',
+            options: [
+              { label: 'A closed game', why: 'Black did not play 1...d5. 1.d4 Nf6 starts the Indian defences.' },
+              { label: 'An Indian defence', correct: true, why: '1.d4 Nf6 starts the Indian family. With ...g6 and ...Bg7 this becomes the King\'s Indian or the Grünfeld.' },
+              { label: 'A flank opening', why: 'White started with 1.d4, a centre pawn, so it is not a flank opening.' },
+            ],
+          },
+          {
+            kind: 'choice',
+            text: 'White starts with 1.c4. What is this opening called?',
+            fen: 'rnbqkbnr/pppppppp/8/8/2P5/8/PP1PPPPP/RNBQKBNR b KQkq - 0 1',
+            options: [
+              { label: 'The English Opening', correct: true, why: '1.c4 is the English Opening, a flank opening that fights for d5 from the side.' },
+              { label: 'The Queen\'s Gambit', why: 'The Queen\'s Gambit is 1.d4 d5 2.c4. Here White started with 1.c4.' },
+              { label: 'The Réti Opening', why: 'The Réti starts with 1.Nf3.' },
+            ],
+          },
+        ],
+      },
+      {
+        id: 'open-games',
+        title: 'Open games after 1.e4 e5',
+        steps: [
+          {
+            kind: 'read',
+            text: "After 1.e4 e5 2.Nf3 Nc6, White chooses the game. 3.Bc4 is the Italian Game, 3.Bb5 the Ruy Lopez, 3.d4 the Scotch Game, and 3.Nc3 Nf6 the Four Knights. Other second moves give the King's Gambit (2.f4), the Vienna (2.Nc3), the Petrov (2...Nf6) and the Philidor (2...d6).",
+          },
+          {
+            kind: 'move',
+            text: 'Play the Ruy Lopez.',
+            fen: START,
+            line: ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6', 'Ba4', 'Nf6', 'O-O'],
+            prompts: [
+              'Start with e4.',
+              'Knight to f3, attacking e5.',
+              'The Ruy Lopez move: bishop to b5, pressing on the knight that defends e5.',
+              'Black asked the bishop with a6. Keep it with Ba4.',
+              'Castle. The e4 pawn is safe for now: if Black takes it, White wins it back.',
+            ],
+            why: 'The Morphy Defence of the Ruy Lopez, one of the oldest and richest openings in chess.',
+          },
+          {
+            kind: 'choice',
+            text: 'Which opening is this?',
+            fen: 'r1bqkbnr/pppp1ppp/2n5/4p3/3PP3/5N2/PPP2PPP/RNBQKB1R b KQkq - 0 3',
+            options: [
+              { label: 'The Scotch Game', correct: true, why: '3.d4 at once is the Scotch. White opens the centre straight away.' },
+              { label: 'The Italian Game', why: 'The Italian is 3.Bc4. Here White played 3.d4.' },
+              { label: 'The Ruy Lopez', why: 'The Ruy Lopez is 3.Bb5.' },
+            ],
+          },
+          {
+            kind: 'choice',
+            text: 'White offers a pawn with 2.f4. What is this opening, and what is the idea?',
+            fen: 'rnbqkbnr/pppp1ppp/8/4p3/4PP2/8/PPPP2PP/RNBQKBNR b KQkq - 0 2',
+            options: [
+              { label: 'King\'s Gambit: open the f-file and take the centre', correct: true, why: 'White gives a pawn to remove Black\'s e5 pawn, build a centre with d4 and attack along the f-file.' },
+              { label: 'Vienna Game: develop quietly', why: 'The Vienna is 2.Nc3. 2.f4 is the King\'s Gambit, a sharp pawn sacrifice.' },
+            ],
+          },
+        ],
+      },
+      {
+        id: 'semi-open',
+        title: 'Answering 1.e4',
+        steps: [
+          {
+            kind: 'read',
+            text: "Against 1.e4, Black has strong choices besides 1...e5. The Sicilian (1...c5) fights for d4 from the side. The French (1...e6 and 2...d5) and the Caro-Kann (1...c6 and 2...d5) attack e4 with a pawn. The Scandinavian (1...d5) hits e4 at once, and the Pirc, Modern and Alekhine let White build a centre and attack it later.",
+          },
+          {
+            kind: 'move',
+            text: 'You are Black. Play the Najdorf Sicilian.',
+            fen: START,
+            pre: ['e4'],
+            line: ['c5', 'Nf3', 'd6', 'd4', 'cxd4', 'Nxd4', 'Nf6', 'Nc3', 'a6'],
+            prompts: [
+              'Answer 1.e4 with c5.',
+              'Play d6, controlling e5 and opening the bishop.',
+              'Take on d4 with the c-pawn: now you have two centre pawns against one.',
+              'Knight to f6, attacking e4.',
+              'The Najdorf move: a6, keeping the knight out of b5.',
+            ],
+            why: 'The Najdorf, the favourite of Fischer and Kasparov. Black gets the half-open c-file and an extra centre pawn.',
+          },
+          {
+            kind: 'choice',
+            text: 'After 1.e4 e6 2.d4 d5, which defence is this?',
+            fen: 'rnbqkbnr/ppp2ppp/4p3/3p4/3PP3/8/PPP2PPP/RNBQKBNR w KQkq - 0 3',
+            options: [
+              { label: 'The French Defence', correct: true, why: 'e6 then d5 is the French. Black\'s light-squared bishop is often the problem piece.' },
+              { label: 'The Caro-Kann Defence', why: 'The Caro-Kann prepares d5 with c6, not e6.' },
+              { label: 'The Scandinavian Defence', why: 'The Scandinavian is 1...d5 at once.' },
+            ],
+          },
+          {
+            kind: 'choice',
+            text: 'After 1.e4 c6 2.d4 d5, what is the main advantage of c6 over e6?',
+            fen: 'rnbqkbnr/pp2pppp/2p5/3p4/3PP3/8/PPP2PPP/RNBQKBNR w KQkq - 0 3',
+            options: [
+              { label: 'The light-squared bishop can still come out', correct: true, why: 'In the Caro-Kann the bishop on c8 is not shut in by e6, so it can develop to f5 or g4.' },
+              { label: 'It attacks e4 twice', why: 'Both c6 and e6 support d5 only. The difference is that c6 leaves the c8 bishop free.' },
+            ],
+          },
+        ],
+      },
+      {
+        id: 'closed',
+        title: '1.d4: the Queen\'s Gambit and the London',
+        steps: [
+          {
+            kind: 'read',
+            text: "After 1.d4 d5, White usually plays 2.c4, the Queen's Gambit. It is not a true gambit: if Black takes on c4, White can normally win the pawn back. Black can decline with 2...e6, defend with 2...c6 (the Slav), or take with 2...dxc4. The London System (Bf4, e3, Nf3, c3) is a quieter set-up White can play against almost anything.",
+          },
+          {
+            kind: 'move',
+            text: "Play the Queen's Gambit Declined as White.",
+            fen: START,
+            line: ['d4', 'd5', 'c4', 'e6', 'Nc3', 'Nf6', 'Bg5', 'Be7', 'e3'],
+            prompts: [
+              'Start with d4.',
+              "Offer the c-pawn: the Queen's Gambit.",
+              'Develop the knight and add pressure on d5.',
+              'Pin the knight on f6 with Bg5.',
+              'Open a path for the other bishop with e3.',
+            ],
+            why: "The classic Queen's Gambit Declined. White presses on d5, Black stays solid.",
+          },
+          {
+            kind: 'move',
+            text: 'Now set up the London System.',
+            fen: START,
+            line: ['d4', 'd5', 'Bf4', 'Nf6', 'e3', 'e6', 'Nf3', 'c5', 'c3'],
+            prompts: [
+              'Start with d4.',
+              'The London move: bishop to f4 before e3 shuts it in.',
+              'Support d4 with e3.',
+              'Develop the knight.',
+              'Answer c5 by holding d4 with c3.',
+            ],
+            why: 'A solid pyramid of pawns on c3, d4 and e3 with the bishop outside. Easy to play and hard to break.',
+          },
+        ],
+      },
+      {
+        id: 'indian',
+        title: 'Indian and flank openings',
+        steps: [
+          {
+            kind: 'read',
+            text: "After 1.d4 Nf6 Black controls e4 with a piece and keeps options open. The King's Indian lets White build a big centre and strikes back with ...e5 or ...c5. The Nimzo-Indian pins the c3 knight with ...Bb4. The Grünfeld hits the centre with ...d5. A rule for blocked centres: attack on the side your pawn chain points to.",
+          },
+          {
+            kind: 'move',
+            text: "You are Black. Set up the King's Indian Defence.",
+            fen: START,
+            pre: ['d4'],
+            line: ['Nf6', 'c4', 'g6', 'Nc3', 'Bg7', 'e4', 'd6', 'Nf3', 'O-O'],
+            prompts: [
+              'Knight to f6.',
+              'Prepare the fianchetto with g6.',
+              'Bishop to g7, aiming down the long diagonal.',
+              'Play d6 to control e5.',
+              'Castle. Next comes ...e5, striking at the centre.',
+            ],
+            why: "The King's Indian, the weapon of Fischer and Kasparov. Black lets White have the centre, then attacks it.",
+          },
+          {
+            kind: 'choice',
+            text: 'Black plays 3...Bb4, pinning the knight. Which defence is this?',
+            fen: 'rnbqk2r/pppp1ppp/4pn2/8/1bPP4/2N5/PP2PPPP/R1BQKBNR w KQkq - 2 4',
+            options: [
+              { label: 'The Nimzo-Indian', correct: true, why: 'The Nimzo-Indian. Black may give the bishop for the knight to double White\'s c-pawns.' },
+              { label: "The King's Indian", why: "The King's Indian has ...g6 and ...Bg7, not ...e6 and ...Bb4." },
+              { label: 'The Grünfeld', why: 'The Grünfeld has ...g6 and ...d5.' },
+            ],
+          },
+          {
+            kind: 'choice',
+            text: 'After 1.Nf3 d5 2.c4, what is White doing?',
+            fen: 'rnbqkbnr/ppp1pppp/8/3p4/2P5/5N2/PP1PPPPP/RNBQKB1R b KQkq - 0 2',
+            options: [
+              { label: 'The Réti: attacking the centre from the side', correct: true, why: 'The Réti controls the centre with pieces and the c-pawn, often with a bishop on g2.' },
+              { label: 'Wasting time', why: 'Not at all. Flank openings fight for the centre from a distance, with pieces and side pawns.' },
+            ],
+          },
+        ],
+      },
+      {
+        id: 'after-opening',
+        title: 'After the opening',
+        steps: [
+          {
+            kind: 'read',
+            text: "Once the opening is over: finish developing, connect your rooks and put them on open files, ask what each piece wants, improve your worst piece, look at the pawn structure, and make a simple plan. A good first repertoire: as White, 1.e4 and the Italian, or 1.d4 and the London. As Black, 1...e5 against 1.e4 and the Queen's Gambit Declined against 1.d4.",
+          },
+          {
+            kind: 'move',
+            text: 'Your pieces are developed. Put a rook on the open d-file.',
+            fen: 'r4rk1/pp3ppp/2p1bn2/8/8/2N1B3/PPP2PPP/R4RK1 w - - 0 1',
+            line: ['Rad1'],
+            alts: ['Rfd1'],
+            hint: 'A file with no pawns on it is an open file. Rooks belong there.',
+            why: 'Rooks are strongest on open files, where they can reach the seventh rank and the enemy position.',
+          },
+          {
+            kind: 'choice',
+            text: 'Which move is the worst idea in the opening?',
+            fen: 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3',
+            options: [
+              { label: 'Bc4', why: 'Bc4 develops a piece toward the centre. It is a good move.' },
+              { label: 'Nc3', why: 'Nc3 develops a knight toward the centre. It is a good move.' },
+              { label: 'Ng5', correct: true, why: 'Ng5 moves the same piece twice, and the f7 pawn it eyes is defended. Develop new pieces instead.' },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+
   // ---------------------------------------------------------------- 6
   {
     id: 'tactics',
     title: 'Tactics',
-    summary: 'Forks, pins, skewers, discovered attacks and removing the defender.',
+    summary: 'Forks, pins, skewers, discovered attacks, removing the defender, decoys and overloading.',
     lessons: [
       {
         id: 'forks',
@@ -905,6 +1275,328 @@ export const COURSE: Unit[] = [
           },
         ],
       },
+      {
+        id: 'decoy',
+        title: 'Decoys, overloading and in-between moves',
+        steps: [
+          {
+            kind: 'read',
+            text: "A decoy lures a piece, often the king, onto a bad square, usually with a sacrifice. An overloaded piece has two jobs at once, so you attack one job and the other falls. An in-between move (zwischenzug) is a surprise check or threat played before the expected recapture.",
+          },
+          {
+            kind: 'move',
+            text: 'Réti against Tartakower, 1910. Sacrifice the queen to decoy the king, then mate. Mate in three.',
+            fen: 'rnb1kb1r/pp3ppp/2p5/4q3/4n3/3Q4/PPPB1PPP/2KR1BNR w kq - 0 9',
+            line: ['Qd8+', 'Kxd8', 'Bg5+', 'Kc7', 'Bd8#'],
+            altLines: [['Qd8+', 'Kxd8', 'Bg5+', 'Ke8', 'Rd8#']],
+            goal: 'mate',
+            prompts: ['Give up the queen with check on d8.', 'Double check with the bishop.', 'Mate.'],
+            hint: 'Your rook on d1 is lined up with d8.',
+            why: 'The queen pulled the king to d8, where the bishop and rook gave a double check and then mate.',
+          },
+          {
+            kind: 'choice',
+            text: 'A black rook defends both its back rank and a knight. What is that piece called?',
+            options: [
+              { label: 'Overloaded', correct: true, why: 'It has two jobs. Attack one and the other is left without a guard.' },
+              { label: 'Pinned', why: 'A pinned piece cannot move without exposing a bigger piece. A piece with two jobs is overloaded.' },
+            ],
+          },
+          {
+            kind: 'choice',
+            text: 'Your opponent captures and you expect to take back. What should you check first?',
+            options: [
+              { label: 'Whether you have a stronger check or threat first', correct: true, why: 'That is the in-between move. Recapturing is not forced if a check wins more.' },
+              { label: 'Nothing, always take back at once', why: 'Often right, but first look for checks and threats. An in-between move can win more, for either side.' },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+
+  // ---------------------------------------------------------------- attack
+  {
+    id: 'attack',
+    title: 'Sacrifices and attacking the king',
+    summary: 'Sacrifices you can calculate, the Greek gift, more mating patterns and how to attack.',
+    lessons: [
+      {
+        id: 'pseudo',
+        title: 'Sacrifices that win it back',
+        steps: [
+          {
+            kind: 'read',
+            text: "A good sacrifice is a trade: you give material and get something worth more. Many sacrifices are not real sacrifices at all. You give a piece and win it back a move or two later. At your level, make sacrifices you can calculate to the end.",
+          },
+          {
+            kind: 'move',
+            text: 'You are Black. Use the fork trick: give your knight, then win it back with a pawn fork.',
+            fen: 'r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/2N2N2/PPPP1PPP/R1BQK2R b KQkq - 5 4',
+            line: ['Nxe4', 'Nxe4', 'd5'],
+            prompts: ['Take the pawn on e4 with your knight.', 'Now fork the bishop and the knight with a pawn.'],
+            hint: 'After the knight is taken, which pawn move attacks c4 and e4 at once?',
+            why: 'The d5 pawn forks bishop and knight. You get the piece back and a fine centre.',
+          },
+        ],
+      },
+      {
+        id: 'greek-gift',
+        title: 'The Greek gift',
+        steps: [
+          {
+            kind: 'read',
+            text: "The Greek gift: Bxh7+ pulls the king out, Ng5+ chases it, and the queen comes to h5 threatening mate on h7. It works only when Black has no knight on f6, cannot easily take on g5, and the king cannot run to safety. Calculate every king move before you sacrifice.",
+          },
+          {
+            kind: 'move',
+            text: 'All the conditions are here. Play the Greek gift.',
+            fen: 'r1bq1rk1/pp1n1ppp/n1p1p3/3pP3/1b1P4/2NB1N2/PPP2PPP/R1BQK2R w KQ - 0 1',
+            line: ['Bxh7+', 'Kxh7', 'Ng5+', 'Kg8', 'Qh5'],
+            prompts: ['Sacrifice the bishop on h7 with check.', 'Knight check on g5.', 'Bring the queen to h5: mate on h7 is threatened.'],
+            hint: 'Bishop takes on h7 with check.',
+            why: 'Black must give up the queen for the knight to stop mate on h7. The sacrifice wins.',
+          },
+        ],
+      },
+      {
+        id: 'more-patterns',
+        title: 'More mating patterns',
+        steps: [
+          {
+            kind: 'move',
+            text: "Checkmate in one. This is Damiano's mate.",
+            fen: '5rk1/8/6PQ/8/8/8/8/6K1 w - - 0 1',
+            line: ['Qh7#'],
+            goal: 'mate',
+            why: 'The pawn on g6 protects the queen on h7 and covers f7.',
+          },
+          {
+            kind: 'move',
+            text: 'Checkmate in one. Queen and bishop work on the long diagonal.',
+            fen: '6k1/5ppp/8/8/8/2B3Q1/8/6K1 w - - 0 1',
+            line: ['Qxg7#'],
+            goal: 'mate',
+            why: 'The bishop on c3 protects the queen on g7.',
+          },
+          {
+            kind: 'move',
+            text: 'Morphy at the opera, Paris 1858. Mate in two.',
+            fen: '4kb1r/p2n1ppp/4q3/4p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 0 16',
+            line: ['Qb8+', 'Nxb8', 'Rd8#'],
+            goal: 'mate',
+            prompts: ['Sacrifice the queen with check.', 'Mate with the rook.'],
+            hint: 'The knight on d7 is the only piece that guards b8 and d8.',
+            why: 'The Opera mate: the rook on d8 is protected by the bishop on g5.',
+          },
+        ],
+      },
+      {
+        id: 'attack-king',
+        title: 'How to attack the king',
+        steps: [
+          {
+            kind: 'read',
+            text: "Attack when you have more pieces near the enemy king than it has defenders, when its pawn cover is weak, or when it is stuck in the centre. Bring pieces first, open lines second. With kings castled on opposite sides, both players storm with their pawns, and the faster attack wins.",
+          },
+          {
+            kind: 'choice',
+            text: 'White castled queenside, Black castled kingside. What is the usual plan for White?',
+            options: [
+              { label: 'Push the kingside pawns at the black king', correct: true, why: 'With opposite castling, pawn storms are safe for the attacker: those pawns do not shelter your own king.' },
+              { label: 'Wait and defend', why: 'With opposite castling the side that attacks first usually wins. Waiting hands the initiative over.' },
+            ],
+          },
+          {
+            kind: 'choice',
+            text: 'Your opponent sacrifices a piece next to your king. What do you do first?',
+            options: [
+              { label: 'Calculate their follow-up checks before taking', correct: true, why: 'Look for their checks and threats after the capture. Often taking is right, but sometimes declining is safer.' },
+              { label: 'Always take the piece', why: 'Taking is often right, but only after you have checked the forced lines that follow.' },
+            ],
+          },
+          {
+            kind: 'read',
+            text: "The exchange sacrifice: giving a rook for a bishop or knight. The two points are often worth it for a strong outpost, a broken pawn shield in front of the enemy king, or control of the dark or light squares your opponent can no longer defend.",
+          },
+        ],
+      },
+    ],
+  },
+
+  // ---------------------------------------------------------------- middlegame
+  {
+    id: 'middlegame',
+    title: 'The middlegame',
+    summary: 'Judging a position, pawn structure, outposts, good and bad pieces, plans and prophylaxis.',
+    lessons: [
+      {
+        id: 'judge',
+        title: 'How to judge a position',
+        steps: [
+          {
+            kind: 'read',
+            text: "When the opening is over, ask six questions. Material: who has more? King safety: which king is safer? Activity: whose pieces do more? Pawn structure: who has weak or passed pawns? Space: whose pawns are further forward? Initiative: who is making threats? Material and king safety usually matter most.",
+          },
+          {
+            kind: 'choice',
+            text: 'Count the material. Who is ahead?',
+            fen: '2r3k1/5ppp/p3p3/8/8/1B6/PP3PPP/3R2K1 w - - 0 1',
+            options: [
+              { label: 'White, by 3 points', correct: true, why: 'Both sides have a rook and five pawns. White also has a bishop, worth 3.' },
+              { label: 'Equal', why: 'Both sides have a rook and five pawns, but White has an extra bishop.' },
+              { label: 'Black', why: 'Count again: rooks and pawns are equal, and White has an extra bishop.' },
+            ],
+          },
+          {
+            kind: 'read',
+            text: "Advantages are static or dynamic. Static ones last: extra material, a better pawn structure, a strong outpost. Dynamic ones fade if you do not use them: a lead in development, an attack, a king stuck in the centre. If your advantage is dynamic, act quickly. If it is static, take your time.",
+          },
+        ],
+      },
+      {
+        id: 'weak-pawns',
+        title: 'Weak pawns',
+        steps: [
+          {
+            kind: 'read',
+            text: "An isolated pawn has no friendly pawns on the files next to it, so no pawn can ever defend it. Doubled pawns stand on the same file. Pawn islands are groups of pawns separated by empty files; fewer islands is usually better.",
+          },
+          {
+            kind: 'tap',
+            text: 'Tap the white isolated pawn.',
+            fen: 'r4rk1/pp3ppp/4pn2/8/3P4/2N2N2/PP3PPP/R4RK1 w - - 0 1',
+            answer: ['d4'],
+            check: { type: 'isolated', color: 'w' },
+            hint: 'Look for a pawn with no white pawns on either neighbouring file.',
+            why: 'The d4 pawn has no c-pawn or e-pawn beside it. It also gives White good squares on c5 and e5, so it is a strength as well as a weakness.',
+          },
+          {
+            kind: 'tap',
+            text: 'Tap both of White\'s doubled pawns.',
+            fen: '6k1/pp3ppp/8/8/8/2P5/P1P2PPP/6K1 w - - 0 1',
+            answer: ['c2', 'c3'],
+            check: { type: 'doubled', color: 'w' },
+            hint: 'Two pawns of the same colour on one file.',
+            why: 'The pawns on c2 and c3 cannot protect each other and are slow to advance.',
+          },
+          {
+            kind: 'choice',
+            text: 'How many pawn islands does White have here?',
+            fen: '6k1/pp3ppp/8/8/8/2P5/P1P2PPP/6K1 w - - 0 1',
+            options: [
+              { label: 'Two', why: 'Count the groups split by empty files: the a-pawn, the c-pawns, and the f, g and h pawns.' },
+              { label: 'Three', correct: true, why: 'a2 alone, c2 and c3, and f2, g2, h2. Black has two islands, so Black\'s structure is better.' },
+              { label: 'Four', why: 'The two c-pawns are on the same file, so they form one island.' },
+            ],
+          },
+        ],
+      },
+      {
+        id: 'strong-pawns',
+        title: 'Passed pawns and pawn chains',
+        steps: [
+          {
+            kind: 'read',
+            text: "A passed pawn has no enemy pawns in front of it or on the files next to it, so only pieces can stop it. Passed pawns must be pushed. A pawn chain is a diagonal line of pawns. Attack on the side your chain points to, and strike at the base of the enemy chain.",
+          },
+          {
+            kind: 'tap',
+            text: 'Tap White\'s passed pawn.',
+            fen: '8/5pk1/6p1/1P6/8/6P1/5PK1/8 w - - 0 1',
+            answer: ['b5'],
+            check: { type: 'passed', color: 'w' },
+            hint: 'Which white pawn has no black pawns in front of it or beside it?',
+            why: 'No black pawn can ever stop the b-pawn. Only the king can try.',
+          },
+          {
+            kind: 'move',
+            text: 'Passed pawns must be pushed. Push it.',
+            fen: '8/5pk1/6p1/1P6/8/6P1/5PK1/8 w - - 0 1',
+            line: ['b6'],
+            hint: 'The black king is too far away to catch it.',
+            why: 'The black king is outside the square of the pawn, so the pawn will queen.',
+          },
+          {
+            kind: 'choice',
+            text: "White's pawn chain d4 and e5 points to the kingside. Where should White attack?",
+            fen: 'rnbqkbnr/ppp2ppp/4p3/3pP3/3P4/8/PPP2PPP/RNBQKBNR b KQkq - 0 3',
+            options: [
+              { label: 'On the kingside', correct: true, why: 'White has more space there. Black, in turn, attacks the base of the chain with ...c5.' },
+              { label: 'On the queenside', why: 'Attack where your chain points: White\'s pawns gain space on the kingside.' },
+            ],
+          },
+          {
+            kind: 'read',
+            text: "The minority attack: in the Carlsbad structure White has two queenside pawns against three, yet attacks there with b4 and b5. After b5 and bxc6, Black is left with a weak pawn on c6 or d5. A smaller group of pawns attacks a larger one to create a weakness.",
+            fen: '8/pp3ppp/2p5/3p4/3P4/4P3/PP3PPP/8 w - - 0 1',
+          },
+        ],
+      },
+      {
+        id: 'outposts',
+        title: 'Holes, outposts and good pieces',
+        steps: [
+          {
+            kind: 'read',
+            text: "A hole is a square no enemy pawn can ever defend. An outpost is a hole you can use for a piece, ideally supported by your own pawn. A knight on a central outpost cannot be chased away by pawns and can be stronger than a rook. Before you push a pawn, ask which squares it stops guarding.",
+          },
+          {
+            kind: 'tap',
+            text: 'Tap the best outpost for a white knight.',
+            fen: 'r1bq1rk1/pp2bppp/2np1n2/4p3/4P3/1NN1B3/PPP1BPPP/R2Q1RK1 w - - 0 1',
+            answer: ['d5'],
+            check: { type: 'square' },
+            hint: 'A central square on the fifth rank that no black pawn can attack.',
+            why: 'd5 is a hole: Black\'s c-pawn is gone and the e-pawn has passed it. A knight there is a monster.',
+          },
+          {
+            kind: 'choice',
+            text: 'Which bishop is Black\'s bad bishop here?',
+            fen: 'rnbqkbnr/ppp2ppp/4p3/3pP3/3P4/8/PPP2PPP/RNBQKBNR b KQkq - 0 3',
+            options: [
+              { label: 'The light-squared bishop on c8', correct: true, why: 'Black\'s pawns on d5 and e6 stand on light squares and block it. Put your pawns on the other colour to your bishop.' },
+              { label: 'The dark-squared bishop on f8', why: 'The f8 bishop has open diagonals. It is the c8 bishop that is blocked by its own pawns.' },
+            ],
+          },
+          {
+            kind: 'move',
+            text: 'Put your rook on the seventh rank.',
+            fen: 'r5k1/pp3ppp/8/8/8/8/PP3PPP/3R2K1 w - - 0 1',
+            line: ['Rd7'],
+            hint: 'Use the open d-file.',
+            why: 'A rook on the seventh attacks the pawns that are still at home and ties the enemy king to the back rank.',
+          },
+        ],
+      },
+      {
+        id: 'planning',
+        title: 'Plans and prophylaxis',
+        steps: [
+          {
+            kind: 'read',
+            text: "To make a plan, find a weakness, a target or a good square, and bring your pieces to it. One weakness can usually be defended, so create a second weakness on the other side of the board. Prophylaxis means stopping your opponent's plan first: every few moves ask, what would they do if it were their move?",
+          },
+          {
+            kind: 'choice',
+            text: 'Black wants to pin your knight with ...Bg4. Which quiet move stops it?',
+            fen: 'r1bq1rk1/ppp2ppp/2np1n2/2b1p3/2B1P3/2PP1N2/PP3PPP/RNBQ1RK1 w - - 1 7',
+            options: [
+              { label: 'h3', correct: true, why: 'h3 takes the g4 square away from the bishop. A classic prophylactic move.' },
+              { label: 'a4', why: 'a4 gains space on the queenside but does nothing about ...Bg4.' },
+              { label: 'Re1', why: 'Re1 is a useful move, but ...Bg4 still pins the knight.' },
+            ],
+          },
+          {
+            kind: 'choice',
+            text: 'You are better and your opponent defends one weak pawn well. What is the plan?',
+            options: [
+              { label: 'Create a second weakness on the other side', correct: true, why: 'The principle of two weaknesses: the defender cannot cover both sides at once.' },
+              { label: 'Keep attacking the same pawn', why: 'One weakness can usually be held. Stretch the defence with a second target.' },
+            ],
+          },
+        ],
+      },
     ],
   },
 
@@ -912,7 +1604,7 @@ export const COURSE: Unit[] = [
   {
     id: 'thinking',
     title: 'Think before you move',
-    summary: 'The thinking routine: see threats, and calculate with forcing moves.',
+    summary: 'The thinking routine: see threats, calculate with forcing moves, the blunder check and counting races.',
     lessons: [
       {
         id: 'routine',
@@ -1020,6 +1712,38 @@ export const COURSE: Unit[] = [
           },
         ],
       },
+      {
+        id: 'blunder-check',
+        title: 'The blunder check and counting races',
+        steps: [
+          {
+            kind: 'read',
+            text: "The full routine: what did their move change, what do they threaten, what are your forcing moves, pick two or three candidates, calculate each one, compare the end positions. Then the blunder check: before you touch the piece, look at the board after your move and list every check and capture your opponent would have.",
+          },
+          {
+            kind: 'choice',
+            text: 'You want to grab the pawn with Qxa7. Do the blunder check first.',
+            fen: 'r5k1/p4ppp/8/8/3Q4/8/5PPP/6K1 w - - 0 1',
+            arrows: [['d4', 'a7']],
+            options: [
+              { label: 'Qxa7 is safe', why: 'After Qxa7 the black rook on a8 simply takes the queen.' },
+              { label: 'Qxa7 loses the queen to Rxa7', correct: true, why: 'Right. The blunder check finds the capture that answers your move.' },
+            ],
+          },
+          {
+            kind: 'read',
+            text: "Counting races: when both sides push passed pawns, count the moves each pawn needs to queen, remember who moves first, and then check whether the first new queen gives check or can stop the other pawn. Count, do not guess.",
+          },
+          {
+            kind: 'choice',
+            text: 'Your pawn needs four moves to queen and your opponent\'s needs five. It is your move. Who queens first?',
+            options: [
+              { label: 'You do', correct: true, why: 'You queen on your fourth move; they need a fifth. Then check whether your new queen can stop their pawn.' },
+              { label: 'They do', why: 'You move first and need fewer moves, so you queen first.' },
+            ],
+          },
+        ],
+      },
     ],
   },
 
@@ -1027,7 +1751,7 @@ export const COURSE: Unit[] = [
   {
     id: 'endgames',
     title: 'Endgames',
-    summary: 'The active king, the square of the pawn, opposition and rook endings.',
+    summary: 'The square of the pawn, opposition, key squares, breakthroughs, rook, minor piece and queen endings.',
     lessons: [
       {
         id: 'square',
@@ -1130,6 +1854,192 @@ export const COURSE: Unit[] = [
             kind: 'read',
             text: 'The Philidor position: Black\'s rook stays on the sixth rank and keeps the white king out. Only when the white pawn steps to the sixth rank does the rook go to the back and check from behind. Then the white king has nowhere to hide.',
             fen: '4k3/7R/r7/3KP3/8/8/8/8 b - - 0 1',
+          },
+        ],
+      },
+      {
+        id: 'key-squares',
+        title: 'Key squares and breakthroughs',
+        steps: [
+          {
+            kind: 'read',
+            text: "Every pawn has key squares: if your king reaches one, the pawn promotes whatever the defender does. For a pawn on the fourth rank, like e4, the key squares are the three squares two ranks in front of it. Think about your king first, the pawn second.",
+            fen: '7k/8/8/8/4P3/8/8/K7 w - - 0 1',
+          },
+          {
+            kind: 'tap',
+            text: 'Tap the three key squares of the pawn on e4.',
+            fen: '7k/8/8/8/4P3/8/8/K7 w - - 0 1',
+            answer: ['d6', 'e6', 'f6'],
+            check: { type: 'square' },
+            hint: 'Two ranks in front of the pawn, on its file and the files beside it.',
+            why: 'd6, e6 and f6. Get your king to one of them and the pawn will queen.',
+          },
+          {
+            kind: 'choice',
+            text: 'Your king stands on the sixth rank in front of your e-pawn. Can you win?',
+            options: [
+              { label: 'Yes, whoever is to move', correct: true, why: 'King on the sixth rank in front of a pawn (not a rook pawn) wins, whoever is to move.' },
+              { label: 'Only with the opposition', why: 'Opposition matters when your king stands directly in front of the pawn lower down. On the sixth rank it always wins.' },
+            ],
+          },
+          {
+            kind: 'move',
+            text: 'Three pawns against three. Break through and make a queen.',
+            fen: '7k/ppp5/8/PPP5/8/8/8/K7 w - - 0 1',
+            line: ['b6', 'axb6', 'c6', 'bxc6', 'a6'],
+            altLines: [['b6', 'cxb6', 'a6', 'bxa6', 'c6']],
+            prompts: ['Push the middle pawn.', 'Push again on the other side.', 'Now the last pawn runs through.'],
+            hint: 'Sacrifice the middle pawn first.',
+            why: 'The classic breakthrough: two sacrifices and the third pawn cannot be stopped.',
+          },
+          {
+            kind: 'read',
+            text: "Two more ideas. An outside passed pawn, far from the other pawns, pulls the enemy king away while your king eats the pawns on the other side. Triangulation: when you need to lose a move to get the opposition, walk your king around a small triangle of squares the enemy king cannot copy.",
+          },
+        ],
+      },
+      {
+        id: 'minor-endings',
+        title: 'Bishop, knight and queen endings',
+        steps: [
+          {
+            kind: 'choice',
+            text: 'White has a bishop and a rook pawn, but the bishop does not control the corner square h8. Can White win?',
+            fen: '7k/8/6K1/7P/8/8/8/5B2 w - - 0 1',
+            options: [
+              { label: 'Yes', why: 'The light-squared bishop can never drive the king from the dark corner. It is a draw.' },
+              { label: 'No, it is a draw', correct: true, why: 'The wrong-coloured bishop: with a rook pawn, the bishop must control the promotion square or the defender draws in the corner.' },
+            ],
+          },
+          {
+            kind: 'choice',
+            text: 'Each side has one bishop, on different colours, and you are a pawn up. Is the ending easy to win?',
+            options: [
+              { label: 'Yes, an extra pawn always wins', why: 'Not here. Opposite-coloured bishops are very drawish: the defender blocks on squares your bishop cannot attack.' },
+              { label: 'No, it is often a draw', correct: true, why: 'Opposite-coloured bishops: when behind, aim for them; when ahead, avoid them. In the middlegame they help the attacker.' },
+            ],
+          },
+          {
+            kind: 'choice',
+            text: 'Queen against a pawn on the seventh rank, supported by its king. Which pawns can often draw?',
+            options: [
+              { label: 'A rook pawn or a bishop pawn', correct: true, why: 'With those pawns the defender uses stalemate tricks in the corner. Against centre and knight pawns the queen wins.' },
+              { label: 'Any pawn', why: 'The queen beats centre and knight pawns. Only the rook pawn and bishop pawn give drawing chances.' },
+            ],
+          },
+          {
+            kind: 'read',
+            text: "In knight endings, think as in king and pawn endings: an extra pawn often wins, and an outside passed pawn is deadly because the knight struggles against far-away pawns. A bishop is better than a knight when pawns are on both sides of the board; a knight is better in blocked positions.",
+          },
+        ],
+      },
+    ],
+  },
+
+  // ---------------------------------------------------------------- strategy
+  {
+    id: 'strategy',
+    title: 'Advanced strategy and training',
+    summary: 'Imbalances, converting an advantage, practical play and a training plan for every level.',
+    lessons: [
+      {
+        id: 'imbalances',
+        title: 'Imbalances and trades',
+        steps: [
+          {
+            kind: 'read',
+            text: "Most positions are unbalanced: one side has the bishop pair, the other a better structure; one has space, the other development. Play to make your imbalances count and your opponent's count less. Trade the pieces that defend your opponent and keep the pieces that attack; trade your bad pieces for their good ones.",
+          },
+          {
+            kind: 'choice',
+            text: 'You have a knight against a bishop, and the centre is blocked with pawns on both colours. Should you open the position?',
+            options: [
+              { label: 'No, keep it closed', correct: true, why: 'Knights like closed positions with fixed pawns. Opening lines helps the bishop.' },
+              { label: 'Yes, open it', why: 'Open lines favour the bishop, the long-range piece. With a knight, keep the position closed.' },
+            ],
+          },
+          {
+            kind: 'read',
+            text: "Positional sacrifices give material for a lasting plus that cannot be calculated to the end: an exchange for a dominant knight, a pawn for a lead in development or a broken king. Weak square complexes appear when the bishop of one colour is gone and the pawns cannot cover those squares.",
+          },
+        ],
+      },
+      {
+        id: 'converting',
+        title: 'Converting an advantage',
+        steps: [
+          {
+            kind: 'read',
+            text: "Being better is not winning. To convert: do not rush, first remove all counterplay. Simplify by trading pieces when you are ahead in material. Create a second weakness. Do not grab a second pawn if it gives your opponent an attack. Use the blunder check on every move, because winning positions are where games are thrown away.",
+          },
+          {
+            kind: 'choice',
+            text: 'You are a piece up and your opponent offers a queen trade. Should you take it?',
+            options: [
+              { label: 'Yes, trade queens', correct: true, why: 'When you are ahead, every trade reduces your opponent\'s counterplay. A piece up with no queens is usually an easy win.' },
+              { label: 'No, keep the queens to attack', why: 'Keeping queens gives your opponent tricks. Ahead in material, simplify.' },
+            ],
+          },
+          {
+            kind: 'choice',
+            text: 'You are worse. What should you aim for?',
+            options: [
+              { label: 'Make the position complicated and look for activity', correct: true, why: 'The defender\'s mindset: create problems, trade into drawable endings such as opposite-coloured bishops, and never give up early.' },
+              { label: 'Trade everything quickly', why: 'Trading pieces usually helps the side that is ahead. Keep pieces and create chances, unless the trade reaches a known draw.' },
+            ],
+          },
+        ],
+      },
+      {
+        id: 'practical',
+        title: 'Practical play and study',
+        steps: [
+          {
+            kind: 'read',
+            text: "Practical play: spend time on the critical moves, not on obvious recaptures. Keep a reserve on the clock. After a mistake, take a breath before your next move, because one blunder often brings another. Against stronger players, keep the position solid; against weaker ones, keep pieces on and give them chances to go wrong.",
+          },
+          {
+            kind: 'choice',
+            text: 'What is the best way to use a chess engine to improve?',
+            options: [
+              { label: 'Think about your game first, then check with the engine', correct: true, why: 'First find your own mistakes and ideas, then let the engine show what you missed. Learn the reason, not just the move.' },
+              { label: 'Turn it on and follow every move', why: 'Watching engine lines without thinking first teaches very little. Analyse yourself, then check.' },
+            ],
+          },
+          {
+            kind: 'read',
+            text: "How to study: review every game you lose and find the first move where things went wrong. Keep a mistake notebook. Play through master games in your openings. Learn openings through their ideas and model games, not by memorising long lines.",
+          },
+        ],
+      },
+      {
+        id: 'training-plan',
+        title: 'Your training plan',
+        steps: [
+          {
+            kind: 'read',
+            text: "A daily routine of about an hour: 20 to 25 minutes of tactics puzzles, 20 to 25 minutes for one slow game or reviewing a game, and 10 to 15 minutes of study (endgames, openings, a master game or this course).",
+          },
+          {
+            kind: 'read',
+            text: "Stage one, 200 to about 800: stop giving away pieces and take the pieces your opponent gives away. Practise the two questions every move, solve easy tactics daily, master the basic mates, play games of at least 15 minutes with an increment, and avoid bullet.",
+          },
+          {
+            kind: 'read',
+            text: "Stage two, 800 to about 1200: use the full thinking routine and win the games where you get a winning position. Move to two and three move puzzles, learn the tactical and mating patterns by heart, learn king and pawn endings, and start a mistake notebook.",
+          },
+          {
+            kind: 'read',
+            text: "Stage three, 1200 to about 1600: calculate accurately and play with a plan. Do calculation exercises without moving the pieces, ask the six questions after every opening, learn the Lucena and Philidor positions, and play through annotated master games. Stage four, 1600 and beyond: study pawn structures and their plans, classic games and endgame books, build a full repertoire, and play long over-the-board games.",
+          },
+          {
+            kind: 'choice',
+            text: 'You are rated about 400. Which time control helps you improve fastest?',
+            options: [
+              { label: '15 minutes or more with an increment', correct: true, why: 'Slower games give you time to use the routine on every move. That is how good habits form.' },
+              { label: 'One-minute bullet', why: 'Bullet trains bad habits at this stage. Play slower games and use the two questions every move.' },
+            ],
           },
         ],
       },
