@@ -13,8 +13,10 @@ import {
   downloadProgress,
   emptyProgress,
   loadProgress,
+  mergeProgress,
   parseProgress,
   recordLesson,
+  removeSetAside,
   saveProgress,
   starsFor,
 } from "./progress";
@@ -52,11 +54,32 @@ function starsText(n: number): string {
 }
 
 export default function ChessCoursePage() {
-  const [progress, setProgress] = useState<CourseProgress>(() => loadProgress());
+  const [loaded] = useState(loadProgress);
+  const [progress, setProgress] = useState<CourseProgress>(loaded.progress);
+  const stored = useRef(loaded.progress);
+  const canSave = useRef(loaded.canSave);
+  const [unreadable, setUnreadable] = useState(loaded.unreadable);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
   const [note, setNote] = useState<string | null>(null);
 
-  useEffect(() => saveProgress(progress), [progress]);
+  // Save changes only: opening the page must never write over what is stored.
+  useEffect(() => {
+    if (progress === stored.current) return;
+    if (canSave.current && saveProgress(progress)) {
+      stored.current = progress;
+      setSaveFailed(false);
+    } else {
+      setSaveFailed(true);
+    }
+  }, [progress]);
+
+  const reset = () => {
+    removeSetAside();
+    canSave.current = true;
+    setUnreadable(false);
+    setProgress(emptyProgress());
+  };
 
   const item = open === null ? undefined : FLAT[open];
   if (item) {
@@ -82,6 +105,19 @@ export default function ChessCoursePage() {
 
   return (
     <div className="home course">
+      {unreadable ? (
+        <div className="notice notice--error" role="alert">
+          <p>
+            The course progress stored in this browser could not be read (it may be damaged, or from a newer version).
+            It has been kept, and the course starts from the first lesson for now.
+          </p>
+        </div>
+      ) : null}
+      {saveFailed ? (
+        <div className="notice notice--error" role="alert">
+          <p>New course progress cannot be saved in this browser. Export it below to keep a copy.</p>
+        </div>
+      ) : null}
       <section className="hero" aria-labelledby="course-title">
         <div className="hero__text">
           <h1 id="course-title" className="hero__title">
@@ -180,7 +216,7 @@ export default function ChessCoursePage() {
         </section>
       ))}
 
-      <ProgressTools progress={progress} setProgress={setProgress} setNote={setNote} note={note} />
+      <ProgressTools progress={progress} setProgress={setProgress} onReset={reset} setNote={setNote} note={note} />
     </div>
   );
 }
@@ -188,19 +224,28 @@ export default function ChessCoursePage() {
 function ProgressTools({
   progress,
   setProgress,
+  onReset,
   setNote,
   note,
 }: {
   progress: CourseProgress;
   setProgress: (p: CourseProgress) => void;
+  onReset: () => void;
   setNote: (s: string | null) => void;
   note: string | null;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
+  const [incoming, setIncoming] = useState<CourseProgress | null>(null);
+  const lessonCount = (p: CourseProgress) => {
+    const n = Object.keys(p.lessons).length;
+    return `${n} completed ${n === 1 ? "lesson" : "lessons"}`;
+  };
   const onFile = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
+    setIncoming(null);
+    setNote(null);
     if (file.size > 200_000) {
       setNote("That file is too large to be a course progress file.");
       return;
@@ -211,9 +256,7 @@ function ProgressTools({
         setNote("That file is not a Chess MythLab course progress file.");
         return;
       }
-      if (!window.confirm("Replace your current course progress with the imported file?")) return;
-      setProgress(p);
-      setNote(`Imported progress: ${Object.keys(p.lessons).length} lessons completed.`);
+      setIncoming(p);
     } catch {
       setNote("Could not read that file.");
     }
@@ -238,6 +281,46 @@ function ProgressTools({
           <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={onFile} />
         </div>
       </div>
+      {incoming ? (
+        <div className="questions__row" role="group" aria-label="Import course progress">
+          <div>
+            <p className="questions__question">The file has {lessonCount(incoming)}</p>
+            <p className="small muted">
+              Merge keeps everything in this browser and adds the file, with the best stars for each lesson. Replace
+              removes what is here first.
+            </p>
+          </div>
+          <div className="questions__action toolbar">
+            <button
+              type="button"
+              className="button button--primary"
+              onClick={() => {
+                const merged = mergeProgress(progress, incoming);
+                setProgress(merged);
+                setIncoming(null);
+                setNote(`Merged. This browser now has ${lessonCount(merged)}.`);
+              }}
+            >
+              Merge
+            </button>
+            <button
+              type="button"
+              className="button"
+              onClick={() => {
+                if (!window.confirm("Replace all course progress in this browser with the file?")) return;
+                setProgress(incoming);
+                setIncoming(null);
+                setNote(`Replaced. This browser now has ${lessonCount(incoming)}.`);
+              }}
+            >
+              Replace
+            </button>
+            <button type="button" className="button button--quiet" onClick={() => setIncoming(null)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      ) : null}
       <div className="questions__row">
         <div>
           <p className="questions__question">Open every lesson</p>
@@ -265,7 +348,7 @@ function ProgressTools({
             className="button button--quiet"
             onClick={() => {
               if (window.confirm("Delete all course progress in this browser?")) {
-                setProgress(emptyProgress());
+                onReset();
                 setNote("Progress reset.");
               }
             }}

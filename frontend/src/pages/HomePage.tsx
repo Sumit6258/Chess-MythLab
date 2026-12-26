@@ -197,6 +197,20 @@ export function HomePage() {
         </div>
         <div className="questions__row">
           <div>
+            <p className="questions__question">Learn</p>
+            <p className="small muted">
+              An interactive course of short lessons, from how the pieces move to master level theory, played out on the
+              board with a reason for every answer.
+            </p>
+          </div>
+          <div className="questions__action">
+            <a className="button" href="#/learn">
+              Open the course
+            </a>
+          </div>
+        </div>
+        <div className="questions__row">
+          <div>
             <p className="questions__question">Progress</p>
             <p className="small muted">
               A puzzle rating, accuracy by motif, streaks, practice results and reviewed games, kept in this browser

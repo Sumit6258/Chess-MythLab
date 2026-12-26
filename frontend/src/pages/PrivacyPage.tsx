@@ -23,10 +23,10 @@ function StaticPrivacy() {
         <p>
           A few things are kept in this browser&apos;s own storage and never leave it: the colour theme, if the light
           theme is chosen, a practice game in progress, so a reload continues it, the puzzle level and motif, and
-          learning progress (puzzle attempts, practice results and reviewed games with their moves). Progress leaves the
-          browser only as a file, when it is exported by hand. Clearing the site&apos;s data in the browser removes
-          them. Puzzles are read from files on this site; the links to a puzzle or its game on lichess.org open Lichess
-          only when followed.
+          learning progress (puzzle attempts, practice results and reviewed games with their moves), and progress in the
+          Learn course (finished lessons, their stars and dates). Progress leaves the browser only as a file, when it is
+          exported by hand. Clearing the site&apos;s data in the browser removes them. Puzzles are read from files on
+          this site; the links to a puzzle or its game on lichess.org open Lichess only when followed.
         </p>
         <p>
           Loading a game from Chess.com and opening a game link on the analysis board are the exceptions, and run only
@@ -63,10 +63,10 @@ export function PrivacyPage() {
           addresses as part of doing so.
         </p>
         <p>
-          The colour theme, if the light theme is chosen, a practice game in progress and learning progress are kept in
-          the browser&apos;s own storage and are not sent to the server. Loading a game from Chess.com or opening a
-          Lichess or Chess.com game link asks that site for the game from the browser, without cookies, and only when
-          used.
+          The colour theme, if the light theme is chosen, a practice game in progress, learning progress and progress in
+          the Learn course are kept in the browser&apos;s own storage and are not sent to the server. Loading a game
+          from Chess.com or opening a Lichess or Chess.com game link asks that site for the game from the browser,
+          without cookies, and only when used.
         </p>
         <h2 className="card__title">With a GitHub account</h2>
         <p>

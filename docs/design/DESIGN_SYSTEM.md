@@ -130,6 +130,7 @@ Labels describe what a visitor does, not how the lab is built. Internal names (P
 | (top) | Practice | `#/practice` | Implemented: position editor and games against the browser engine |
 | (top) | Puzzles | `#/puzzles` | Implemented: six levels, motif filter, hints and solutions |
 | (top) | Progress | `#/progress` | Implemented: rating, accuracy, activity, practice and review history, export and import |
+| (top) | Learn | `#/learn` | Implemented: interactive course, lesson map and lesson player |
 | Research lab | Explore data | `#/foundry` | Implemented (Position Foundry) |
 | Research lab | Experiments | `#/experiments` | Implemented (builder and Myth Compiler) |
 | Research lab | Evidence | | Planned (Phases 5 and 6) |

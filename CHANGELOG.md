@@ -4,6 +4,21 @@ All notable changes to Chess MythLab are documented in this file. The format fol
 
 ## [Unreleased]
 
+### Added (Learn)
+
+- A Learn page (`#/learn`) in both builds: an interactive chess course of 82 lessons in 17 units, from how the pieces move to opening theory, calculation, positional play, theoretical endgames and classic games. Moves are made on the board and every answer gets a reason. Tests check that every stored line and demo is legal and that the course data is complete. Progress is kept in the browser with JSON export and import.
+- The home page links to the course, and the Privacy page says that its progress is kept in the browser.
+
+### Fixed (Learn)
+
+- Opening Learn no longer writes over stored course progress that cannot be read (damaged, or from a newer version). That record is copied to `chess-mythlab.course.progress.unreadable` and the page says so; if it cannot be copied, it is left in place and nothing is saved over it.
+- Importing course progress offers a merge, which keeps the best stars for each lesson, next to a confirmed replace.
+
+### Changed (Learn)
+
+- The course is a separate file, downloaded only when Learn is opened. If it cannot be loaded, the page offers a reload.
+- Learn has its own navigation icon instead of sharing the analysis board's.
+
 ### Added (Milestone 7: game links and learning progress)
 
 - Game links on the analysis board. A Lichess link opens that game at the linked move, fetched by the browser from `lichess.org/game/export/<id>`. A Chess.com link needs the username of either player, because the Chess.com public API has no lookup by game number; the browser then searches that player's last 12 months, newest first. Only Lichess and Chess.com game URLs are accepted, checked before any request. Requests carry no cookies or referrer, can be cancelled, time out after 20 seconds and are capped in size. Missing games, rate limits, blocked connections, variant games and bad links are explained, with a button to paste the PGN instead.

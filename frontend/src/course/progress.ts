@@ -6,6 +6,8 @@
 export const PROGRESS_FORMAT = 'chess-mythlab-course-progress';
 export const PROGRESS_VERSION = 1;
 const STORAGE_KEY = 'chess-mythlab.course.progress.v1';
+/** Where a stored record this version cannot read is kept, unchanged. */
+export const SET_ASIDE_KEY = 'chess-mythlab.course.progress.unreadable';
 
 export interface LessonRecord {
   stars: 1 | 2 | 3;
@@ -41,22 +43,68 @@ export function parseProgress(raw: unknown): CourseProgress | null {
   return { format: PROGRESS_FORMAT, version: PROGRESS_VERSION, lessons, unlockAll: p.unlockAll === true, updatedAt: typeof p.updatedAt === 'string' ? p.updatedAt.slice(0, 40) : new Date().toISOString() };
 }
 
-export function loadProgress(): CourseProgress {
+export interface LoadedProgress {
+  progress: CourseProgress;
+  /** A stored record could not be read (damaged, or from a newer version). */
+  unreadable: boolean;
+  /** False when that record could not be copied aside, so saving would destroy it. */
+  canSave: boolean;
+}
+
+/** Read the stored record. One that cannot be read is copied to SET_ASIDE_KEY, never just replaced. */
+export function loadProgress(): LoadedProgress {
+  let text: string | null;
   try {
-    const text = window.localStorage.getItem(STORAGE_KEY);
-    if (!text) return emptyProgress();
-    return parseProgress(JSON.parse(text)) ?? emptyProgress();
+    text = window.localStorage.getItem(STORAGE_KEY);
   } catch {
-    return emptyProgress();
+    return { progress: emptyProgress(), unreadable: false, canSave: true };
+  }
+  if (!text) return { progress: emptyProgress(), unreadable: false, canSave: true };
+  try {
+    const progress = parseProgress(JSON.parse(text));
+    if (progress) return { progress, unreadable: false, canSave: true };
+  } catch {
+    // Not JSON: treated like any other unreadable record below.
+  }
+  try {
+    window.localStorage.setItem(SET_ASIDE_KEY, text);
+    return { progress: emptyProgress(), unreadable: true, canSave: true };
+  } catch {
+    return { progress: emptyProgress(), unreadable: true, canSave: false };
   }
 }
 
-export function saveProgress(p: CourseProgress): void {
+/** False when the browser refused (storage full or blocked): progress then lasts for this visit only. */
+export function saveProgress(p: CourseProgress): boolean {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(p));
+    return true;
   } catch {
-    // Storage full or blocked (private mode): progress lasts for this visit only.
+    return false;
   }
+}
+
+export function removeSetAside(): void {
+  try {
+    window.localStorage.removeItem(SET_ASIDE_KEY);
+  } catch {
+    // Storage blocked: there is nothing to remove.
+  }
+}
+
+/** Both records together: every finished lesson, with its best stars and latest date. */
+export function mergeProgress(a: CourseProgress, b: CourseProgress): CourseProgress {
+  const lessons = { ...a.lessons };
+  for (const [key, rec] of Object.entries(b.lessons)) {
+    const old = lessons[key];
+    lessons[key] = old
+      ? {
+          stars: old.stars > rec.stars ? old.stars : rec.stars,
+          completedAt: old.completedAt > rec.completedAt ? old.completedAt : rec.completedAt,
+        }
+      : rec;
+  }
+  return { ...a, lessons, unlockAll: a.unlockAll || b.unlockAll, updatedAt: new Date().toISOString() };
 }
 
 export function recordLesson(p: CourseProgress, key: string, stars: 1 | 2 | 3): CourseProgress {

@@ -5,12 +5,13 @@
 
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Chess } from "chess.js";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { App } from "../App";
 import ChessCoursePage from "./ChessCoursePage";
 import { COURSE } from "./lessons";
 import { collectTargets } from "./logic";
-import { PROGRESS_FORMAT, emptyProgress, parseProgress, recordLesson, starsFor } from "./progress";
+import { PROGRESS_FORMAT, SET_ASIDE_KEY, emptyProgress, mergeProgress, parseProgress, recordLesson, starsFor } from "./progress";
 import { MoveView, type StepParts } from "./steps";
 import type { MoveStep } from "./types";
 
@@ -51,7 +52,12 @@ function fewestCollectMoves(piece: string, from: string, targets: string[]): num
 }
 
 beforeEach(() => window.localStorage.clear());
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+  window.location.hash = "";
+});
 
 describe("course data", () => {
   it("has unique lesson ids in every unit", () => {
@@ -115,7 +121,76 @@ describe("course progress", () => {
   });
 });
 
+describe("stored course progress", () => {
+  const newer = JSON.stringify({ format: PROGRESS_FORMAT, version: 2, lessons: { "pieces/board": { stars: 3 } } });
+  const stored = () => window.localStorage.getItem(STORAGE_KEY);
+  const unlock = () => fireEvent.click(screen.getByLabelText("Unlock all lessons"));
+
+  it("writes nothing when the page is only opened", () => {
+    render(<ChessCoursePage />);
+    expect(stored()).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it.each([["from a newer version", newer], ["damaged", "{oops"]])("keeps a record that is %s", (_name, text) => {
+    window.localStorage.setItem(STORAGE_KEY, text);
+    render(<ChessCoursePage />);
+    expect(screen.getByRole("alert").textContent).toContain("could not be read");
+    expect(stored()).toBe(text);
+    unlock(); // the first change starts a new record; the old one stays set aside
+    expect(JSON.parse(stored() ?? "{}")).toMatchObject({ version: 1, unlockAll: true });
+    expect(window.localStorage.getItem(SET_ASIDE_KEY)).toBe(text);
+  });
+
+  it("saves nothing over a record it could not copy", () => {
+    window.localStorage.setItem(STORAGE_KEY, newer);
+    const original = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, key: string, value: string) {
+      if (key === SET_ASIDE_KEY) throw new DOMException("full", "QuotaExceededError");
+      original.call(this, key, value);
+    });
+    render(<ChessCoursePage />);
+    unlock();
+    expect(stored()).toBe(newer);
+    expect(screen.getAllByRole("alert").at(-1)?.textContent).toContain("cannot be saved");
+  });
+
+  it("merges an import by default choice and replaces only after a confirmation", async () => {
+    const here = recordLesson(recordLesson(emptyProgress(), "pieces/board", 3), "pieces/rook", 1);
+    const file = recordLesson(recordLesson(emptyProgress(), "pieces/board", 1), "pieces/bishop", 2);
+    expect(mergeProgress(here, file).lessons["pieces/board"]?.stars).toBe(3);
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(here));
+    render(<ChessCoursePage />);
+    const choose = () => {
+      const f = new File(["x"], "course.json", { type: "application/json" });
+      Object.defineProperty(f, "text", { value: async () => JSON.stringify(file) });
+      fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, { target: { files: [f] } });
+    };
+    const lessons = () => Object.keys((JSON.parse(stored() ?? "{}") as { lessons: object }).lessons).sort();
+    choose();
+    await screen.findByText("The file has 2 completed lessons");
+    expect(lessons()).toEqual(["pieces/board", "pieces/rook"]);
+    fireEvent.click(button("Merge"));
+    expect(lessons()).toEqual(["pieces/bishop", "pieces/board", "pieces/rook"]);
+
+    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+    choose();
+    fireEvent.click(await screen.findByRole("button", { name: "Replace" }));
+    expect(lessons()).toHaveLength(3);
+    fireEvent.click(button("Replace"));
+    expect(lessons()).toEqual(["pieces/bishop", "pieces/board"]);
+    expect(confirm).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("Learn page", () => {
+  it("is loaded by the app when its route is opened", async () => {
+    vi.stubEnv("VITE_APP_MODE", "static");
+    window.location.hash = "#/learn";
+    render(<App />);
+    expect(await screen.findByRole("heading", { name: "Learn chess one move at a time." }, { timeout: 4000 })).toBeTruthy();
+  });
+
   it("unlocks lessons in order and saves a finished lesson", async () => {
     render(<ChessCoursePage />);
     expect(screen.getByRole("heading", { name: "Learn chess one move at a time." })).toBeTruthy();

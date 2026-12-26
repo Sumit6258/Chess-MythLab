@@ -1,9 +1,8 @@
 // Chess MythLab
 // Copyright © 2026 Sumit Suman. All rights reserved.
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 
 import { AppShell, type Route } from "./components/AppShell";
-import { ChessCoursePage } from "./course";
 import { AboutPage } from "./pages/AboutPage";
 import { AccountPage } from "./pages/AccountPage";
 import { EnginesPage } from "./pages/EnginesPage";
@@ -21,6 +20,31 @@ import { PublishedExperimentsPage } from "./pages/PublishedExperimentsPage";
 import { SystemPage } from "./pages/SystemPage";
 import { isStatic } from "./services/mode";
 import { SessionProvider } from "./services/session";
+
+// The course carries its lessons with it, so it is downloaded only when Learn is opened.
+const ChessCoursePage = lazy(() =>
+  import("./course").then(
+    (course) => ({ default: course.ChessCoursePage }),
+    () => ({ default: CourseUnavailable }),
+  ),
+);
+
+function CourseUnavailable() {
+  return (
+    <div className="notice notice--error" role="alert">
+      <p>The course could not be loaded. Check the connection, then reload the page.</p>
+      <button type="button" className="button" onClick={() => window.location.reload()}>
+        Reload
+      </button>
+    </div>
+  );
+}
+
+const learnPage = (
+  <Suspense fallback={<p className="muted">Loading the course.</p>}>
+    <ChessCoursePage />
+  </Suspense>
+);
 
 const ROUTES: readonly Route[] = [
   "home",
@@ -141,7 +165,7 @@ export function App() {
           ) : null}
           {route === "practice" ? <PracticePage key={initialFen ?? "saved"} initialFen={initialFen} /> : null}
           {route === "progress" ? <ProgressPage /> : null}
-          {route === "learn" ? <ChessCoursePage /> : null}
+          {route === "learn" ? learnPage : null}
           {route === "puzzles" ? (
             <PuzzlesPage key={hash} initialBand={puzzleLink.band} initialId={puzzleLink.id} />
           ) : null}
@@ -163,7 +187,7 @@ export function App() {
         ) : null}
         {route === "practice" ? <PracticePage key={initialFen ?? "saved"} initialFen={initialFen} /> : null}
         {route === "progress" ? <ProgressPage /> : null}
-        {route === "learn" ? <ChessCoursePage /> : null}
+        {route === "learn" ? learnPage : null}
         {route === "puzzles" ? (
           <PuzzlesPage key={hash} initialBand={puzzleLink.band} initialId={puzzleLink.id} />
         ) : null}

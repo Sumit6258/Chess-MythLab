@@ -43,7 +43,7 @@ export const NAV_GROUPS: { heading: string | null; items: NavItem[] }[] = [
       { route: "practice", label: "Practice", glyph: "♟" },
       { route: "puzzles", label: "Puzzles", glyph: "♜" },
       { route: "progress", label: "Progress", glyph: "♛" },
-      { route: "learn", label: "Learn", glyph: "♞" },
+      { route: "learn", label: "Learn", glyph: "♝" },
     ],
   },
   {

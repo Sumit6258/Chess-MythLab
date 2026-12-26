@@ -365,6 +365,12 @@ Share links are hash routes: `#/explorer?fen=...&moves=...&ply=...`, `#/puzzles?
 
 Nothing derived is stored. `stats.ts` replays the rating from the attempts, so merged records give the same rating on every device. `glicko.ts` implements Glickman's published algorithm and is tested against the worked example in his paper. Each first try is one rating period against the puzzle's Lichess rating (deviation 80). A new rating starts at 1500 with deviation 200, not the paper's 350, so one early miss does not cost over 400 points.
 
+### 5.3.4 Learn
+
+`frontend/src/course/` is the interactive course. `lessons.ts` and `master.ts` hold the units as typed data (`types.ts`: read, collect, move, tap, choice, play and demo steps), `steps.tsx` plays each kind of step with chess.js, and `Board.tsx` wraps the shared board. `App.tsx` imports the course lazily, so its lessons are a separate file fetched only when Learn is opened. It makes no other requests.
+
+`progress.ts` keeps finished lessons and stars in `localStorage` under `chess-mythlab.course.progress.v1`, separate from the learning progress record and from research data. The page saves only after a change. A record it cannot read is copied to `chess-mythlab.course.progress.unreadable` first, and if the copy fails nothing is saved over it. Importing merges or, after a confirmation, replaces. Lesson and unit IDs are the keys of saved progress, so they must not change once published.
+
 ### 5.4 Themes and the Support dialog
 
 Colour tokens are role names (surfaces, text, accent, evidence, charts) defined in `frontend/src/styles/tokens.css`; `:root[data-theme="light"]` redefines them for the light theme. Components read only tokens, so both themes apply everywhere. Colours that depict White and Black (`--side-white`, `--side-black`, the evaluation bar) and the board squares do not change between themes. `frontend/src/theme/theme.ts` sets the attribute and keeps the choice in `localStorage` under `chess-mythlab-theme`; `public/theme-boot.js`, a same-origin script in `index.html`, applies it before the first paint because the CSP forbids inline scripts.

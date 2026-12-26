@@ -23,6 +23,7 @@ It is not a playing site or an engine wrapper. Chess engines are optional extern
 | Puzzles at six levels, balanced across tactical motifs (Lichess puzzle database, CC0) | |
 | Games opened from Lichess and Chess.com links; share links | |
 | Learning progress in the browser, with export and import | |
+| Interactive chess course: 82 lessons in 17 units, from the first moves to master level | |
 | Light and dark themes | |
 | Position Foundry: reproducible, resumable position datasets | |
 | Local engines: registry, profiles, benchmark, determinism check, analysis | |
@@ -52,6 +53,10 @@ It is not a playing site or an engine wrapper. Chess engines are optional extern
 - Open a public Lichess or Chess.com game from its link; copy a link to any game, position or puzzle on Chess MythLab
 - Puzzle rating (Glicko-2), accuracy by motif and level, streaks, practice results and reviewed games
 - Kept in the browser only: no account and no sync; JSON export and import move it between devices
+
+**Learn** (`frontend/src/course`)
+- Interactive course: 82 short lessons in 17 units, with moves made on the board and a reason for every answer
+- Finished lessons and stars kept in the browser only, with JSON export and import (merge or replace)
 
 **Position Foundry** (`backend/mythlab/position_foundry`)
 - Datasets from PGN files (plain or `.pgn.zst`), random legal play, FEN lists, or a colour-swap transform of an existing dataset
